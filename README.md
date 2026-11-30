@@ -280,6 +280,19 @@ Relevance and the overlap check use keywords, so they can be wrong both ways; a 
 
 The first run flagged the trick case for reusing the original's choices. Reading the answer, the AI was right: it asked about an array of four fruits, so `4` and `3` came up again as values. Short choices like those now don't count as copied, and a test pins that. A last check runs the exercise's JavaScript in the same sandbox as the lesson evals, so practice code that crashes is caught (it needs Node 25). Answers are saved to `evals/out/practice/` ([`lib/mistakes/practice-evals.ts`](compound/lib/mistakes/practice-evals.ts)).
 
+#### Choosing the models
+
+The evals also decide which model does what. `MODEL_SMART` writes track plans, goal plans and lessons. A learner waits on it after pressing "Start lesson", and each lesson is written once and cached. So I ran `npm run eval:lessons -- --smart` on Claude Haiku 5.5 and on Claude Sonnet 5.5:
+
+| | Haiku 5.5 | Sonnet 5.5 |
+| --- | --- | --- |
+| Lesson checks passed | all | all |
+| Time per lesson (average of 8) | about 17 s | about 11 s |
+| Output tokens for the 8 lessons (thinking included) | 26,663 | 10,614 |
+| Cost per lesson (estimated) | about $0.002 | about $0.02 |
+
+Both passed every check, so the choice came down to reading the lessons, waiting time and cost. Sonnet's lessons were a little richer: they built on the day before and went one idea further. Most of Haiku's tokens were thinking, so it was the slower of the two. Sonnet costs about ten times more per lesson. That is still about 60 cents for a 30-day track, and the daily limit of 20 AI calls caps what one person can spend. `MODEL_SMART` is Sonnet. `MODEL_FAST` stays Haiku for feedback and practice exercises, where it passed its evals and answers come quickly. Changing either is an environment variable, not a code change, so the comparison can be run again when new models come out.
+
 ## Deploying
 
 The app is deployed on Vercel with the **root directory set to `compound`**. Production uses the Neon `main` branch.
