@@ -28,4 +28,4 @@ About 2½ minutes. A shorter alternative to [demo-script.md](demo-script.md): it
 
 - Trim silences and AI waiting time; keep it under 3 minutes.
 - Add captions (Clipchamp can generate them); many people watch muted.
-- Put the link in the README next to Try the demo, in the write-up, and on your portfolio page, then mark roadmap item 12 done.
+- Put the link in the README next to Try the demo, in the write-up, and on your portfolio page, then mark roadmap item 13 done.

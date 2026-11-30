@@ -14,14 +14,14 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 
 | Module | What it does | Status |
 | --- | --- | --- |
-| **Learning & Habits** | Daily habits with streaks, and a missed day from the last week can be filled in. AI learning tracks (skills, reading plans, thinking exercises) with lessons, exercises and feedback, at your own pace: finishing a day opens the next one. A principle of the day. | Done |
+| **Learning & Habits** | Daily habits with streaks, and a missed day from the last week can be filled in. AI learning tracks (skills, reading plans, thinking exercises) with lessons, exercises and feedback, at your own pace: finishing a day opens the next one. Mistakes to review: every question you got wrong, with the right answer and why, and "Practice this" for a fresh AI exercise on the same idea. A principle of the day. | Done |
 | **Goals** | The AI drafts a plan of milestones and steps, which you can edit. Each goal keeps buffer days before its deadline. When you fall behind, the remaining dates move and the status changes from on track to behind or at risk. Goals that need attention get a dot in the nav. | Done |
 | **About you** | A short profile (what you do, what you want to get better at, what you know, time per day) that personalises principles, track plans and goal plans, and powers "Recommended for you" tracks. It can be filled in from a resume PDF, which is never stored. | Done |
 | **Contacts** | People you meet for work: where you met, a follow-up date and a related goal. Log touchpoints, see who to follow up with on Today, and see who can help on each goal. | Done |
 | **Schedule** | Connect Google Calendar (read-only) to see today's events on Today and the week ahead on a Schedule page. Events are fetched live and never stored. | Done |
 | **Notes** | Quick notes and to-dos on a board of sticky notes: add one from Today in a second, tick it off, pin what matters, pick a paper colour. | Done |
 | **Money** | Record expenses and income in a few taps. Monthly totals, spending by category, and your own categories. Income can go toward a goal's savings target. | Done |
-| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done, where the money went and what's coming up. Today links to it on Sundays and Mondays. | Done |
+| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done (mistakes fixed in practice included), where the money went and what's coming up. Today links to it on Sundays and Mondays. | Done |
 
 ## Screenshots
 
@@ -71,6 +71,7 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 - **One place for what the AI knows about you.** [`getLearnerContext`](compound/lib/profile/queries.ts) combines your focus areas and About you answers into a few plain lines. Principles, track plans, goal plans and recommendations all use it, inside tags the prompts treat only as a description. A resume PDF is sent to Claude once to draft the answers, then dropped; contact details are left out.
 - **Google Calendar without an SDK.** Read-only access through Google's OAuth and REST API with plain `fetch`. A random state cookie protects the connect flow, tokens are encrypted with AES-256-GCM before they're stored ([`lib/calendar/crypto.ts`](compound/lib/calendar/crypto.ts)), and events are fetched live, so the database never holds anyone's calendar. Each event lands on the right day in your timezone, including on daylight-saving days.
 - **Calculated, not stored, again.** A contact's "last contacted" date comes from their touchpoints, the same way streaks come from check-ins.
+- **Mistakes are worked out, not stored, too.** A mistake is an exercise whose first answer was wrong ([`lib/mistakes/collect.ts`](compound/lib/mistakes/collect.ts), pure and tested), so the list can't drift from the answers. "Practice this" asks the fast model for one new exercise of the same type, aimed at the wrong answer, and rejects one that repeats the original or an earlier practice question ([`lib/mistakes/practice.ts`](compound/lib/mistakes/practice.ts)). A partial unique index allows only one unanswered practice exercise per mistake, so a double click can't pay for two. Today only loads lessons that have a wrong answer, so counting mistakes stays cheap.
 - **Your data is yours.** Settings → Your data downloads everything as one readable JSON file and deletes the account on the spot. The export lists every column it reads, so the encrypted calendar tokens can't slip in, and a pure, tested function ([`lib/account/export.ts`](compound/lib/account/export.ts)) nests rows under their parents and drops internal ids. Deleting revokes Google Calendar access first, then removes transactions before the user row, because a transaction's category is protected by `on delete restrict`.
 - **Security headers on every response.** A Content Security Policy keeps scripts, styles, images and requests on the site itself (avatars and the sign-in redirects are the only outside sources), and stops other sites from framing it. With Partial Prerendering a per-request nonce isn't possible, so inline scripts are allowed; HSTS, `nosniff`, a strict referrer policy and a Permissions-Policy come with it ([`lib/security/headers.ts`](compound/lib/security/headers.ts)). An end-to-end test walks the app and fails on any policy violation.
 - **Error tracking that respects privacy.** Unhandled errors on the server and in the browser go to [Sentry](https://sentry.io), with only the account's internal id attached. Request data, cookies, query strings, console output and long messages are stripped before sending ([`lib/monitoring/options.ts`](compound/lib/monitoring/options.ts), unit tested), and browser reports go through Compound's own `/api/monitoring`, so the Content Security Policy stays locked to the site. It's off unless `NEXT_PUBLIC_SENTRY_DSN` is set.
@@ -171,7 +172,7 @@ rm .env.migrate-main
 
 ### End-to-end tests
 
-The 40 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day), lessons at your own pace, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, and downloading your data and deleting the account, and the security headers. Then they delete the test users. Each test runs on desktop and on a phone. They:
+The 41 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day), lessons at your own pace, mistakes and practising them, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, and downloading your data and deleting the account, and the security headers. Then they delete the test users. Each test runs on desktop and on a phone. They:
 
 - **refuse to run** unless `DATABASE_URL` points at the host in `E2E_DB_HOST`, so they can't touch production;
 - force AI **demo mode** (`AI_DEMO_MODE=1`), so they never spend API credits;
@@ -353,7 +354,8 @@ compound/
 9. ✅ About you (with a resume), recommended tracks, Contacts with follow-ups, Google Calendar (read-only)
 10. ✅ Monthly budgets, due dates on to-dos, its own design, and lessons with code blocks, diagrams, a code box for answers, and AI evals for lessons, feedback and track suggestions
 11. ✅ Week in review, with a card on Today on Sundays and Mondays
-12. Demo video (the write-up is done: [docs/WRITEUP.md](docs/WRITEUP.md))
+12. ✅ Continuous integration, data export and account deletion, security headers, error tracking, and mistake tracking with AI practice exercises
+13. Demo video (the write-up is done: [docs/WRITEUP.md](docs/WRITEUP.md))
 
 Later: email reminders.
 
