@@ -18,7 +18,8 @@
     "demo:seed": "tsx db/seed-demo.ts",
     "eval:lessons": "tsx evals/lessons.mts",
     "eval:feedback": "tsx evals/feedback.mts",
-    "eval:suggestions": "tsx evals/suggestions.mts"
+    "eval:suggestions": "tsx evals/suggestions.mts",
+    "eval:practice": "tsx evals/practice.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

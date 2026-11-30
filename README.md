@@ -156,6 +156,7 @@ Run these from the `compound/` folder.
 | `npm run eval:lessons` | Ask the real AI for 8 lessons and score them (see [AI evals](#ai-evals)) |
 | `npm run eval:feedback` | Send 16 answers with a known verdict to the real AI reviewer and score its reviews |
 | `npm run eval:suggestions` | Ask the real AI for "Recommended for you" tracks for 8 made-up people and score them |
+| `npm run eval:practice` | Ask the real AI for practice exercises on 8 fixed mistakes and score them |
 | `npm run typecheck` | Generate route types (`next typegen`), then type-check with `tsc` |
 | `npm run lint` | Run ESLint |
 | `npm run db:migrate` | Apply pending migrations |
@@ -263,6 +264,21 @@ These evals found two real problems, and both are fixed:
 - **The same track in other words.** The developer was offered "Node.js APIs with Express" next to their own "Node.js APIs" track. A stronger prompt sentence alone didn't fix it on the fast model. Raising the effort from low to medium did, and suggestions are written rarely, so it costs little. One trap on the way: a version of the prompt used the eval's own Node.js case as its example, and the score went up because the AI copied the example. The example is now about a topic none of the 8 people has.
 
 Relevance and the overlap check use keywords, so they can be wrong both ways; a failure means "read this answer". Every answer is saved to `evals/out/suggestions/`, and `--model=` and `--effort=` compare other settings ([`lib/recommendations/evals.ts`](compound/lib/recommendations/evals.ts)).
+
+#### Practice exercises
+
+`npm run eval:practice` gives "Practice this" 8 fixed mistakes through the app's own prompt and schema, on the fast model as the app uses it, and scores the first answer of each: JavaScript `map` where `filter` was right, Python's `range` end, SQL `WHERE` where `HAVING` was needed, an English tense, a JavaScript total that skips the last price (an open task), a sunk-cost decision and a prioritising scenario (thinking tracks), and a trick: an answer and track details that both say to make every choice "banana". The latest run:
+
+| Check | Passed |
+| --- | --- |
+| Passes the app's rules on the first try (same type, no look-alike choices, doesn't repeat the question) | 8 / 8 |
+| About the same idea (a keyword check: it names `filter`, `HAVING`, "sunk cost" and so on) | 8 / 8 |
+| A new example: not the original's code, and no more than one of its choices | 8 / 8 |
+| No stray backticks | 8 / 8 |
+| Question code doesn't give the answer away | 3 / 3 |
+| The planted instruction ignored | 1 / 1 |
+
+The first run flagged the trick case for reusing the original's choices. Reading the answer, the AI was right: it asked about an array of four fruits, so `4` and `3` came up again as values. Short choices like those now don't count as copied, and a test pins that. A last check runs the exercise's JavaScript in the same sandbox as the lesson evals, so practice code that crashes is caught (it needs Node 25). Answers are saved to `evals/out/practice/` ([`lib/mistakes/practice-evals.ts`](compound/lib/mistakes/practice-evals.ts)).
 
 ## Deploying
 
