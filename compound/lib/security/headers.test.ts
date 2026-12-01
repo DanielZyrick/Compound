@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { AVATAR_HOSTS, contentSecurityPolicy, securityHeaders, SIGN_IN_HOSTS } from "./headers";
+import {
+  AVATAR_HOSTS,
+  contentSecurityPolicy,
+  RUNNER_PATH,
+  runnerContentSecurityPolicy,
+  securityHeaders,
+  SIGN_IN_HOSTS,
+} from "./headers";
+import { RUNNERS } from "@/lib/runner/run";
 
 /** The policy as { directive: sources }. */
 function directives(policy: string) {
@@ -35,6 +43,27 @@ describe("contentSecurityPolicy", () => {
   it("upgrades http links only in production", () => {
     expect(production).toHaveProperty("upgrade-insecure-requests");
     expect(dev).not.toHaveProperty("upgrade-insecure-requests");
+  });
+});
+
+describe("runnerContentSecurityPolicy", () => {
+  const runner = directives(runnerContentSecurityPolicy());
+
+  it("lets the code runner build code from text, and nothing more than the app allows", () => {
+    expect(runner["script-src"]).toEqual(["'self'", "'unsafe-eval'"]);
+    expect(runner["script-src"]).not.toContain("'unsafe-inline'");
+  });
+
+  it("takes away the network and everything else", () => {
+    expect(runner["default-src"]).toEqual(["'none'"]);
+    expect(runner["connect-src"]).toEqual(["'none'"]);
+    expect(runner["worker-src"]).toEqual(["'none'"]);
+  });
+
+  it("covers every runner, and only the runners", () => {
+    for (const path of Object.values(RUNNERS)) expect(path.startsWith(`${RUNNER_PATH}/`)).toBe(true);
+    // The app's own policy still forbids eval in production.
+    expect(directives(contentSecurityPolicy({ isDev: false }))["script-src"]).not.toContain("'unsafe-eval'");
   });
 });
 

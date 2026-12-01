@@ -3,6 +3,8 @@ import { codeBlockTitle, languageName } from "@/lib/lessons/code";
 import type { CodeBlockContent } from "@/lib/lessons/schema";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "./copy-button";
+import { RunExample } from "./run-code";
+import { runnerFor } from "@/lib/runner/run";
 
 /**
  * A code example the way documentation shows it: a dark panel with the file
@@ -12,10 +14,21 @@ import { CopyButton } from "./copy-button";
  * A server component: Shiki colours the code on the server, so the browser
  * gets plain HTML and no highlighting script.
  */
-export async function CodeBlock({ block, className }: { block: CodeBlockContent; className?: string }) {
+export async function CodeBlock({
+  block,
+  className,
+  runnable = false,
+}: {
+  block: CodeBlockContent;
+  className?: string;
+  /** Show Run for a language the browser can run. Only lesson examples: never a question's code, which would give the answer away. */
+  runnable?: boolean;
+}) {
   const language = block.language.trim().toLowerCase();
   const title = codeBlockTitle(block);
   const html = await highlight(block.code, language);
+  // JavaScript examples can be run in the browser (lib/runner/run.ts).
+  const runner = runnable ? runnerFor(language) : null;
 
   return (
     <figure className={cn("min-w-0 overflow-hidden rounded-xl border border-foreground/15 shadow-card", className)}>
@@ -44,6 +57,7 @@ export async function CodeBlock({ block, className }: { block: CodeBlockContent;
           <p className="mt-1 text-sm">{block.result}</p>
         </div>
       ) : null}
+      {runner && <RunExample language={runner} code={block.code} expected={block.output} title={title} />}
     </figure>
   );
 }

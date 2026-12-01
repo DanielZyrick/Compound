@@ -33,6 +33,30 @@ export function contentSecurityPolicy({ isDev }: { isDev: boolean }): string {
   return policy.join("; ");
 }
 
+/** Where the code runners live (lib/runner/run.ts): Web Worker scripts in public/runner/. */
+export const RUNNER_PATH = "/runner";
+
+/**
+ * The policy for the code runners only. A dedicated worker follows the policy
+ * sent with its own script, not the page's, so this can allow what running a
+ * learner's code needs (building code from text, 'unsafe-eval') while the
+ * app's policy above still forbids it. It also takes the network away: the
+ * learner's code can't fetch anything, and the worker can only load its own
+ * scripts from /runner/.
+ */
+export function runnerContentSecurityPolicy(): string {
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'unsafe-eval'`,
+    "connect-src 'none'",
+    "img-src 'none'",
+    "font-src 'none'",
+    "worker-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+}
+
 export function securityHeaders({ isDev }: { isDev: boolean }): { key: string; value: string }[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy({ isDev }) },

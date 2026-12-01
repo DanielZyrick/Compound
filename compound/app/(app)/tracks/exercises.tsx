@@ -4,10 +4,12 @@ import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
 import { CodeInput } from "@/components/code-input";
 import { InlineText } from "@/components/inline-text";
+import { RunButton, RunOutput, useRunner } from "@/components/run-code";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { plainText } from "@/lib/lessons/rich-text";
+import { runnerFor } from "@/lib/runner/run";
 import { cn } from "@/lib/utils";
 import { answerMultipleChoice, submitOpenAnswer } from "./[id]/day/[n]/actions";
 import { answerPracticeChoice, submitPracticeAnswer } from "./[id]/mistakes/actions";
@@ -177,6 +179,9 @@ export function OpenExercise({
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const id = `answer-${targetKey(target)}`;
+  // A JavaScript answer can be run here first, to see what it prints (lib/runner/run.ts).
+  const runner = runnerFor(answerLanguage);
+  const running = useRunner(runner ?? "javascript");
 
   function submit() {
     setErrors([]);
@@ -244,14 +249,24 @@ export function OpenExercise({
               className="min-h-24"
             />
           )}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">
               {remaining} {remaining === 1 ? "review" : "reviews"} left
             </span>
-            <Button onClick={submit} disabled={pending || answer.trim().length === 0} variant="outline">
-              {pending ? "Reviewing…" : attempts.length > 0 ? "Try again" : "Get feedback"}
-            </Button>
+            <div className="flex gap-2">
+              {runner && (
+                <RunButton
+                  onClick={() => running.run(answer)}
+                  pending={running.pending}
+                  label="Run your code"
+                />
+              )}
+              <Button onClick={submit} disabled={pending || answer.trim().length === 0} variant="outline">
+                {pending ? "Reviewing…" : attempts.length > 0 ? "Try again" : "Get feedback"}
+              </Button>
+            </div>
           </div>
+          {runner && running.result && <RunOutput result={running.result} className="rounded-xl border bg-muted/40 p-3" />}
         </div>
       ) : (
         usedUpText && <p className="text-xs text-muted-foreground">{usedUpText}</p>

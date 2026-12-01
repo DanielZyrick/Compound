@@ -1,4 +1,5 @@
 import type { TrackLevel } from "@/lib/db/types";
+import { sameOutput } from "@/lib/runner/output";
 import { parseInline, parseRich } from "./rich-text";
 import { hasLookalikeChoices } from "./choices";
 import { EXERCISE_MIX, figureSchema, generatedLessonSchema } from "./schema";
@@ -238,18 +239,8 @@ export function runnableBlocks(raw: unknown): RunnableBlock[] {
 /** What running a block gave: what it printed, or why it couldn't be run. */
 export type BlockRun = { block: RunnableBlock; printed: string | null; problem?: string };
 
-/** Line endings and trailing spaces don't count as a different output. */
-export function sameOutput(expected: string, printed: string): boolean {
-  const tidy = (value: string) =>
-    value
-      .replace(/\r\n/g, "\n")
-      .split("\n")
-      .map((line) => line.trimEnd())
-      .join("\n")
-      // Blank lines before and after don't matter; indentation does.
-      .replace(/^\n+|\n+$/g, "");
-  return tidy(expected) === tidy(printed);
-}
+// Lives in lib/runner/output.ts now (the Run button uses it too); still exported here for the evals.
+export { sameOutput };
 
 /**
  * The output check for one lesson: every example that ran printed what the

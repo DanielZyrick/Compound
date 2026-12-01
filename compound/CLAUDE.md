@@ -130,7 +130,7 @@ Rules:
 ## AI features
 1. Track plan: from a topic, duration, and level, return JSON
    { title, days: [{ day, title, summary }] }. Validate and save to track_days.
-2. Lesson: the first time a day is opened, generate the lesson and exercises as JSON (code goes in each section's `blocks`: language, optional file name, and either the exact printed `output` or a one-line `result`; shown by `components/code-block.tsx` with Shiki, labelled "Expected output" because the code is never run; an exercise can carry `code` the question is about, without output; text may hold `inline code` and fenced blocks, parsed by `lib/lessons/rich-text.ts` and shown by `InlineText` / `RichText`, never as HTML) and
+2. Lesson: the first time a day is opened, generate the lesson and exercises as JSON (code goes in each section's `blocks`: language, optional file name, and either the exact printed `output` or a one-line `result`; shown by `components/code-block.tsx` with Shiki, labelled "Expected output" because the server never runs it (the learner can: see Running code); an exercise can carry `code` the question is about, without output; text may hold `inline code` and fenced blocks, parsed by `lib/lessons/rich-text.ts` and shown by `InlineText` / `RichText`, never as HTML) and
    save to lessons. Load from the database after that.
 3. Feedback: from the exercise and the user's answer, return JSON
    { isCorrect, feedback, betterVersion }. Save to attempts.
@@ -177,6 +177,16 @@ Rules:
   The CSP has no nonce: Partial Prerendering (cacheComponents) can't carry one, so inline scripts and styles are
   allowed and everything else is 'self'. A new outside source (an image host, a browser-side fetch, a sign-in
   provider) must be added there, or the browser blocks it. `e2e/security.spec.ts` fails on any CSP console error.
+
+## Running code (in the browser)
+- A Run button on JavaScript lesson examples (`CodeBlock runnable`, lesson sections only: never a question's code) and
+  on JavaScript code-box answers. `lib/runner/run.ts` starts one fresh Web Worker per run from `public/runner/<language>.js`
+  and stops it after 3 seconds; the worker prints like Node's console.log (`public/runner/format.js`, tested in
+  lib/runner/format.test.ts) and waits for timers. Example output is checked against "Expected output" (`sameOutput`,
+  lib/runner/output.ts).
+- `/runner/*` gets its own CSP (`runnerContentSecurityPolicy`, a second rule in next.config.ts that must stay last):
+  'unsafe-eval' to run the code, `connect-src 'none'` so it can't reach the network. The app's own CSP is unchanged.
+- JavaScript only for now; Python (Pyodide) and SQL are planned as more runners in `RUNNERS`.
 
 ## Error tracking (Sentry)
 - `@sentry/nextjs` v11. Off unless NEXT_PUBLIC_SENTRY_DSN is set (dev, e2e and CI send nothing). Errors only: no

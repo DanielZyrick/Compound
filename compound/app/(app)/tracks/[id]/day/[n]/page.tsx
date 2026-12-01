@@ -178,7 +178,7 @@ function LessonBody({
               </p>
             ))}
             {section.blocks.map((block, j) => (
-              <CodeBlock key={j} block={block} className="mt-4" />
+              <CodeBlock key={j} block={block} runnable className="mt-4" />
             ))}
             {section.figure && <LessonFigure figure={section.figure} className="mt-4" />}
           </section>
