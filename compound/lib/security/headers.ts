@@ -57,6 +57,32 @@ export function runnerContentSecurityPolicy(): string {
   ].join("; ");
 }
 
+/** The Python runner's entry, a route handler (app/runner/python/route.ts) so its policy can name the site's address. */
+export const PYTHON_RUNNER_PATH = `${RUNNER_PATH}/python`;
+/** Where Pyodide's own files are served from (copied there by scripts/copy-pyodide.mjs). */
+export const PYODIDE_PATH = `${RUNNER_PATH}/pyodide/`;
+
+/**
+ * The policy for the Python runner. Pyodide is WebAssembly
+ * ('wasm-unsafe-eval', narrower than 'unsafe-eval') and downloads its own
+ * files with fetch, so the network can't be closed completely as it is for
+ * JavaScript. Instead it's open to exactly one folder of this site: a source
+ * with a path needs the full address, which is why this is built per request.
+ * The learner's code still can't reach /api or anything else.
+ */
+export function pythonRunnerContentSecurityPolicy(origin: string): string {
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'wasm-unsafe-eval'`,
+    `connect-src ${origin}${PYODIDE_PATH}`,
+    "img-src 'none'",
+    "font-src 'none'",
+    "worker-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+}
+
 export function securityHeaders({ isDev }: { isDev: boolean }): { key: string; value: string }[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy({ isDev }) },

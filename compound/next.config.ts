@@ -1,18 +1,22 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
-import { RUNNER_PATH, runnerContentSecurityPolicy, securityHeaders } from "./lib/security/headers";
+import { PYTHON_RUNNER_PATH, RUNNER_PATH, runnerContentSecurityPolicy, securityHeaders } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
   // Responses don't announce "X-Powered-By: Next.js".
   poweredByHeader: false,
   // Security headers on every response (see lib/security/headers.ts). The
   // code runners get their own policy: when two rules set the same header on
-  // a path, the later one wins, so this one must come second.
+  // a path, the later one wins, so the runner rule must come second. The
+  // Python runner (a route) sends its own policy, so neither rule touches it.
   async headers() {
     return [
-      { source: "/(.*)", headers: securityHeaders({ isDev: process.env.NODE_ENV === "development" }) },
       {
-        source: `${RUNNER_PATH}/:file*`,
+        source: `/((?!${PYTHON_RUNNER_PATH.slice(1)}$).*)`,
+        headers: securityHeaders({ isDev: process.env.NODE_ENV === "development" }),
+      },
+      {
+        source: `${RUNNER_PATH}/:file(.*\\.js)`,
         headers: [{ key: "Content-Security-Policy", value: runnerContentSecurityPolicy() }],
       },
     ];

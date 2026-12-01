@@ -6,12 +6,21 @@ describe("runnerFor", () => {
     expect(["javascript", "JS", " js ", "mjs"].map(runnerFor)).toEqual(["javascript", "javascript", "javascript", "javascript"]);
   });
 
+  it("runs Python under its usual names", () => {
+    expect(["python", "Python3", "py"].map(runnerFor)).toEqual(["python", "python", "python"]);
+  });
+
   it("has no runner for other languages yet, so they show no Run button", () => {
-    expect(["python", "sql", "typescript", "bash", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null, null]);
+    expect(["sql", "typescript", "bash", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
   });
 
   it("keeps every runner under /runner/, where its own security policy applies", () => {
-    for (const path of Object.values(RUNNERS)) expect(path).toMatch(/^\/runner\/[\w-]+\.js$/);
+    for (const { url } of Object.values(RUNNERS)) expect(url).toMatch(/^\/runner\/[\w-]+(\.js)?$/);
+  });
+
+  it("keeps Python loaded between runs, and gives JavaScript a fresh worker each time", () => {
+    expect(RUNNERS.python.keepWarm).toBe(true);
+    expect(RUNNERS.javascript.keepWarm).toBe(false);
   });
 });
 

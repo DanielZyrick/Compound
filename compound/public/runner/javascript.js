@@ -28,7 +28,7 @@ const pending = new Set();
 function send(error) {
   if (sent) return;
   sent = true;
-  post({ lines, truncated, error });
+  post({ type: "result", lines, truncated, error });
 }
 
 function fail(error) {
@@ -90,6 +90,9 @@ self.onunhandledrejection = (event) => {
   event.preventDefault();
   fail(event.reason);
 };
+
+// Nothing to load: ready straight away (lib/runner/run.ts starts the time limit on "ready").
+post({ type: "ready" });
 
 self.onmessage = async (event) => {
   const code = String(event.data?.code ?? "");

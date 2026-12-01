@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   AVATAR_HOSTS,
   contentSecurityPolicy,
+  PYODIDE_PATH,
+  PYTHON_RUNNER_PATH,
+  pythonRunnerContentSecurityPolicy,
   RUNNER_PATH,
   runnerContentSecurityPolicy,
   securityHeaders,
@@ -61,9 +64,24 @@ describe("runnerContentSecurityPolicy", () => {
   });
 
   it("covers every runner, and only the runners", () => {
-    for (const path of Object.values(RUNNERS)) expect(path.startsWith(`${RUNNER_PATH}/`)).toBe(true);
+    for (const { url } of Object.values(RUNNERS)) expect(url.startsWith(`${RUNNER_PATH}/`)).toBe(true);
+    expect(RUNNERS.python.url).toBe(PYTHON_RUNNER_PATH);
     // The app's own policy still forbids eval in production.
     expect(directives(contentSecurityPolicy({ isDev: false }))["script-src"]).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe("pythonRunnerContentSecurityPolicy", () => {
+  const python = directives(pythonRunnerContentSecurityPolicy("https://compound.example"));
+
+  it("allows WebAssembly but not eval", () => {
+    expect(python["script-src"]).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  });
+
+  it("lets Python fetch only Pyodide's own folder of this site", () => {
+    expect(python["connect-src"]).toEqual([`https://compound.example${PYODIDE_PATH}`]);
+    expect(PYODIDE_PATH).toBe("/runner/pyodide/"); // the trailing slash makes it a folder, not one file
+    expect(python["default-src"]).toEqual(["'none'"]);
   });
 });
 

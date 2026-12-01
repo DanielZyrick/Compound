@@ -258,6 +258,7 @@ export function OpenExercise({
                 <RunButton
                   onClick={() => running.run(answer)}
                   pending={running.pending}
+                  loading={running.loading}
                   label="Run your code"
                 />
               )}

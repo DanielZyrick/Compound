@@ -49,3 +49,6 @@ next-env.d.ts
 
 # lesson evals: saved AI output
 /evals/out/
+
+# Pyodide, copied from node_modules by scripts/copy-pyodide.mjs (postinstall)
+/public/runner/pyodide/
