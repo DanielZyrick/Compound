@@ -116,7 +116,7 @@ Rules:
   "delete"; revokes Google Calendar, then `deleteUserData`, then signs out to /login?deleted=1).
   Deleting a user always goes through `deleteUserData` (or the same order): transactions first, because
   transactions.category_id is `on delete restrict`; everything else cascades from users.
-- /explore — AI-recommended tracks (version 2)
+- There is no /explore page: AI-recommended tracks are "Recommended for you" on Learn (see /profile above).
 
 ## Track types
 - skill — lessons with exercises that have right or better answers
@@ -259,12 +259,13 @@ Rules:
 5. ✅ Polish: mobile layout, loading and error states, settings, tests.
 6. ✅ Goals module.
 7. ✅ Money module.
-8. README (✅), demo video, portfolio write-up.
+8. README (✅), portfolio write-up (✅, docs/WRITEUP.md), demo video (on hold; the shot list is ready in
+   docs/demo-shot-list.md).
 
 ## Version 2
-- /explore page with AI-recommended tracks
-- Monthly budgets per category
-- Email reminders
-- Run Python code in the browser for Python exercises
-- Mistake tracking and personalized review exercises
-- Evals for AI feedback quality
+- ✅ AI-recommended tracks: "Recommended for you" on Learn (instead of a separate /explore page)
+- ✅ Monthly budgets per category
+- ✅ Run code in the browser: JavaScript, Python (Pyodide) and SQL (sql.js) (see Running code)
+- ✅ Mistake tracking and practice exercises (see /tracks/[id]/mistakes)
+- ✅ Evals for lessons, feedback, track suggestions and practice (`npm run eval:*`, README "AI evals")
+- On hold: email reminders, and a custom domain (also needed for Google to verify the Calendar connection)
