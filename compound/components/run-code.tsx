@@ -7,6 +7,12 @@ import { sameOutput, sameTable } from "@/lib/runner/output";
 import { printedText, runCode, RUNNERS, type RunnerLanguage, type RunResult, type RunTable } from "@/lib/runner/run";
 import { cn } from "@/lib/utils";
 
+/** The runner's short note, if it has one (TypeScript: types aren't checked). */
+export function noteFor(language: RunnerLanguage): string | null {
+  const spec = RUNNERS[language];
+  return "note" in spec ? spec.note : null;
+}
+
 /** Runs code on demand and keeps the last result. `loading` names the language while it downloads (Python's first run). */
 export function useRunner(language: RunnerLanguage) {
   const [result, setResult] = useState<RunResult | null>(null);
@@ -156,7 +162,9 @@ export function RunExample({
   return (
     <div className="border-t border-foreground/15 bg-[#1b1a17]">
       <div className="flex items-center justify-between gap-3 py-1 pr-1.5 pl-4">
-        <p className="text-xs text-white/45">Runs in your browser</p>
+        <p className="text-xs text-white/45">
+          Runs in your browser{noteFor(language) && <> · {noteFor(language)}</>}
+        </p>
         <RunButton dark onClick={() => run(code, setup)} pending={pending} loading={loading} label={`Run ${title}`} />
       </div>
       {result && <RunOutput result={result} expected={expected} className="border-t border-foreground/15 bg-muted px-4 py-3" />}

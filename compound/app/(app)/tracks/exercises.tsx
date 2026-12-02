@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
 import { CodeInput } from "@/components/code-input";
 import { InlineText } from "@/components/inline-text";
-import { RunButton, RunOutput, useRunner } from "@/components/run-code";
+import { noteFor, RunButton, RunOutput, useRunner } from "@/components/run-code";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -271,6 +271,7 @@ export function OpenExercise({
               </Button>
             </div>
           </div>
+          {runner && noteFor(runner) && <p className="text-xs text-muted-foreground">{noteFor(runner)}</p>}
           {runner && running.result && <RunOutput result={running.result} className="rounded-xl border bg-muted/40 p-3" />}
         </div>
       ) : (

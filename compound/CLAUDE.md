@@ -179,7 +179,7 @@ Rules:
   provider) must be added there, or the browser blocks it. `e2e/security.spec.ts` fails on any CSP console error.
 
 ## Running code (in the browser)
-- A Run button on JavaScript, Python and SQL lesson examples (`CodeBlock runnable`, lesson sections only: never a
+- A Run button on JavaScript, TypeScript, Python and SQL lesson examples (`CodeBlock runnable`, lesson sections only: never a
   question's code) and code-box answers. `lib/runner/run.ts` (`RUNNERS`, `runnerFor`, `runCode`) starts a Web Worker, waits for its
   "ready" message, then gives the code 3 seconds. Example output is checked against "Expected output" (`sameOutput`,
   lib/runner/output.ts).
@@ -187,6 +187,9 @@ Rules:
   (`public/runner/format.js`, tested in lib/runner/format.test.ts) and waits for timers. Its CSP
   (`runnerContentSecurityPolicy`, the second rule in next.config.ts, which must stay last) allows 'unsafe-eval' and
   `connect-src 'none'`.
+- TypeScript (`typescript`, `ts`; not `tsx`): `stripTypes` (lib/runner/typescript.ts) removes the types with sucrase
+  (pinned, loaded only on a TypeScript Run) on the page, then the JavaScript worker runs it. No new worker or policy.
+  Types aren't checked (the Run bar says so: `note` in `RUNNERS`).
 - Runtimes: `scripts/copy-runtimes.mjs` (postinstall) copies Pyodide's and sql.js's files from node_modules to
   `public/runner/pyodide/` and `public/runner/sqljs/` (gitignored, ignored by ESLint). Both packages are pinned exactly.
 - Python: Pyodide. The worker's first script is the route `app/runner/python`,

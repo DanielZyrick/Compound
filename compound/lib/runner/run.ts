@@ -5,6 +5,10 @@
 // against it. JavaScript gets a fresh worker per run. Python and SQL stay
 // loaded between runs on a page, with fresh globals or a fresh database each
 // run; after a time-out the worker is thrown away and loaded again next time.
+// TypeScript has its types removed on the page first (lib/runner/typescript.ts),
+// then runs in the JavaScript worker.
+
+import { stripTypes } from "./typescript";
 
 type RunnerSpec = {
   url: string;
@@ -17,11 +21,23 @@ type RunnerSpec = {
    * the worker itself needs no network (sql.js's WebAssembly).
    */
   preload?: string;
+  /** A step on the page before the code is sent: TypeScript's types are removed. */
+  prepare?: "strip-types";
+  /** A short line shown next to Run, when there's something to know. */
+  note?: string;
 };
 
 /** Each runnable language's worker. */
 export const RUNNERS = {
   javascript: { url: "/runner/javascript.js", type: "module", keepWarm: false, label: "JavaScript" },
+  typescript: {
+    url: "/runner/javascript.js",
+    type: "module",
+    keepWarm: false,
+    label: "TypeScript",
+    prepare: "strip-types",
+    note: "Types aren't checked when it runs.",
+  },
   python: { url: "/runner/python", type: "module", keepWarm: true, label: "Python" },
   sql: { url: "/runner/sql.js", type: "classic", keepWarm: true, label: "SQL", preload: "/runner/sqljs/sql-wasm-browser.wasm" },
 } as const satisfies Record<string, RunnerSpec>;
@@ -32,6 +48,8 @@ const ALIASES: Record<string, RunnerLanguage> = {
   javascript: "javascript",
   js: "javascript",
   mjs: "javascript",
+  typescript: "typescript",
+  ts: "typescript",
   python: "python",
   py: "python",
   python3: "python",
@@ -177,9 +195,14 @@ export function runCode(
   code: string,
   { timeoutMs = RUN_TIMEOUT_MS, onLoading, setup = null }: { timeoutMs?: number; onLoading?: () => void; setup?: string | null } = {},
 ): Promise<RunResult> {
-  const spec = RUNNERS[language];
+  const spec: RunnerSpec = RUNNERS[language];
   const previous = queues.get(language) ?? Promise.resolve();
   const run = previous.then(async (): Promise<RunResult> => {
+    if (spec.prepare === "strip-types") {
+      const stripped = await stripTypes(code);
+      if (stripped.error !== null) return failed(stripped.error);
+      code = stripped.code;
+    }
     let worker = warm.get(language);
     if (!worker) {
       const started = await startWorker(language, onLoading);

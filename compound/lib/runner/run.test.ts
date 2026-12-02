@@ -14,8 +14,18 @@ describe("runnerFor", () => {
     expect(["sql", "SQLite"].map(runnerFor)).toEqual(["sql", "sql"]);
   });
 
+  it("runs TypeScript, but not TSX (React code can't run on its own)", () => {
+    expect(["typescript", "TS", "tsx"].map(runnerFor)).toEqual(["typescript", "typescript", null]);
+  });
+
+  it("runs TypeScript in the JavaScript worker, once its types are removed, and says types aren't checked", () => {
+    expect(RUNNERS.typescript.url).toBe(RUNNERS.javascript.url);
+    expect(RUNNERS.typescript.prepare).toBe("strip-types");
+    expect(RUNNERS.typescript.note).toMatch(/types aren't checked/i);
+  });
+
   it("has no runner for other languages yet, so they show no Run button", () => {
-    expect(["postgresql", "typescript", "bash", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
+    expect(["postgresql", "bash", "java", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
   });
 });
 

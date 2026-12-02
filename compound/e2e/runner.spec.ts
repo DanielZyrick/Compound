@@ -361,3 +361,92 @@ test("SQL runs in the browser against each example's sample tables", async ({ pa
   await expect(answer).toContainText("Cara");
   await expect(answer).not.toContainText("Ben");
 });
+
+test("TypeScript runs in the browser once its types are removed", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const user = await signInFreshUser(context);
+  await open(page, "/tracks/new");
+  await page.getByText("Skill", { exact: true }).click();
+  await page.getByLabel("What do you want to learn?").fill("TypeScript basics");
+  await page.getByText("Beginner", { exact: true }).click();
+  await page.getByText("7 days", { exact: true }).click();
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  await page.getByRole("main").getByRole("listitem").first().getByRole("link").click();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Start lesson" }).click();
+  await expect(page.getByRole("heading", { name: "Practice" })).toBeVisible();
+
+  const fence = "```";
+  const tsBlock = (filename: string, code: string, out: string) => ({ language: "typescript", filename, code, output: out, result: null, setup: null });
+  const lesson = {
+    title: "Types",
+    minutes: 10,
+    sections: [
+      {
+        heading: "Interfaces",
+        paragraphs: ["An interface names a shape."],
+        blocks: [
+          tsBlock("person.ts", "interface Person { name: string }\nconst ana: Person = { name: 'Ana' };\nconsole.log(ana.name.toUpperCase());", "ANA"),
+          tsBlock("broken.ts", "const x: = 1;", "1"),
+        ],
+        figure: null,
+      },
+      { heading: "More", paragraphs: ["That's all."], blocks: [], figure: null },
+    ],
+    exercises: [
+      {
+        type: "multiple_choice",
+        question: "What does this print?",
+        code: { language: "typescript", filename: "guess.ts", code: "const n: number = 2;\nconsole.log(n * 2);" },
+        choices: ["`4`", "`2`", "`22`"],
+        answerIndex: 0,
+        explanation: "2 times 2 is 4.",
+      },
+      {
+        type: "multiple_choice",
+        question: "What does an interface describe?",
+        code: null,
+        choices: ["A shape", "A loop", "A file"],
+        answerIndex: 0,
+        explanation: "An interface names a shape.",
+      },
+      {
+        type: "open",
+        question: "Write a typed function `double(n: number)` and log `double(4)`.",
+        code: null,
+        hint: null,
+        sampleAnswer: `${fence}typescript\nconst double = (n: number): number => n * 2;\nconsole.log(double(4));\n${fence}`,
+      },
+    ],
+  };
+  await sql`
+    update lessons set content = ${JSON.stringify(lesson)}::jsonb
+    where track_day_id in (
+      select track_days.id from track_days join tracks on tracks.id = track_days.track_id where tracks.user_id = ${user.id}
+    )
+  `.execute(db);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const main = page.getByRole("main");
+
+  // The example runs and matches, and the bar says types aren't checked.
+  const person = main.getByRole("figure").filter({ hasText: "person.ts" });
+  await expect(person).toContainText("Types aren't checked");
+  await person.getByRole("button", { name: "Run person.ts" }).click();
+  await expect(person.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
+
+  // A syntax error says where it is.
+  const broken = main.getByRole("figure").filter({ hasText: "broken.ts" });
+  await broken.getByRole("button", { name: "Run broken.ts" }).click();
+  await expect(broken.getByRole("status", { name: "Run output" })).toContainText(/SyntaxError: .*\(1:\d+\)/);
+
+  // A question's own TypeScript has no Run button.
+  await expect(page.locator("section").filter({ hasText: "Exercise 1" }).getByRole("button", { name: /^Run/ })).toHaveCount(0);
+
+  // The code box runs a typed answer.
+  const written = page.locator("section").filter({ hasText: "Exercise 3" });
+  await written.getByRole("textbox").fill("const double = (n: number): number => n * 2;\nconsole.log(double(4));");
+  await written.getByRole("button", { name: "Run your code" }).click();
+  await expect(written.getByRole("status", { name: "Run output" })).toContainText("8");
+});
