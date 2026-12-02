@@ -7,7 +7,14 @@
 export type Stripped = { code: string; error: null } | { code: null; error: string };
 
 export async function stripTypes(code: string): Promise<Stripped> {
-  const { transform } = await import("sucrase");
+  // Loading can fail (offline, or a new deploy replaced the file): that's an
+  // error to show, never a crash of the page.
+  let transform: typeof import("sucrase").transform;
+  try {
+    ({ transform } = await import("sucrase"));
+  } catch {
+    return { code: null, error: "TypeScript couldn't load. Check your connection and try again." };
+  }
   try {
     // Only the TypeScript transform: modern JavaScript is left as it is.
     const result = transform(code, { transforms: ["typescript"], disableESTransforms: true });

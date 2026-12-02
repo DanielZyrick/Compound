@@ -51,7 +51,18 @@ test("JavaScript examples and answers run in the browser, safely", async ({ page
         ],
         figure: null,
       },
-      { heading: "More", paragraphs: ["That's all."], blocks: [], figure: null },
+      {
+        heading: "Waiting",
+        paragraphs: ["Code can wait for a timer without the whole program waiting."],
+        blocks: [
+          block(
+            "later.js",
+            "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nasync function main() {\n  await sleep(50);\n  console.log('done');\n}\nmain();",
+            "done",
+          ),
+        ],
+        figure: null,
+      },
     ],
     exercises: [
       {
@@ -105,6 +116,11 @@ test("JavaScript examples and answers run in the browser, safely", async ({ page
   const timer = main.getByRole("figure").filter({ hasText: "timer.js" });
   await timer.getByRole("button", { name: "Run timer.js" }).click();
   await expect(timer.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
+
+  // Code after an awaited timer still prints, even when nothing awaits main().
+  const later = main.getByRole("figure").filter({ hasText: "later.js" });
+  await later.getByRole("button", { name: "Run later.js" }).click();
+  await expect(later.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
 
   // A question's own code has no Run button: it would give the answer away.
   const question = page.locator("section").filter({ hasText: "Exercise 1" });
@@ -174,6 +190,20 @@ test("Python runs in the browser with Pyodide, without the network", async ({ pa
         blocks: [block("error.py", "def total(items):\n    return sum(prices)\nprint(total([1]))", "1")],
         figure: null,
       },
+      {
+        heading: "Programs",
+        paragraphs: ["A program can start with a main function, or leave a task running."],
+        blocks: [
+          block("main.py", "def main():\n    print('hi')\n\nif __name__ == '__main__':\n    main()", "hi"),
+          block(
+            "ticker.py",
+            "import asyncio\n\nasync def tick():\n    while True:\n        print('tick')\n        await asyncio.sleep(0.2)\n\nasyncio.create_task(tick())\nprint('started')",
+            "started",
+          ),
+          block("wait.py", "import asyncio\n\nawait asyncio.sleep(0.6)\nprint('waited')", "waited"),
+        ],
+        figure: null,
+      },
     ],
     exercises: [
       {
@@ -228,6 +258,16 @@ test("Python runs in the browser with Pyodide, without the network", async ({ pa
     await expect(blocked).toContainText("Error", { timeout: 30_000 });
     await expect(blocked).not.toContainText("fetched");
   }
+
+  // `if __name__ == "__main__":` works, as when a file is run with python.
+  await expect(await runAndRead("main.py")).toContainText("Matches the expected output", { timeout: 30_000 });
+
+  // A background task is stopped when its run ends. If it weren't, it would
+  // print "tick" into the next run that waits (every 0.2 s, for 0.6 s).
+  await expect(await runAndRead("ticker.py")).toContainText("started", { timeout: 30_000 });
+  const waited = await runAndRead("wait.py");
+  await expect(waited).toContainText("Matches the expected output", { timeout: 30_000 });
+  await expect(waited).not.toContainText("tick");
 
   // An endless loop is stopped; the next run loads Python again and works.
   const loop = await runAndRead("loop.py");

@@ -20,7 +20,12 @@ export function useRunner(language: RunnerLanguage) {
   const [pending, startTransition] = useTransition();
   const run = (code: string, setup: string | null = null) =>
     startTransition(async () => {
-      const next = await runCode(language, code, { setup, onLoading: () => setLoading(RUNNERS[language].label) });
+      const next = await runCode(language, code, {
+        setup,
+        onLoading: () => setLoading(RUNNERS[language].label),
+        // Loaded: from here the button says "Running…".
+        onReady: () => setLoading(null),
+      });
       setLoading(null);
       setResult(next);
     });

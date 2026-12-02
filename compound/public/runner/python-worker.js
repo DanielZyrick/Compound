@@ -49,6 +49,28 @@ loading.then(
   (error) => self.postMessage({ type: "result", lines: [], truncated: false, error: `Python couldn't load: ${error?.message ?? error}` }),
 );
 
+// asyncio tasks the code started without waiting for them would keep running
+// in this worker (it's kept for the next run) and print into later runs.
+// The run is over, so they're cancelled.
+const STOP_TASKS = `
+import asyncio
+_current = asyncio.current_task()
+for _task in asyncio.all_tasks():
+    if _task is not _current:
+        _task.cancel()
+`;
+
+async function stopBackgroundTasks(pyodide) {
+  const scratch = pyodide.globals.get("dict")();
+  try {
+    await pyodide.runPythonAsync(STOP_TASKS, { globals: scratch });
+  } catch {
+    // No event loop running, so no tasks to stop.
+  } finally {
+    scratch.destroy();
+  }
+}
+
 self.onmessage = async (event) => {
   const code = String(event.data?.code ?? "");
   lines = [];
@@ -58,10 +80,13 @@ self.onmessage = async (event) => {
   try {
     const pyodide = await loading;
     const globals = pyodide.globals.get("dict")();
+    // As when a file is run with `python file.py`, so `if __name__ == "__main__":` works.
+    globals.set("__name__", "__main__");
     try {
       await pyodide.runPythonAsync(code, { globals });
     } finally {
       globals.destroy();
+      await stopBackgroundTasks(pyodide);
     }
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);

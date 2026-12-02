@@ -23,6 +23,8 @@ type RunnerSpec = {
   preload?: string;
   /** A step on the page before the code is sent: TypeScript's types are removed. */
   prepare?: "strip-types";
+  /** It downloads something big the first time, so the button says "Loading …" meanwhile. */
+  downloads?: true;
   /** A short line shown next to Run, when there's something to know. */
   note?: string;
 };
@@ -38,8 +40,15 @@ export const RUNNERS = {
     prepare: "strip-types",
     note: "Types aren't checked when it runs.",
   },
-  python: { url: "/runner/python", type: "module", keepWarm: true, label: "Python" },
-  sql: { url: "/runner/sql.js", type: "classic", keepWarm: true, label: "SQL", preload: "/runner/sqljs/sql-wasm-browser.wasm" },
+  python: { url: "/runner/python", type: "module", keepWarm: true, label: "Python", downloads: true },
+  sql: {
+    url: "/runner/sql.js",
+    type: "classic",
+    keepWarm: true,
+    label: "SQL",
+    preload: "/runner/sqljs/sql-wasm-browser.wasm",
+    downloads: true,
+  },
 } as const satisfies Record<string, RunnerSpec>;
 
 export type RunnerLanguage = keyof typeof RUNNERS;
@@ -113,7 +122,7 @@ function startWorker(language: RunnerLanguage, onLoading?: () => void): Promise<
       resolve(`${spec.label} took too long to load. Check your connection and try again.`);
     }, LOAD_TIMEOUT_MS);
     // A runner with something to download says so while it loads.
-    const loadingNotice = setTimeout(() => onLoading?.(), 300);
+    const loadingNotice = spec.downloads ? setTimeout(() => onLoading?.(), 300) : undefined;
     const done = (result: Worker | string) => {
       clearTimeout(timer);
       clearTimeout(loadingNotice);
@@ -188,12 +197,18 @@ function runOn(
 /**
  * Runs code and resolves with the result. Never rejects: problems come back
  * as the result's error. `setup` runs first (SQL's sample tables).
- * `onLoading` is called if the runner has to load first, so the button can say so.
+ * `onLoading` is called if the runner has to download first, so the button can say so, and
+ * `onReady` once it's loaded and the code itself starts running.
  */
 export function runCode(
   language: RunnerLanguage,
   code: string,
-  { timeoutMs = RUN_TIMEOUT_MS, onLoading, setup = null }: { timeoutMs?: number; onLoading?: () => void; setup?: string | null } = {},
+  {
+    timeoutMs = RUN_TIMEOUT_MS,
+    onLoading,
+    onReady,
+    setup = null,
+  }: { timeoutMs?: number; onLoading?: () => void; onReady?: () => void; setup?: string | null } = {},
 ): Promise<RunResult> {
   const spec: RunnerSpec = RUNNERS[language];
   const previous = queues.get(language) ?? Promise.resolve();
@@ -209,6 +224,7 @@ export function runCode(
       if (typeof started === "string") return failed(started);
       worker = started;
     }
+    onReady?.();
     warm.delete(language);
     const { result, usable } = await runOn(worker, { code, setup }, timeoutMs);
     // Keep a loaded worker for next time, unless it was stopped or has to be fresh.

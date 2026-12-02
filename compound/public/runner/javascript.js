@@ -35,8 +35,15 @@ function fail(error) {
   send(error instanceof Error ? `${error.name}: ${error.message}` : `Uncaught ${formatArgs([error])}`);
 }
 
+// Called when the code or a timer finishes. The result is sent on the next
+// turn, not now: promise callbacks still waiting to run (the code after an
+// `await` on a timer) must print first, as they would in Node. A timer they
+// start in the meantime keeps the run going.
 function finishIfDone() {
-  if (mainDone && pending.size === 0) send(null);
+  if (!mainDone || pending.size > 0) return;
+  realSetTimeout(() => {
+    if (mainDone && pending.size === 0) send(null);
+  }, 0);
 }
 
 const write = (stream) => (...args) => {

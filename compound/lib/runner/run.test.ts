@@ -24,6 +24,11 @@ describe("runnerFor", () => {
     expect(RUNNERS.typescript.note).toMatch(/types aren't checked/i);
   });
 
+  it("says 'Loading…' only for runners that download something big (Python, SQL)", () => {
+    const downloading = Object.entries(RUNNERS).filter(([, spec]) => "downloads" in spec && spec.downloads).map(([name]) => name);
+    expect(downloading.sort()).toEqual(["python", "sql"]);
+  });
+
   it("has no runner for other languages yet, so they show no Run button", () => {
     expect(["postgresql", "bash", "java", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
   });
