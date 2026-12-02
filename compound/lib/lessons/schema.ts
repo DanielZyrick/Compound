@@ -31,6 +31,23 @@ export const codeBlockSchema = z.object({
 
 export type CodeBlockContent = z.infer<typeof codeBlockSchema>;
 
+/**
+ * A code example in a lesson section. SQL examples bring their own sample
+ * tables in `setup`, so the learner can run them in the browser
+ * (lib/runner/run.ts): the setup runs first, in a fresh database each time.
+ */
+export const exampleBlockSchema = codeBlockSchema.extend({
+  setup: z
+    .string()
+    .max(3000)
+    .nullable()
+    .describe(
+      "SQL examples only: CREATE TABLE and INSERT statements (a few rows each) for every table the code reads, so it can be run. null for other languages, or when the SQL reads no tables.",
+    ),
+});
+
+export type ExampleBlockContent = z.infer<typeof exampleBlockSchema>;
+
 const figureText = z.string().trim().min(1).max(90);
 
 /**
@@ -76,7 +93,7 @@ export type FigureContent = z.infer<typeof figureSchema>;
 const sectionSchema = z.object({
   heading: z.string().trim().min(2).max(80),
   paragraphs: z.array(z.string().trim().min(1).max(800)).min(1).max(4),
-  blocks: z.array(codeBlockSchema).max(3).describe("Code examples for this section, in order; empty if none"),
+  blocks: z.array(exampleBlockSchema).max(3).describe("Code examples for this section, in order; empty if none"),
   figure: figureSchema.nullable().describe("One diagram for this section, only when it makes the idea clearer; otherwise null"),
 });
 
@@ -153,10 +170,12 @@ export function generatedLessonSchema(trackType: Exclude<TrackType, "reading">) 
 /**
  * Lessons saved before code blocks had a language and output kept one plain
  * `code` string per section, and their exercises had no code of their own.
- * Lessons saved before diagrams have no `figure` on their sections. This
- * rewrites the old shape into `blocks` and adds the missing `code: null` and
- * `figure: null`, so old lessons still open (without output, which was never
- * written for them). Anything else is returned as it is, for the schema to judge.
+ * Lessons saved before diagrams have no `figure` on their sections, and
+ * lessons saved before SQL could be run have no `setup` on their examples.
+ * This rewrites the old shape into `blocks` and adds the missing `code: null`,
+ * `figure: null` and `setup: null`, so old lessons still open (without output
+ * or sample tables, which were never written for them). Anything else is
+ * returned as it is, for the schema to judge.
  */
 export function upgradeLesson(content: unknown): unknown {
   if (typeof content !== "object" || content === null) return content;
@@ -175,11 +194,19 @@ export function upgradeLesson(content: unknown): unknown {
       if (typeof section !== "object" || section === null) return section;
       // Lessons saved before diagrams existed have no figure.
       const withFigure = "figure" in section ? section : { ...section, figure: null };
-      if ("blocks" in withFigure) return withFigure;
+      if ("blocks" in withFigure) {
+        const { blocks } = withFigure as { blocks?: unknown };
+        if (!Array.isArray(blocks)) return withFigure;
+        // Examples saved before SQL could be run have no sample tables.
+        const withSetup = blocks.map((block: unknown) =>
+          typeof block === "object" && block !== null && !("setup" in block) ? { ...block, setup: null } : block,
+        );
+        return { ...withFigure, blocks: withSetup };
+      }
       const { code, ...rest } = withFigure as { code?: unknown };
       const blocks =
         typeof code === "string" && code.trim() !== ""
-          ? [{ language: "text", filename: null, code, output: null, result: null }]
+          ? [{ language: "text", filename: null, code, output: null, result: null, setup: null }]
           : [];
       return { ...rest, blocks };
     }),

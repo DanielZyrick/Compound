@@ -8,14 +8,17 @@ import {
   outputCheck,
   revealsOutput,
   runnableBlocks,
+  readsTables,
   sameOutput,
+  sqlBlocks,
+  sqlCheck,
   summarise,
   type CheckId,
 } from "./evals";
 import { lessonPrompt } from "./prompts";
 
 const fence = "```";
-const block = { language: "python", filename: null, code: "print(1 + 1)", output: "2", result: null };
+const block = { language: "python", filename: null, code: "print(1 + 1)", output: "2", result: null, setup: null };
 const section = (extra: object = {}) => ({ heading: "The idea", paragraphs: ["Use `len(x)` to count."], blocks: [block], figure: null, ...extra });
 const mc = (extra: object = {}) => ({
   type: "multiple_choice",
@@ -55,8 +58,8 @@ describe("checkLesson", () => {
     });
   });
 
-  it("returns one result per check, in the table's order (output is checked by running code)", () => {
-    expect(checkLesson(lesson(), skill).map((r) => r.check)).toEqual(EVAL_CHECKS.map((c) => c.id).filter((id) => id !== "output"));
+  it("returns one result per check, in the table's order (output and SQL are checked by running code)", () => {
+    expect(checkLesson(lesson(), skill).map((r) => r.check)).toEqual(EVAL_CHECKS.map((c) => c.id).filter((id) => id !== "output" && id !== "sql"));
   });
 
   it("still reports on a lesson that isn't even an object", () => {
@@ -156,7 +159,7 @@ describe("helpers", () => {
 });
 
 describe("checking printed output", () => {
-  const js = { language: "JavaScript", filename: null, code: "console.log(1 + 1)", output: "2", result: null };
+  const js = { language: "JavaScript", filename: null, code: "console.log(1 + 1)", output: "2", result: null, setup: null };
   const ts = { ...js, language: "ts", code: "const n: number = 3; console.log(n)", output: "3" };
 
   it("picks the JavaScript and TypeScript examples that claim an output", () => {
@@ -214,5 +217,43 @@ describe("EVAL_CASES", () => {
       expect(testCase.earlierDays).toHaveLength(testCase.dayNumber - 1);
       expect(lessonPrompt(testCase)).toContain(`<today>${testCase.dayTitle}`);
     }
+  });
+});
+
+describe("sqlBlocks and sqlCheck", () => {
+  const tables = "CREATE TABLE staff (name TEXT, team TEXT);\nINSERT INTO staff VALUES ('Ana', 'Sales');";
+  const sql = (code: string, setup: string | null) => ({ language: "sql", filename: null, code, output: null, result: "Lists the sales team.", setup });
+  const lessonWith = (blocks: unknown[]) => ({ sections: [{ blocks }, { blocks: [{ language: "python", code: "print(1)", setup: null }] }] });
+
+  it("finds the lesson's SQL examples with their sample tables", () => {
+    expect(sqlBlocks(lessonWith([sql("SELECT name FROM staff", tables)]))).toEqual([
+      { label: "section 1 block 1", setup: tables, code: "SELECT name FROM staff", output: null },
+    ]);
+    expect(sqlBlocks(null)).toEqual([]);
+  });
+
+  it("tells SQL that reads tables from SQL that doesn't", () => {
+    expect(["SELECT name FROM staff", "UPDATE staff SET team = 'Ops'", "SELECT 1 + 1 AS two", "CREATE TABLE t (x INTEGER)"].map(readsTables)).toEqual([true, true, false, false]);
+  });
+
+  it("passes examples that ran, and fails missing tables or an error", () => {
+    const block = (setup: string | null, code = "SELECT name FROM staff") => ({ label: "section 1 block 1", setup, code });
+    expect(sqlCheck([{ block: block(tables), error: null }]).passed).toBe(true);
+    expect(sqlCheck([{ block: block(null, "SELECT 1 + 1"), error: null }]).passed).toBe(true);
+    expect(sqlCheck([{ block: block(null), error: "no such table: staff" }])).toMatchObject({
+      passed: false,
+      notes: ["section 1 block 1: reads tables but has no sample tables"],
+    });
+    expect(sqlCheck([{ block: block(tables), error: "near \"FORM\": syntax error" }]).notes).toEqual(['section 1 block 1: near "FORM": syntax error']);
+    expect(sqlCheck([]).passed).toBeNull();
+  });
+
+  it("fails an example whose output lists different rows from what it returns", () => {
+    const block = { label: "section 1 block 1", setup: tables, code: "SELECT name FROM staff", output: "Ana\nBen" };
+    const result = { columns: ["name"], rows: [["Ana"]] };
+    expect(sqlCheck([{ block, error: null, result }]).passed).toBe(false);
+    expect(sqlCheck([{ block: { ...block, output: "Ana" }, error: null, result }]).passed).toBe(true);
+    // A sentence instead of rows: nothing to compare.
+    expect(sqlCheck([{ block: { ...block, output: "Lists the staff." }, error: null, result }]).passed).toBe(true);
   });
 });

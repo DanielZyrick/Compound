@@ -19,7 +19,8 @@ export async function CodeBlock({
   className,
   runnable = false,
 }: {
-  block: CodeBlockContent;
+  /** `setup`: an SQL example's sample tables, shown folded and run before the query. */
+  block: CodeBlockContent & { setup?: string | null };
   className?: string;
   /** Show Run for a language the browser can run. Only lesson examples: never a question's code, which would give the answer away. */
   runnable?: boolean;
@@ -27,8 +28,11 @@ export async function CodeBlock({
   const language = block.language.trim().toLowerCase();
   const title = codeBlockTitle(block);
   const html = await highlight(block.code, language);
-  // JavaScript examples can be run in the browser (lib/runner/run.ts).
+  const setup = block.setup ?? null;
+  const setupHtml = setup ? await highlight(setup, language) : null;
+  // Examples can be run in the browser (lib/runner/run.ts); SQL only with its sample tables.
   const runner = runnable ? runnerFor(language) : null;
+  const canRun = runner !== null && (runner !== "sql" || setup !== null);
 
   return (
     <figure className={cn("min-w-0 overflow-hidden rounded-xl border border-foreground/15 shadow-card", className)}>
@@ -44,6 +48,17 @@ export async function CodeBlock({
         className="overflow-x-auto bg-[#1b1a17] p-4 text-[13px] leading-relaxed [&_pre]:!bg-transparent [&_pre]:outline-none"
         dangerouslySetInnerHTML={{ __html: html }}
       />
+      {setupHtml && (
+        <details className="group border-t border-foreground/15 bg-[#1b1a17]">
+          <summary className="cursor-pointer px-4 py-2 text-xs text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60">
+            Sample tables
+          </summary>
+          <div
+            className="overflow-x-auto px-4 pb-4 text-[13px] leading-relaxed [&_pre]:!bg-transparent [&_pre]:outline-none"
+            dangerouslySetInnerHTML={{ __html: setupHtml }}
+          />
+        </details>
+      )}
       {block.output !== null ? (
         <div className="border-t border-foreground/15 bg-muted px-4 py-3">
           <p className="text-xs font-medium text-muted-foreground">Expected output</p>
@@ -57,7 +72,7 @@ export async function CodeBlock({
           <p className="mt-1 text-sm">{block.result}</p>
         </div>
       ) : null}
-      {runner && <RunExample language={runner} code={block.code} expected={block.output} title={title} />}
+      {runner && canRun && <RunExample language={runner} code={block.code} expected={block.output} title={title} setup={setup} />}
     </figure>
   );
 }

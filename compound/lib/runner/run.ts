@@ -1,17 +1,29 @@
 // Running code in the browser: the Run button on lesson examples and code-box
 // answers. Each language has a runner, a Web Worker under /runner/ with its
 // own strict security policy (lib/security/headers.ts). A worker says "ready"
-// once loaded; the time limit starts then, so Python's first download doesn't
-// count against it. JavaScript gets a fresh worker per run. Python's stays
-// loaded between runs on a page (loading takes seconds), with fresh globals
-// each run; after a time-out it's thrown away and loaded again next time.
+// once loaded; the time limit starts then, so a first download doesn't count
+// against it. JavaScript gets a fresh worker per run. Python and SQL stay
+// loaded between runs on a page, with fresh globals or a fresh database each
+// run; after a time-out the worker is thrown away and loaded again next time.
 
-type RunnerSpec = { url: string; keepWarm: boolean; label: string };
+type RunnerSpec = {
+  url: string;
+  /** Module workers can import; sql.js's browser build needs a classic one. */
+  type: "module" | "classic";
+  keepWarm: boolean;
+  label: string;
+  /**
+   * A file the page fetches and hands to the worker before it's ready, so
+   * the worker itself needs no network (sql.js's WebAssembly).
+   */
+  preload?: string;
+};
 
 /** Each runnable language's worker. */
 export const RUNNERS = {
-  javascript: { url: "/runner/javascript.js", keepWarm: false, label: "JavaScript" },
-  python: { url: "/runner/python", keepWarm: true, label: "Python" },
+  javascript: { url: "/runner/javascript.js", type: "module", keepWarm: false, label: "JavaScript" },
+  python: { url: "/runner/python", type: "module", keepWarm: true, label: "Python" },
+  sql: { url: "/runner/sql.js", type: "classic", keepWarm: true, label: "SQL", preload: "/runner/sqljs/sql-wasm-browser.wasm" },
 } as const satisfies Record<string, RunnerSpec>;
 
 export type RunnerLanguage = keyof typeof RUNNERS;
@@ -23,11 +35,23 @@ const ALIASES: Record<string, RunnerLanguage> = {
   python: "python",
   py: "python",
   python3: "python",
+  sql: "sql",
+  sqlite: "sql",
 };
 
 /** The runner for a code block's language, or null when it can't be run here. */
 export function runnerFor(language: string | null | undefined): RunnerLanguage | null {
   return ALIASES[(language ?? "").trim().toLowerCase()] ?? null;
+}
+
+/**
+ * The tables an SQL code-box task gives the learner (its question's code),
+ * to run before their answer. Only real table definitions count: a query to
+ * fix, say, isn't setup.
+ */
+export function sqlSetupFrom(code: { language: string; code: string } | null | undefined): string | null {
+  if (!code || runnerFor(code.language) !== "sql") return null;
+  return /\bcreate\s+table\b/i.test(code.code) ? code.code : null;
 }
 
 /** How long the code itself may run. */
@@ -37,11 +61,17 @@ export const LOAD_TIMEOUT_MS = 90_000;
 
 export type RunLine = { stream: "out" | "err"; text: string };
 
-export type RunResult =
-  | { status: "done"; lines: RunLine[]; truncated: boolean; error: string | null }
-  | { status: "timeout"; lines: RunLine[]; truncated: boolean; error: string };
+/** A query's result: its columns and rows as text (at most a few hundred), and how many rows there were. */
+export type RunTable = { columns: string[]; rows: string[][]; total: number };
 
-type WorkerMessage = { type: "ready" } | { type: "result"; lines: RunLine[]; truncated: boolean; error: string | null };
+type RunBody = { lines: RunLine[]; truncated: boolean; table?: RunTable | null };
+
+export type RunResult = (
+  | ({ status: "done"; error: string | null } & RunBody)
+  | ({ status: "timeout"; error: string } & RunBody)
+);
+
+type WorkerMessage = { type: "ready" } | ({ type: "result"; error: string | null } & RunBody);
 
 /** What was printed, as one text: what "Expected output" is compared with. */
 export function printedText(lines: RunLine[]): string {
@@ -50,16 +80,16 @@ export function printedText(lines: RunLine[]): string {
 
 const failed = (error: string): RunResult => ({ status: "done", lines: [], truncated: false, error });
 
-/** Loaded workers kept for the next run (Python). */
+/** Loaded workers kept for the next run (Python, SQL). */
 const warm = new Map<RunnerLanguage, Worker>();
 /** One run at a time per language, so two Run buttons can't share a worker's output. */
 const queues = new Map<RunnerLanguage, Promise<unknown>>();
 
 /** Starts a runner and waits for it to say it's ready. */
 function startWorker(language: RunnerLanguage, onLoading?: () => void): Promise<Worker | string> {
-  const spec = RUNNERS[language];
+  const spec: RunnerSpec = RUNNERS[language];
   return new Promise((resolve) => {
-    const worker = new Worker(spec.url, { type: "module", name: `compound-${language}-runner` });
+    const worker = new Worker(spec.url, { type: spec.type, name: `compound-${language}-runner` });
     const timer = setTimeout(() => {
       worker.terminate();
       resolve(`${spec.label} took too long to load. Check your connection and try again.`);
@@ -84,11 +114,28 @@ function startWorker(language: RunnerLanguage, onLoading?: () => void): Promise<
       worker.terminate();
       done(event.message || `${spec.label} couldn't start.`);
     };
+    if (spec.preload) {
+      // The page (which may fetch from this site) downloads it, then hands it over.
+      fetch(spec.preload)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then((wasm) => worker.postMessage({ type: "init", wasm }, [wasm]))
+        .catch(() => {
+          worker.terminate();
+          done(`${spec.label} couldn't load. Check your connection and try again.`);
+        });
+    }
   });
 }
 
-/** Sends code to a ready worker and waits for what it printed, up to the time limit. `usable`: the worker can run again. */
-function runOn(worker: Worker, code: string, timeoutMs: number): Promise<{ result: RunResult; usable: boolean }> {
+/** Sends code to a ready worker and waits for the result, up to the time limit. `usable`: the worker can run again. */
+function runOn(
+  worker: Worker,
+  message: { code: string; setup: string | null },
+  timeoutMs: number,
+): Promise<{ result: RunResult; usable: boolean }> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       worker.onmessage = null;
@@ -107,10 +154,8 @@ function runOn(worker: Worker, code: string, timeoutMs: number): Promise<{ resul
       if (event.data.type !== "result") return;
       clearTimeout(timer);
       worker.onmessage = null;
-      resolve({
-        usable: true,
-        result: { status: "done", lines: event.data.lines, truncated: event.data.truncated, error: event.data.error },
-      });
+      const { lines, truncated, table = null, error } = event.data;
+      resolve({ usable: true, result: { status: "done", lines, truncated, table, error } });
     };
     worker.onerror = (event) => {
       event.preventDefault();
@@ -118,19 +163,19 @@ function runOn(worker: Worker, code: string, timeoutMs: number): Promise<{ resul
       worker.terminate();
       resolve({ usable: false, result: failed(event.message || "The code runner stopped.") });
     };
-    worker.postMessage({ code });
+    worker.postMessage(message);
   });
 }
 
 /**
- * Runs code and resolves with what it printed. Never rejects: problems come
- * back as the result's error. `onLoading` is called if the runner has to load
- * first (Python's first run), so the button can say so.
+ * Runs code and resolves with the result. Never rejects: problems come back
+ * as the result's error. `setup` runs first (SQL's sample tables).
+ * `onLoading` is called if the runner has to load first, so the button can say so.
  */
 export function runCode(
   language: RunnerLanguage,
   code: string,
-  { timeoutMs = RUN_TIMEOUT_MS, onLoading }: { timeoutMs?: number; onLoading?: () => void } = {},
+  { timeoutMs = RUN_TIMEOUT_MS, onLoading, setup = null }: { timeoutMs?: number; onLoading?: () => void; setup?: string | null } = {},
 ): Promise<RunResult> {
   const spec = RUNNERS[language];
   const previous = queues.get(language) ?? Promise.resolve();
@@ -142,7 +187,7 @@ export function runCode(
       worker = started;
     }
     warm.delete(language);
-    const { result, usable } = await runOn(worker, code, timeoutMs);
+    const { result, usable } = await runOn(worker, { code, setup }, timeoutMs);
     // Keep a loaded worker for next time, unless it was stopped or has to be fresh.
     if (spec.keepWarm && usable) warm.set(language, worker);
     else worker.terminate();

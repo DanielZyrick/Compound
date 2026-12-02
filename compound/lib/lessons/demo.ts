@@ -1,4 +1,4 @@
-import type { CodeBlockContent, Feedback, LessonContent } from "./schema";
+import type { ExampleBlockContent, Feedback, LessonContent } from "./schema";
 import { EXERCISE_MIX } from "./schema";
 
 // Demo mode (no API key): a generic lesson built from the day's plan, and
@@ -12,7 +12,7 @@ type DemoLessonInput = {
 };
 
 /** A small example for a few common coding topics, so demo lessons show how code and its output look. */
-export function demoCodeBlocks(topic: string): CodeBlockContent[] {
+export function demoCodeBlocks(topic: string): ExampleBlockContent[] {
   if (/python/i.test(topic)) {
     return [
       {
@@ -21,6 +21,7 @@ export function demoCodeBlocks(topic: string): CodeBlockContent[] {
         code: 'steps = ["read", "practise", "review"]\nfor number, step in enumerate(steps, start=1):\n    print(number, step)',
         output: "1 read\n2 practise\n3 review",
         result: null,
+        setup: null,
       },
     ];
   }
@@ -32,6 +33,14 @@ export function demoCodeBlocks(topic: string): CodeBlockContent[] {
         code: "SELECT name, city\nFROM customers\nWHERE city = 'Manila'\nORDER BY name;",
         output: null,
         result: "Returns the name and city of every customer in Manila, sorted by name.",
+        // The sample table it runs against, so the example can be run in the browser.
+        setup:
+          "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT);\n" +
+          "INSERT INTO customers (name, city) VALUES\n" +
+          "  ('Maria Santos', 'Manila'),\n" +
+          "  ('Jose Cruz', 'Cebu'),\n" +
+          "  ('Ana Reyes', 'Manila'),\n" +
+          "  ('Ben Lim', 'Davao');",
       },
     ];
   }
@@ -43,6 +52,7 @@ export function demoCodeBlocks(topic: string): CodeBlockContent[] {
         code: 'const steps = ["read", "practise", "review"];\nconsole.log(steps.map((step) => step.toUpperCase()).join(" > "));',
         output: "READ > PRACTISE > REVIEW",
         result: null,
+        setup: null,
       },
     ];
   }

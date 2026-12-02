@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { printedText, runnerFor, RUNNERS } from "./run";
+import { printedText, runnerFor, RUNNERS, sqlSetupFrom } from "./run";
 
 describe("runnerFor", () => {
   it("runs JavaScript under its usual names, whatever the case or spacing", () => {
@@ -10,8 +10,27 @@ describe("runnerFor", () => {
     expect(["python", "Python3", "py"].map(runnerFor)).toEqual(["python", "python", "python"]);
   });
 
+  it("runs SQL (with SQLite)", () => {
+    expect(["sql", "SQLite"].map(runnerFor)).toEqual(["sql", "sql"]);
+  });
+
   it("has no runner for other languages yet, so they show no Run button", () => {
-    expect(["sql", "typescript", "bash", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
+    expect(["postgresql", "typescript", "bash", "", null, undefined].map(runnerFor)).toEqual([null, null, null, null, null, null]);
+  });
+});
+
+describe("sqlSetupFrom", () => {
+  const tables = "CREATE TABLE staff (name TEXT, team TEXT);\nINSERT INTO staff VALUES ('Ana', 'Sales');";
+
+  it("takes an SQL task's tables from its question code", () => {
+    expect(sqlSetupFrom({ language: "sql", code: tables })).toBe(tables);
+    expect(sqlSetupFrom({ language: "SQL", code: "create table t (x integer);" })).toBe("create table t (x integer);");
+  });
+
+  it("ignores a query to fix, other languages, and no code at all", () => {
+    expect(sqlSetupFrom({ language: "sql", code: "SELECT name FROM staff WHERE team = 'Sales'" })).toBeNull();
+    expect(sqlSetupFrom({ language: "python", code: "# CREATE TABLE in a comment" })).toBeNull();
+    expect(sqlSetupFrom(null)).toBeNull();
   });
 
   it("keeps every runner under /runner/, where its own security policy applies", () => {

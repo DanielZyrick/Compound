@@ -5,7 +5,7 @@ import { FEEDBACK_SYSTEM_PROMPT, feedbackPrompt, LESSON_SYSTEM_PROMPT, lessonPro
 import { canComplete, isDayOpen, shouldCheckHabit, unlockDate } from "./rules";
 import { codeBlockSchema, feedbackSchema, figureSchema, lessonSchema, toPublicLesson, upgradeLesson, type LessonContent } from "./schema";
 
-const block = { language: "python", filename: null, code: "print(1 + 1)", output: "2", result: null };
+const block = { language: "python", filename: null, code: "print(1 + 1)", output: "2", result: null, setup: null };
 const section = { heading: "The idea", paragraphs: ["Some text."], blocks: [block], figure: null as unknown };
 const mc = (answerIndex = 1) => ({
   type: "multiple_choice" as const,
@@ -160,9 +160,19 @@ describe("upgradeLesson", () => {
   it("turns a saved lesson's plain code into a block, so old lessons still open", () => {
     const parsed = lessonSchema("skill").safeParse(upgradeLesson(oldLesson));
     expect(parsed.success).toBe(true);
-    expect(parsed.data?.sections[0].blocks).toEqual([{ language: "text", filename: null, code: "x = 1", output: null, result: null }]);
+    expect(parsed.data?.sections[0].blocks).toEqual([{ language: "text", filename: null, code: "x = 1", output: null, result: null, setup: null }]);
     expect(parsed.data?.sections[1].blocks).toEqual([]);
     expect(parsed.data?.exercises.map((e) => e.code)).toEqual([null, null, null]);
+  });
+
+  it("gives examples saved before SQL could be run no sample tables, so they still open", () => {
+    const saved = Object.fromEntries(Object.entries(block).filter(([key]) => key !== "setup"));
+    const lesson = skillLesson([mc(), mc(), open]) as { sections: { blocks: unknown[] }[] };
+    const old = { ...lesson, sections: lesson.sections.map((s) => ({ ...s, blocks: [saved] })) };
+    expect(lessonSchema("skill").safeParse(old).success).toBe(false);
+    const parsed = lessonSchema("skill").safeParse(upgradeLesson(old));
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.sections[0].blocks[0].setup).toBeNull();
   });
 
   it("leaves new lessons and non-lessons alone", () => {

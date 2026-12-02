@@ -179,22 +179,31 @@ Rules:
   provider) must be added there, or the browser blocks it. `e2e/security.spec.ts` fails on any CSP console error.
 
 ## Running code (in the browser)
-- A Run button on JavaScript and Python lesson examples (`CodeBlock runnable`, lesson sections only: never a question's
-  code) and code-box answers. `lib/runner/run.ts` (`RUNNERS`, `runnerFor`, `runCode`) starts a Web Worker, waits for its
+- A Run button on JavaScript, Python and SQL lesson examples (`CodeBlock runnable`, lesson sections only: never a
+  question's code) and code-box answers. `lib/runner/run.ts` (`RUNNERS`, `runnerFor`, `runCode`) starts a Web Worker, waits for its
   "ready" message, then gives the code 3 seconds. Example output is checked against "Expected output" (`sameOutput`,
   lib/runner/output.ts).
 - JavaScript: `public/runner/javascript.js`, a fresh worker per run; prints like Node's console.log
   (`public/runner/format.js`, tested in lib/runner/format.test.ts) and waits for timers. Its CSP
   (`runnerContentSecurityPolicy`, the second rule in next.config.ts, which must stay last) allows 'unsafe-eval' and
   `connect-src 'none'`.
-- Python: Pyodide (npm `pyodide`, exact version). `scripts/copy-pyodide.mjs` (postinstall) copies its files to
-  `public/runner/pyodide/` (gitignored, ignored by ESLint). The worker's first script is the route `app/runner/python`,
+- Runtimes: `scripts/copy-runtimes.mjs` (postinstall) copies Pyodide's and sql.js's files from node_modules to
+  `public/runner/pyodide/` and `public/runner/sqljs/` (gitignored, ignored by ESLint). Both packages are pinned exactly.
+- Python: Pyodide. The worker's first script is the route `app/runner/python`,
   which only imports `public/runner/python-worker.js` and sends `pythonRunnerContentSecurityPolicy(origin)`:
   'wasm-unsafe-eval' and `connect-src <origin>/runner/pyodide/` only (a path needs the full address, hence a route; a
   worker follows its first script's policy). next.config.ts's rules skip that path. The worker stays loaded between runs
   (fresh globals each time, `jsglobals: {}`), is thrown away after a time-out, and shortens tracebacks to the learner's
   own lines (`public/runner/python-errors.js`). Standard library only; `input()` explains it isn't available.
-- About 13 MB downloads on the first Python run (then cached); the button says "Loading Python…". SQL is next.
+- About 13 MB downloads on the first Python run (then cached); the button says "Loading Python…".
+- SQL: sql.js (SQLite, about 0.7 MB). `public/runner/sql.js` is a classic worker (sql.js sets a global) under the strict
+  runner policy (`connect-src 'none'`): the page fetches the .wasm and hands it over (`preload` in `RUNNERS`). Each run is a
+  fresh in-memory database: the sample tables, then the query; the last result is shown as a table (200 rows at most),
+  checked against an example's output written as SQLite's command line prints rows (`a|b`, `sameTable` in lib/runner/output.ts).
+  Lesson examples carry their tables in `setup` (`exampleBlockSchema`; `upgradeLesson` gives saved ones `setup: null`,
+  so they show no Run). An SQL code-box task's tables are its question's `code` (`sqlSetupFrom`, only if it has CREATE
+  TABLE). The lesson prompt asks for SQL that works in SQLite and Postgres; the lesson eval's "sql" check runs each SQL
+  example in sql.js under Node (evals/run-sql.ts, unit tested there).
 
 ## Error tracking (Sentry)
 - `@sentry/nextjs` v11. Off unless NEXT_PUBLIC_SENTRY_DSN is set (dev, e2e and CI send nothing). Errors only: no

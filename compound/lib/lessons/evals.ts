@@ -1,5 +1,5 @@
 import type { TrackLevel } from "@/lib/db/types";
-import { sameOutput } from "@/lib/runner/output";
+import { sameOutput, sameTable } from "@/lib/runner/output";
 import { parseInline, parseRich } from "./rich-text";
 import { hasLookalikeChoices } from "./choices";
 import { EXERCISE_MIX, figureSchema, generatedLessonSchema } from "./schema";
@@ -44,8 +44,9 @@ export const EVAL_CHECKS = [
   { id: "blocks", label: "Code is in blocks, with what it gives" },
   { id: "figures", label: "Diagrams fit their kind" },
   { id: "questions", label: "Question code hides the answer" },
-  // Not part of checkLesson: it needs the code to be run (see outputCheck).
+  // Not part of checkLesson: they need the code to be run (see outputCheck and sqlCheck).
   { id: "output", label: "Printed output is true (JS and TS)" },
+  { id: "sql", label: "SQL runs against its sample tables" },
 ] as const;
 
 export type CheckId = (typeof EVAL_CHECKS)[number]["id"];
@@ -263,6 +264,47 @@ export function outputCheck(runs: BlockRun[]): CheckResult {
     }
   }
   return { check: "output", passed: ran === 0 ? null : wrong === 0, notes };
+}
+
+/** An SQL example, the sample tables it should run against, and the rows it says it returns. */
+export type SqlBlock = { label: string; setup: string | null; code: string; output?: string | null };
+
+/** The lesson's SQL examples, in order. */
+export function sqlBlocks(raw: unknown): SqlBlock[] {
+  const found: SqlBlock[] = [];
+  objects(isObject(raw) ? raw.sections : []).forEach((section, i) => {
+    objects(section.blocks).forEach((block, j) => {
+      const code = text(block.code);
+      if (!/^\s*(sql|sqlite)\s*$/i.test(text(block.language) ?? "") || code === null) return;
+      found.push({ label: `section ${i + 1} block ${j + 1}`, setup: text(block.setup), code, output: text(block.output) });
+    });
+  });
+  return found;
+}
+
+/** What running an SQL example gave: its error (null when it ran), and its last result. */
+export type SqlRun = { block: SqlBlock; error: string | null; result?: { columns: string[]; rows: string[][] } | null };
+
+/** SQL that reads a table needs sample tables to run in the browser. */
+export function readsTables(code: string): boolean {
+  return /\bfrom\s+\w/i.test(code) || /\b(join|update|insert\s+into|delete\s+from)\s+\w/i.test(code);
+}
+
+/**
+ * The SQL check for one lesson: every SQL example that reads tables came with
+ * sample tables, runs against them without an error (run in SQLite, as the
+ * learner's browser does), and returns the rows its output lists, if any.
+ */
+export function sqlCheck(runs: SqlRun[]): CheckResult {
+  const notes: string[] = [];
+  for (const { block, error, result } of runs) {
+    if (block.setup === null && readsTables(block.code)) notes.push(`${block.label}: reads tables but has no sample tables`);
+    else if (error) notes.push(`${block.label}: ${error}`);
+    else if (block.output && result && sameTable(block.output, result.columns, result.rows) === false) {
+      notes.push(`${block.label}: says ${JSON.stringify(block.output)}, returns ${JSON.stringify(result.rows.map((r) => r.join("|")).join("\n"))}`);
+    }
+  }
+  return { check: "sql", passed: runs.length === 0 ? null : notes.length === 0, notes };
 }
 
 export type CheckSummary = { check: CheckId; label: string; passed: number; total: number };

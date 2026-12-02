@@ -161,6 +161,8 @@ export type OpenProps = {
   sampleAnswer: React.ReactNode;
   /** Shown when no tries are left; null shows nothing. */
   usedUpText?: string | null;
+  /** SQL tasks: the tables from the question's code, run before the answer (sqlSetupFrom). */
+  runSetup?: string | null;
 };
 
 export function OpenExercise({
@@ -174,13 +176,15 @@ export function OpenExercise({
   remaining,
   sampleAnswer,
   usedUpText = "You've used all reviews for this exercise.",
+  runSetup = null,
 }: OpenProps) {
   const [answer, setAnswer] = useState(attempts.at(-1)?.answer ?? "");
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const id = `answer-${targetKey(target)}`;
-  // A JavaScript answer can be run here first, to see what it prints (lib/runner/run.ts).
-  const runner = runnerFor(answerLanguage);
+  // A code answer can be run here first, to see what it gives (lib/runner/run.ts). SQL needs its tables.
+  const found = runnerFor(answerLanguage);
+  const runner = found === "sql" && !runSetup ? null : found;
   const running = useRunner(runner ?? "javascript");
 
   function submit() {
@@ -256,7 +260,7 @@ export function OpenExercise({
             <div className="flex gap-2">
               {runner && (
                 <RunButton
-                  onClick={() => running.run(answer)}
+                  onClick={() => running.run(answer, runSetup)}
                   pending={running.pending}
                   loading={running.loading}
                   label="Run your code"

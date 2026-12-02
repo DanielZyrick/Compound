@@ -20,6 +20,7 @@ import { getLessonPage, getReflection, type LessonAttempt } from "@/lib/lessons/
 import { canComplete, isDayOpen, MAX_FEEDBACK_PER_EXERCISE, unlockDate } from "@/lib/lessons/rules";
 import type { LessonContent } from "@/lib/lessons/schema";
 import { BIBLE_VERSION, bibleGatewayUrl, reflectionPrompt } from "@/lib/reading/plans";
+import { sqlSetupFrom } from "@/lib/runner/run";
 import { CompleteLesson } from "./complete-lesson";
 import { MultipleChoiceExercise, OpenExercise } from "../../../exercises";
 import { ReadingReflection } from "./reading-reflection";
@@ -242,6 +243,7 @@ function LessonBody({
               }))}
               remaining={Math.max(0, MAX_FEEDBACK_PER_EXERCISE - mine.length)}
               sampleAnswer={mine.length > 0 ? <RichText text={exercise.sampleAnswer} /> : null}
+              runSetup={sqlSetupFrom(exercise.code)}
             />
           );
         })}

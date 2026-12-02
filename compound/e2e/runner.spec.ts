@@ -242,3 +242,122 @@ test("Python runs in the browser with Pyodide, without the network", async ({ pa
   const question = page.locator("section").filter({ hasText: "Exercise 1" });
   await expect(question.getByRole("button", { name: /^Run/ })).toHaveCount(0);
 });
+
+test("SQL runs in the browser against each example's sample tables", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const user = await signInFreshUser(context);
+
+  // The SQL worker keeps the strict runner policy: no network at all (the page hands it SQLite).
+  const worker = await page.request.get("/runner/sql.js");
+  expect(worker.headers()["content-security-policy"]).toContain("connect-src 'none'");
+
+  await open(page, "/tracks/new");
+  await page.getByText("Skill", { exact: true }).click();
+  await page.getByLabel("What do you want to learn?").fill("SQL for data analysis");
+  await page.getByText("Beginner", { exact: true }).click();
+  await page.getByText("7 days", { exact: true }).click();
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  await page.getByRole("main").getByRole("listitem").first().getByRole("link").click();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Start lesson" }).click();
+
+  // The demo example shows its sample tables, and its result as a table.
+  const example = page.getByRole("figure").filter({ hasText: "SELECT name, city" });
+  await example.getByText("Sample tables").click();
+  await expect(example).toContainText("CREATE TABLE customers");
+  await example.getByRole("button", { name: "Run SQL" }).click();
+  const result = example.getByRole("status", { name: "Run output" }).getByRole("table");
+  await expect(result.getByRole("columnheader")).toHaveText(["name", "city"], { timeout: 30_000 });
+  await expect(result.getByRole("row")).toHaveCount(3); // the header and the two customers in Manila
+  await expect(result.getByRole("row").nth(1)).toContainText("Ana Reyes");
+
+  // A broken query, SQL without sample tables, a question's own SQL, and a code-box answer.
+  const fence = "```";
+  const tables = "CREATE TABLE staff (name TEXT, team TEXT);\nINSERT INTO staff VALUES ('Ana', 'Sales'), ('Ben', 'Ops'), ('Cara', 'Sales');";
+  const sqlBlock = (filename: string, code: string, setup: string | null) => ({
+    language: "sql",
+    filename,
+    code,
+    output: null,
+    result: "Lists people.",
+    setup,
+  });
+  const lesson = {
+    title: "Running SQL",
+    minutes: 10,
+    sections: [
+      {
+        heading: "Queries",
+        paragraphs: ["Some queries have mistakes."],
+        blocks: [sqlBlock("broken.sql", "SELECT nme FROM staff;", tables), sqlBlock("plain.sql", "SELECT name FROM staff;", null)],
+        figure: null,
+      },
+      {
+        heading: "Expected rows",
+        paragraphs: ["The lesson lists the rows, as SQLite's command line prints them."],
+        blocks: [{ ...sqlBlock("sales.sql", "SELECT name, team FROM staff WHERE team = 'Sales' ORDER BY name;", tables), output: "Ana|Sales\nCara|Sales", result: null }],
+        figure: null,
+      },
+    ],
+    exercises: [
+      {
+        type: "multiple_choice",
+        question: "How many rows does this return?",
+        code: { language: "sql", filename: "guess.sql", code: "SELECT name FROM staff WHERE team = 'Sales';" },
+        choices: ["`2`", "`1`", "`3`"],
+        answerIndex: 0,
+        explanation: "Two people are in Sales.",
+      },
+      {
+        type: "multiple_choice",
+        question: "Which clause filters rows?",
+        code: null,
+        choices: ["`WHERE`", "`ORDER BY`", "`SELECT`"],
+        answerIndex: 0,
+        explanation: "`WHERE` filters rows.",
+      },
+      {
+        type: "open",
+        question: "Using the staff table, list the names of everyone in Sales.",
+        code: { language: "sql", filename: "tables.sql", code: tables },
+        hint: null,
+        sampleAnswer: `${fence}sql\nSELECT name FROM staff WHERE team = 'Sales';\n${fence}`,
+      },
+    ],
+  };
+  await sql`
+    update lessons set content = ${JSON.stringify(lesson)}::jsonb
+    where track_day_id in (
+      select track_days.id from track_days join tracks on tracks.id = track_days.track_id where tracks.user_id = ${user.id}
+    )
+  `.execute(db);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const main = page.getByRole("main");
+
+  // SQLite's own error, for a misspelt column.
+  const broken = main.getByRole("figure").filter({ hasText: "broken.sql" });
+  await broken.getByRole("button", { name: "Run broken.sql" }).click();
+  await expect(broken.getByRole("status", { name: "Run output" })).toContainText("no such column: nme", { timeout: 30_000 });
+
+  // Rows the lesson lists are checked against what the query really returns.
+  const sales = main.getByRole("figure").filter({ hasText: "sales.sql" });
+  await sales.getByRole("button", { name: "Run sales.sql" }).click();
+  await expect(sales.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
+
+  // No sample tables, no Run: there'd be nothing to query.
+  await expect(main.getByRole("figure").filter({ hasText: "plain.sql" }).getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  // A question's own SQL has no Run either.
+  await expect(page.locator("section").filter({ hasText: "Exercise 1" }).getByRole("button", { name: /^Run/ })).toHaveCount(0);
+
+  // The code box runs the answer against the task's tables.
+  const written = page.locator("section").filter({ hasText: "Exercise 3" });
+  await written.getByRole("textbox").fill("SELECT name FROM staff WHERE team = 'Sales' ORDER BY name;");
+  await written.getByRole("button", { name: "Run your code" }).click();
+  const answer = written.getByRole("status", { name: "Run output" }).getByRole("table");
+  await expect(answer.getByRole("row")).toHaveCount(3, { timeout: 30_000 });
+  await expect(answer).toContainText("Ana");
+  await expect(answer).toContainText("Cara");
+  await expect(answer).not.toContainText("Ben");
+});

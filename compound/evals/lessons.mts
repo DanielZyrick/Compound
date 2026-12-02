@@ -9,14 +9,26 @@
 // This spends API credits (a few cents on the fast model), so it only runs
 // when asked: never in the tests and never on deploy. It doesn't touch the
 // database. JavaScript and TypeScript examples are run in a locked-down
-// process (see run-code.ts) to check what they print. Each lesson is saved to evals/out/ (gitignored) to read afterwards.
+// process (see run-code.ts) to check what they print, and SQL examples run in
+// SQLite against their sample tables (run-sql.ts). Each lesson is saved to evals/out/ (gitignored) to read afterwards.
 import { mkdirSync, writeFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateJson, type MessagesClient } from "../lib/ai/generate";
-import { checkLesson, EVAL_CASES, outputCheck, runnableBlocks, summarise, type CheckResult, type EvalCase } from "../lib/lessons/evals";
+import {
+  checkLesson,
+  EVAL_CASES,
+  outputCheck,
+  runnableBlocks,
+  sqlBlocks,
+  sqlCheck,
+  summarise,
+  type CheckResult,
+  type EvalCase,
+} from "../lib/lessons/evals";
 import { LESSON_SYSTEM_PROMPT, lessonPrompt } from "../lib/lessons/prompts";
 import { lessonSchema } from "../lib/lessons/schema";
 import { runBlock } from "./run-code";
+import { runSql } from "./run-sql";
 
 try {
   process.loadEnvFile(".env.local");
@@ -97,6 +109,8 @@ async function run(testCase: EvalCase): Promise<Outcome> {
     checks = checkLesson(first, testCase);
     // Run the examples that say what they print, and compare.
     if (runCode) checks.push(outputCheck(runnableBlocks(first).map(runBlock)));
+    // SQL runs in-process in SQLite (no files, no network), so it always runs.
+    checks.push(sqlCheck(await Promise.all(sqlBlocks(first).map(runSql))));
     writeFileSync(`${OUT}/${testCase.id}.json`, JSON.stringify({ model, checks, lesson: first ?? answers[0] }, null, 2));
   }
   return { testCase, checks, delivered, outputTokens, seconds: (Date.now() - started) / 1000, error };

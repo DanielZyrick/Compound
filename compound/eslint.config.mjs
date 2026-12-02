@@ -16,8 +16,9 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "blob-report/**",
-    // Pyodide's own built files, copied from node_modules (also gitignored).
+    // Language runtimes copied from node_modules (also gitignored).
     "public/runner/pyodide/**",
+    "public/runner/sqljs/**",
   ]),
 ]);
 

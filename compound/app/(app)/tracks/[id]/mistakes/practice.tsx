@@ -5,6 +5,7 @@ import { answerLanguage } from "@/lib/lessons/code-editing";
 import type { Mistake } from "@/lib/mistakes/collect";
 import { MAX_PRACTICE_PER_MISTAKE, practiceState } from "@/lib/mistakes/practice";
 import type { PracticeRow } from "@/lib/mistakes/queries";
+import { sqlSetupFrom } from "@/lib/runner/run";
 import { MultipleChoiceExercise, OpenExercise } from "../../exercises";
 import { PracticeButton } from "./practice-button";
 
@@ -87,6 +88,7 @@ function PracticeExercise({ row, label }: { row: PracticeRow; label: string }) {
       remaining={row.answered ? 0 : 1}
       sampleAnswer={row.answered ? <RichText text={exercise.sampleAnswer} /> : null}
       usedUpText={null}
+      runSetup={sqlSetupFrom(exercise.code)}
     />
   );
 }
