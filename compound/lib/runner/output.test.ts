@@ -35,6 +35,18 @@ describe("sameTable", () => {
     expect(sameTable("Ada 50\nBen 20", columns, rows)).toBeNull();
   });
 
+  it("counts numbers equal as numbers as the same: SQLite prints a REAL 20 as 20.0", () => {
+    expect(sameTable("20.0", ["average"], [["20"]])).toBe(true);
+    expect(sameTable("Ana|0.3", columns, [["Ana", "0.30000000000000004"]])).toBe(true);
+    expect(sameTable("20.5", ["average"], [["20"]])).toBe(false);
+    expect(sameTable("Ana|020", columns, [["Ana", "20"]])).toBe(true); // still the number 20
+    expect(sameTable("Ana|x", columns, [["Ana", "0"]])).toBe(false);
+  });
+
+  it("matches an empty result written as just a header", () => {
+    expect(sameTable("name|total", columns, [])).toBe(true);
+  });
+
   it("prints NULL as nothing, as the command line does", () => {
     expect(sameTable("Cleo|", columns, [["Cleo", "NULL"]])).toBe(true);
   });

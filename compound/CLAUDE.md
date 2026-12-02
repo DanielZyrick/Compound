@@ -201,8 +201,11 @@ Rules:
 - About 13 MB downloads on the first Python run (then cached); the button says "Loading Python…".
 - SQL: sql.js (SQLite, about 0.7 MB). `public/runner/sql.js` is a classic worker (sql.js sets a global) under the strict
   runner policy (`connect-src 'none'`): the page fetches the .wasm and hands it over (`preload` in `RUNNERS`). Each run is a
-  fresh in-memory database: the sample tables, then the query; the last result is shown as a table (200 rows at most),
-  checked against an example's output written as SQLite's command line prints rows (`a|b`, `sameTable` in lib/runner/output.ts).
+  fresh in-memory database: the sample tables, then the query. `public/runner/sql-run.js` (shared with the eval's
+  evals/run-sql.ts, so they can't drift) runs each statement and keeps the last one that returns rows, with its columns
+  even when it found none; decimals print to 15 significant digits. The result is shown as a table (200 rows at most),
+  checked against an example's output written as SQLite's command line prints rows (`a|b`, `sameTable` in
+  lib/runner/output.ts; numbers equal as numbers match, so a REAL printed as 20.0 matches 20).
   Lesson examples carry their tables in `setup` (`exampleBlockSchema`; `upgradeLesson` gives saved ones `setup: null`,
   so they show no Run). An SQL code-box task's tables are its question's `code` (`sqlSetupFrom`, only if it has CREATE
   TABLE). The lesson prompt asks for SQL that works in SQLite and Postgres; the lesson eval's "sql" check runs each SQL

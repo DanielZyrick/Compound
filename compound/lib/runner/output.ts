@@ -1,22 +1,38 @@
 // Comparing what code printed with what a lesson says it prints. Shared by
 // the Run button (lib/runner/run.ts) and the lesson evals.
 
-/** One row as SQLite's command line prints it: values joined by |. NULL prints as nothing, as there. */
-function rowText(row: string[]): string {
-  return row.map((value) => (value === "NULL" ? "" : value.trim())).join("|");
+/** A cell as SQLite's command line prints it: NULL prints as nothing there. */
+const shown = (value: string) => (value === "NULL" ? "" : value.trim());
+
+/**
+ * An expected row's values: spaces around | don't count, nor a | at both
+ * ends (a Markdown-style row). A single | at the end is an empty last value.
+ */
+function rowValues(line: string): string[] {
+  let row = line.trim();
+  if (row.length > 1 && row.startsWith("|") && row.endsWith("|")) row = row.slice(1, -1);
+  return row.split("|").map((value) => value.trim());
 }
 
 /**
- * An expected row, tidied: spaces around | don't count, nor a | at both ends
- * (a Markdown-style row). A single | at the end is an empty last value.
+ * Whether two values are the same. Numbers count as the same when they're
+ * equal as numbers: SQLite prints a REAL 20 as 20.0, the browser as 20, and
+ * decimals can differ in their last digit.
  */
-function tidyRow(line: string): string {
-  let row = line.trim();
-  if (row.length > 1 && row.startsWith("|") && row.endsWith("|")) row = row.slice(1, -1);
-  return row
-    .split("|")
-    .map((value) => value.trim())
-    .join("|");
+function sameValue(want: string, got: string): boolean {
+  if (want === got) return true;
+  if (want === "" || got === "") return false;
+  const a = Number(want);
+  const b = Number(got);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+}
+
+function sameRows(want: string[][], got: string[][]): boolean {
+  return (
+    want.length === got.length &&
+    want.every((row, i) => row.length === got[i].length && row.every((value, j) => sameValue(value, shown(got[i][j]))))
+  );
 }
 
 /** A sentence about the result ("Lists every customer."), not a row of values. */
@@ -37,10 +53,9 @@ export function sameTable(expected: string, columns: string[], rows: string[][])
   if (!looksLikeRows || lines.some(isSentence) || (columns.length > 1 && lines.some((line) => !line.includes("|")))) {
     return null;
   }
-  const want = lines.map(tidyRow);
-  const got = rows.map(rowText);
-  const header = rowText(columns);
-  return want.join("\n") === got.join("\n") || want.join("\n") === [header, ...got].join("\n");
+  const want = lines.map(rowValues);
+  // With or without a header line of column names first.
+  return sameRows(want, rows) || sameRows(want, [columns, ...rows]);
 }
 
 /** Line endings, trailing spaces and blank lines around it don't count as a different output. */

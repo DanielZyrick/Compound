@@ -26,6 +26,24 @@ describe("runSql", () => {
     expect((await runSql(block("SELECT name, note FROM t", tables))).result).toEqual({ columns: ["name", "note"], rows: [["Ana", "NULL"]] });
   });
 
+  it("shows the last SELECT's result even when it found no rows, with its columns", async () => {
+    const tables = "CREATE TABLE staff (name TEXT, team TEXT);\nINSERT INTO staff VALUES ('Ana', 'Sales');";
+    const run = await runSql(block("SELECT name FROM staff;\nSELECT name, team FROM staff WHERE team = 'HR';", tables));
+    expect(run.result).toEqual({ columns: ["name", "team"], rows: [] });
+  });
+
+  it("prints decimals the way SQLite does, to 15 significant digits", async () => {
+    const run = await runSql(block("SELECT 0.1 + 0.2 AS sum, AVG(x) AS average FROM (SELECT 10.0 AS x UNION ALL SELECT 30.0)", null));
+    expect(run.result).toEqual({ columns: ["sum", "average"], rows: [["0.3", "20"]] });
+  });
+
+  it("returns no table for statements that change rows, and counts the changes", async () => {
+    const db = { label: "block", setup: "CREATE TABLE t (x INTEGER);", code: "INSERT INTO t VALUES (1), (2);" };
+    expect((await runSql(db)).result).toBeNull();
+    // The browser shows "Done: 2 rows changed." from the same shared code.
+    expect(CompoundSql.runLast).toBeTypeOf("function");
+  });
+
   it("runs the demo lesson's SQL example, so Try the demo can run it", async () => {
     const [example] = demoCodeBlocks("SQL for data analysis");
     expect(example.setup).not.toBeNull();

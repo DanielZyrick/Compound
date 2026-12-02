@@ -8,23 +8,11 @@
 // The page fetches sql.js's WebAssembly and hands it over in the first
 // message, so the worker never needs to download anything itself. Each run
 // gets a fresh in-memory database: the sample tables, then the query.
-/* global initSqlJs */
-importScripts("/runner/sqljs/sql-wasm-browser.js");
+/* global initSqlJs, CompoundSql */
+importScripts("/runner/sqljs/sql-wasm-browser.js", "/runner/sql-run.js");
 
 const MAX_ROWS = 200;
 let SQL = null;
-
-/** One cell as text, the way a database tool shows it. */
-function cell(value) {
-  if (value === null || value === undefined) return "NULL";
-  if (value instanceof Uint8Array) return `(${value.length} bytes)`;
-  return String(value);
-}
-
-/** Rows changed so far in this database, by SQLite's own count. */
-function totalChanges(db) {
-  return Number(db.exec("SELECT total_changes()")[0].values[0][0]);
-}
 
 function message(error) {
   return error instanceof Error ? error.message : String(error);
@@ -52,23 +40,15 @@ self.onmessage = async (event) => {
         throw new Error(`The sample tables didn't load: ${message(error)}`);
       }
     }
-    const before = totalChanges(db);
-    const results = db.exec(String(data.code ?? ""));
-    const last = results.at(-1);
-    if (last) {
-      self.postMessage({
-        type: "result",
-        lines: [],
-        truncated: last.values.length > MAX_ROWS,
-        table: { columns: last.columns, rows: last.values.slice(0, MAX_ROWS).map((row) => row.map(cell)), total: last.values.length },
-        error: null,
-      });
+    // The last statement that returns rows, with its columns even when it found none.
+    const { table, changed } = CompoundSql.runLast(db, String(data.code ?? ""), MAX_ROWS);
+    if (table) {
+      self.postMessage({ type: "result", lines: [], truncated: table.total > MAX_ROWS, table, error: null });
     } else {
-      // No rows to show: say what changed instead (an INSERT, UPDATE or DELETE).
-      const changed = totalChanges(db) - before;
+      // Nothing returns rows: say what changed instead (an INSERT, UPDATE or DELETE).
       self.postMessage({
         type: "result",
-        lines: [{ stream: "out", text: changed > 0 ? `Done: ${changed} ${changed === 1 ? "row" : "rows"} changed.` : "Done. The query returned no rows." }],
+        lines: [{ stream: "out", text: changed > 0 ? `Done: ${changed} ${changed === 1 ? "row" : "rows"} changed.` : "Done." }],
         truncated: false,
         table: null,
         error: null,

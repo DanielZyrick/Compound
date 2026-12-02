@@ -1,5 +1,7 @@
 import initSqlJs from "sql.js";
 import type { SqlBlock, SqlRun } from "../lib/lessons/evals";
+// The same "run it, take the last result" code the browser's SQL runner uses.
+import "../public/runner/sql-run.js";
 
 // Runs a lesson's SQL examples the way the learner's browser does: SQLite
 // (sql.js), a fresh in-memory database per example, its sample tables first.
@@ -18,10 +20,8 @@ export async function runSql(block: SqlBlock): Promise<SqlRun> {
         return { block, error: `sample tables: ${error instanceof Error ? error.message : String(error)}` };
       }
     }
-    const last = db.exec(block.code).at(-1);
-    // Cells as the browser's runner shows them (public/runner/sql.js).
-    const cell = (value: unknown) => (value === null || value === undefined ? "NULL" : String(value));
-    return { block, error: null, result: last ? { columns: last.columns, rows: last.values.map((row) => row.map(cell)) } : null };
+    const { table } = CompoundSql.runLast(db, block.code, 1000);
+    return { block, error: null, result: table ? { columns: table.columns, rows: table.rows } : null };
   } catch (error) {
     return { block, error: error instanceof Error ? error.message : String(error) };
   } finally {

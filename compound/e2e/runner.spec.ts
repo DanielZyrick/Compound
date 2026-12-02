@@ -336,7 +336,15 @@ test("SQL runs in the browser against each example's sample tables", async ({ pa
       {
         heading: "Expected rows",
         paragraphs: ["The lesson lists the rows, as SQLite's command line prints them."],
-        blocks: [{ ...sqlBlock("sales.sql", "SELECT name, team FROM staff WHERE team = 'Sales' ORDER BY name;", tables), output: "Ana|Sales\nCara|Sales", result: null }],
+        blocks: [
+          { ...sqlBlock("sales.sql", "SELECT name, team FROM staff WHERE team = 'Sales' ORDER BY name;", tables), output: "Ana|Sales\nCara|Sales", result: null },
+          sqlBlock("empty.sql", "SELECT name FROM staff;\nSELECT name, team FROM staff WHERE team = 'HR';", tables),
+          {
+            ...sqlBlock("average.sql", "SELECT AVG(price) AS average FROM prices;", "CREATE TABLE prices (price REAL);\nINSERT INTO prices VALUES (10), (30);"),
+            output: "20.0",
+            result: null,
+          },
+        ],
         figure: null,
       },
     ],
@@ -385,6 +393,19 @@ test("SQL runs in the browser against each example's sample tables", async ({ pa
   const sales = main.getByRole("figure").filter({ hasText: "sales.sql" });
   await sales.getByRole("button", { name: "Run sales.sql" }).click();
   await expect(sales.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
+
+  // The last SELECT found no rows: its own columns and "No rows.", not the first SELECT's table.
+  const empty = main.getByRole("figure").filter({ hasText: "empty.sql" });
+  await empty.getByRole("button", { name: "Run empty.sql" }).click();
+  const emptyOutput = empty.getByRole("status", { name: "Run output" });
+  await expect(emptyOutput.getByRole("columnheader")).toHaveText(["name", "team"]);
+  await expect(emptyOutput).toContainText("No rows.");
+  await expect(emptyOutput).not.toContainText("Ana");
+
+  // A REAL that SQLite prints as 20.0 matches, though the browser shows 20.
+  const average = main.getByRole("figure").filter({ hasText: "average.sql" });
+  await average.getByRole("button", { name: "Run average.sql" }).click();
+  await expect(average.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
 
   // No sample tables, no Run: there'd be nothing to query.
   await expect(main.getByRole("figure").filter({ hasText: "plain.sql" }).getByRole("button", { name: /^Run/ })).toHaveCount(0);
