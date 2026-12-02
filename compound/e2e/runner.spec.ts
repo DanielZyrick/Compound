@@ -198,7 +198,11 @@ test("Python runs in the browser with Pyodide, without the network", async ({ pa
       {
         heading: "Errors",
         paragraphs: ["A mistake shows where it happened."],
-        blocks: [block("error.py", "def total(items):\n    return sum(prices)\nprint(total([1]))", "1")],
+        blocks: [
+          block("error.py", "def total(items):\n    return sum(prices)\nprint(total([1]))", "1"),
+          block("turtle_draw.py", "import turtle\nturtle.forward(100)", ""),
+          block("numbers.py", "import numpy\nprint(numpy.zeros(2))", "[0. 0.]"),
+        ],
         figure: null,
       },
       {
@@ -269,6 +273,14 @@ test("Python runs in the browser with Pyodide, without the network", async ({ pa
     await expect(blocked).toContainText("Error", { timeout: 30_000 });
     await expect(blocked).not.toContainText("fetched");
   }
+
+  // A standard module a browser can't run says so; an outside package says it isn't available.
+  const turtle = await runAndRead("turtle_draw.py");
+  await expect(turtle).toContainText("turtle is part of Python's standard library, but it can't run in a browser.", { timeout: 30_000 });
+  await expect(turtle).not.toContainText("Only Python's standard library");
+  const numbers = await runAndRead("numbers.py");
+  await expect(numbers).toContainText("No module named 'numpy'", { timeout: 30_000 });
+  await expect(numbers).toContainText("Only Python's standard library is available here");
 
   // `if __name__ == "__main__":` works, as when a file is run with python.
   await expect(await runAndRead("main.py")).toContainText("Matches the expected output", { timeout: 30_000 });

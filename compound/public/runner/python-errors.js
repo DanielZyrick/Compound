@@ -18,7 +18,43 @@ export function shortTraceback(traceback) {
       if (next !== undefined && /^\s{4,}\S/.test(next) && !/^\s*File "/.test(next)) kept.push(`  ${next.trim()}`);
     }
   }
-  // The error is the last line that isn't indented, e.g. "NameError: name 'x' is not defined".
-  const error = [...lines].reverse().find((line) => /^\S/.test(line) && !line.startsWith("Traceback")) ?? lines.at(-1) ?? "";
-  return [...kept, error].join("\n");
+  // The error starts at the first unindented line after the last frame, e.g.
+  // "NameError: name 'x' is not defined", and may run over several lines.
+  let lastFrame = -1;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^\s*File "/.test(lines[i])) {
+      lastFrame = i;
+      break;
+    }
+  }
+  let start = lines.findIndex((line, i) => i > lastFrame && /^\S/.test(line) && !line.startsWith("Traceback"));
+  if (start === -1) start = lines.length - 1;
+  let error = lines.slice(start);
+  // For a missing module, Pyodide adds install instructions (micropip) that
+  // don't apply to a learner here: keep its first line only.
+  if (/^ModuleNotFoundError:/.test(error[0] ?? "")) error = error.slice(0, 1);
+  return [...kept, ...error].join("\n");
+}
+
+/**
+ * The module a "No module named ..." error is about (its top-level package), or null.
+ * @param {string} error
+ * @returns {string | null}
+ */
+export function missingModule(error) {
+  const match = error.match(/No module named '([\w.]+)'/);
+  return match ? match[1].split(".")[0] : null;
+}
+
+/**
+ * A line explaining a missing module. A standard module that's missing is
+ * one a browser can't run (turtle and tkinter open windows, curses and
+ * readline need a terminal); anything else is a package that isn't installed.
+ * @param {string} name
+ * @param {boolean} isStandard whether it's part of Python's standard library
+ */
+export function missingModuleNote(name, isStandard) {
+  return isStandard
+    ? `${name} is part of Python's standard library, but it can't run in a browser.`
+    : "Only Python's standard library is available here, not packages such as numpy.";
 }

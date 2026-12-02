@@ -6,7 +6,7 @@
 // page, so only the first run waits for Python; each run gets fresh globals.
 import { loadPyodide } from "./pyodide/pyodide.mjs";
 import { MAX_OUTPUT } from "./format.js";
-import { shortTraceback } from "./python-errors.js";
+import { missingModule, missingModuleNote, shortTraceback } from "./python-errors.js";
 
 /** @type {{ stream: "out" | "err"; text: string }[]} */
 let lines = [];
@@ -71,6 +71,22 @@ async function stopBackgroundTasks(pyodide) {
   }
 }
 
+/** Whether Python itself lists the module as part of its standard library. */
+async function isStandardModule(name) {
+  try {
+    const pyodide = await loading;
+    const check = pyodide.globals.get("dict")();
+    try {
+      check.set("name", name);
+      return pyodide.runPython("import sys\nname in sys.stdlib_module_names", { globals: check }) === true;
+    } finally {
+      check.destroy();
+    }
+  } catch {
+    return false;
+  }
+}
+
 self.onmessage = async (event) => {
   const code = String(event.data?.code ?? "");
   lines = [];
@@ -91,7 +107,8 @@ self.onmessage = async (event) => {
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     error = /Traceback|Error:/.test(message) ? shortTraceback(message) : message;
-    if (/ModuleNotFoundError/.test(error)) error += "\nOnly Python's standard library is available here.";
+    const missing = /ModuleNotFoundError/.test(error) ? missingModule(error) : null;
+    if (missing) error += `\n${missingModuleNote(missing, await isStandardModule(missing))}`;
   }
   self.postMessage({ type: "result", lines, truncated, error });
 };
