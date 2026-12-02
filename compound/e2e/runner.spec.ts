@@ -60,6 +60,12 @@ test("JavaScript examples and answers run in the browser, safely", async ({ page
             "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nasync function main() {\n  await sleep(50);\n  console.log('done');\n}\nmain();",
             "done",
           ),
+          block(
+            "print.js",
+            "class Person {\n  constructor(name) {\n    this.name = name;\n  }\n}\nconsole.log(new Person('Ana'));\nconsole.log([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);\nconsole.log(\"%s is %d\", 'Ana', 30);",
+            // Exactly what Node prints for this code.
+            "Person { name: 'Ana' }\n[\n  1, 2, 3, 4,  5,\n  6, 7, 8, 9, 10\n]\nAna is 30",
+          ),
         ],
         figure: null,
       },
@@ -121,6 +127,11 @@ test("JavaScript examples and answers run in the browser, safely", async ({ page
   const later = main.getByRole("figure").filter({ hasText: "later.js" });
   await later.getByRole("button", { name: "Run later.js" }).click();
   await expect(later.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
+
+  // Printed the way Node prints it: class names, long arrays in columns, %s and %d.
+  const printed = main.getByRole("figure").filter({ hasText: "print.js" });
+  await printed.getByRole("button", { name: "Run print.js" }).click();
+  await expect(printed.getByRole("status", { name: "Run output" })).toContainText("Matches the expected output");
 
   // A question's own code has no Run button: it would give the answer away.
   const question = page.locator("section").filter({ hasText: "Exercise 1" });

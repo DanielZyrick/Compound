@@ -184,7 +184,8 @@ Rules:
   "ready" message, then gives the code 3 seconds. Example output is checked against "Expected output" (`sameOutput`,
   lib/runner/output.ts).
 - JavaScript: `public/runner/javascript.js`, a fresh worker per run; prints like Node's console.log
-  (`public/runner/format.js`, tested in lib/runner/format.test.ts) and waits for timers. Its CSP
+  (`public/runner/format.js`, a port of util.inspect/util.format: 80-column breaks, grouped arrays, class names, Node's
+  quotes, %s/%d; lib/runner/format.test.ts checks each case against Node's own util.format) and waits for timers. Its CSP
   (`runnerContentSecurityPolicy`, the second rule in next.config.ts, which must stay last) allows 'unsafe-eval' and
   `connect-src 'none'`.
 - TypeScript (`typescript`, `ts`; not `tsx`): `stripTypes` (lib/runner/typescript.ts) removes the types with sucrase
