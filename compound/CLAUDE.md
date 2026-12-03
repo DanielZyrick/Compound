@@ -89,7 +89,9 @@ Rules:
 ## Pages
 - /onboarding — step form: focus areas with a description, first habits, timezone
 - /today — habits, today's lessons, goal steps due, spent today, principle of the day
-- /habits — manage habits, see streaks, fill in missed days from the last week
+- /habits — manage habits, see streaks, fill in missed days from the last week. Archived habits show their record
+  (streak when archived, best, days done; lib/habits/archived.ts); one a finished track retired says "Finished with …"
+  and can't be restored (`finishedWith`; setArchived refuses it too).
 - /tracks, /tracks/new, /tracks/[id], /tracks/[id]/day/[n] — learning tracks and lessons. Learn filters with `?show=active|completed|all` (Active by default; lib/tracks/filter.ts), with archived tracks in a folded list below. One active track per topic and type (lib/tracks/duplicate.ts; checked before the AI call and again under a per-user advisory lock when saving). Tracks can be archived from the track page or the ⋯ menu on a Learn card (their habit too, unless shared) and restored from Learn's Archived list.
   /tracks/[id]/mistakes lists mistakes to review (`?show=all`): exercises whose first answer was wrong, worked out from attempts and never stored (`collectMistakes` in lib/mistakes/collect.ts; a later right try marks one "fixed later"; ungraded demo answers never count). The track page shows a count card once there is one.
   "Practice this" (app/(app)/tracks/[id]/mistakes/actions.ts, lib/mistakes/practice.ts): the fast model writes one fresh exercise of the same type on the same idea; a right answer marks the mistake "fixed in practice" (it stays on To review until tomorrow so the result shows, but stops counting). Lessons and practice share the exercise components in app/(app)/tracks/exercises.tsx.

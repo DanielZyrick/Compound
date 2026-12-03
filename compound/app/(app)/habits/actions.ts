@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
+import { finishedWith } from "@/lib/habits/archived";
 import { canFillIn, FILL_IN_DAYS } from "@/lib/habits/fill-in";
 import {
   MAX_ACTIVE_HABITS,
@@ -83,6 +84,12 @@ export async function setArchived(input: unknown): Promise<HabitActionResult> {
   if (!habit) return { errors: ["That habit no longer exists."] };
 
   if (!archived && habit.archived_at) {
+    // A finished track's habit has no lessons left to tick it: it would only sit there, due.
+    const tracks = await db.selectFrom("tracks").select(["title", "status"]).where("habit_id", "=", id).execute();
+    const finished = finishedWith(tracks);
+    if (finished) {
+      return { errors: [`This habit came with "${finished}", which you've finished, so there are no lessons left to tick it.`] };
+    }
     const active = await activeHabits(user.id);
     if (active.length >= MAX_ACTIVE_HABITS) return { errors: [LIMIT_MESSAGE] };
     if (active.some((h) => sameName(h.name, habit.name))) return { errors: [DUPLICATE_MESSAGE] };

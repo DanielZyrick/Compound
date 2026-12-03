@@ -3,6 +3,7 @@ import { addDays, todayIn, weekdayOf } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { FILL_IN_DAYS, pastDays, type PastDay } from "./fill-in";
+import { archivedRecord, finishedWith, type ArchivedRecord } from "./archived";
 import { currentStreak } from "./streaks";
 import { habitWeek, weekStart, type WeekDay } from "./week";
 
@@ -15,7 +16,13 @@ export type HabitSummary = {
   totalCheckins: number;
 };
 
-export type ArchivedHabit = { id: string; name: string };
+/** An archived habit with its record (lib/habits/archived.ts), and the finished track that retired it, if one did. */
+export type ArchivedHabit = ArchivedRecord & {
+  id: string;
+  name: string;
+  archivedOn: CalendarDate;
+  finishedWith: string | null;
+};
 
 /** A habit on the Habits page: its stats, plus the last week for filling in missed days. */
 export type HabitOverview = HabitSummary & {
@@ -111,15 +118,9 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
       .where("archived_at", "is", null)
       .orderBy("created_at")
       .execute(),
-    db
-      .selectFrom("habits")
-      .select(["id", "name"])
-      .where("user_id", "=", user.id)
-      .where("archived_at", "is not", null)
-      .orderBy("archived_at", "desc")
-      .execute(),
+    getArchivedHabits(user),
   ]);
-  if (active.length === 0) return { active: [] as HabitOverview[], archived: archived as ArchivedHabit[] };
+  if (active.length === 0) return { active: [] as HabitOverview[], archived };
 
   const ids = active.map((h) => h.id);
   const [stats, lessonHabits, recent] = await Promise.all([
@@ -147,5 +148,42 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
       today,
     ),
   }));
-  return { active: overview, archived: archived as ArchivedHabit[] };
+  return { active: overview, archived };
+}
+
+/**
+ * Archived habits, most recently archived first, each with its record and the
+ * finished track that retired it (if one did). One query each for the
+ * habits, their check-ins and their tracks, however many there are.
+ */
+async function getArchivedHabits(user: { id: string; timezone: string }): Promise<ArchivedHabit[]> {
+  const habits = await db
+    .selectFrom("habits")
+    .select(["id", "name", "schedule", "archived_at"])
+    .where("user_id", "=", user.id)
+    .where("archived_at", "is not", null)
+    .orderBy("archived_at", "desc")
+    .execute();
+  if (habits.length === 0) return [];
+
+  const ids = habits.map((h) => h.id);
+  const [checkins, tracks] = await Promise.all([
+    db.selectFrom("habit_checkins").select(["habit_id", "date"]).where("habit_id", "in", ids).execute(),
+    db.selectFrom("tracks").select(["habit_id", "title", "status"]).where("habit_id", "in", ids).execute(),
+  ]);
+
+  return habits.map((habit) => {
+    const archivedOn = todayIn(user.timezone, habit.archived_at!); // the user's local date
+    return {
+      id: habit.id,
+      name: habit.name,
+      archivedOn,
+      ...archivedRecord({
+        schedule: habit.schedule,
+        checkins: checkins.filter((c) => c.habit_id === habit.id).map((c) => c.date),
+        archivedOn,
+      }),
+      finishedWith: finishedWith(tracks.filter((t) => t.habit_id === habit.id)),
+    };
+  });
 }

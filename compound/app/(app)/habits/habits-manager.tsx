@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Archive, ArchiveRestore, Flame, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, CircleCheck, Flame, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatShortDate } from "@/lib/dates/calendar";
 import { describeSchedule } from "@/lib/dates/schedule";
 import { FILL_IN_DAYS } from "@/lib/habits/fill-in";
 import type { ArchivedHabit, HabitOverview } from "@/lib/habits/queries";
@@ -11,12 +12,13 @@ import { setArchived } from "./actions";
 import { HabitForm } from "./habit-form";
 import { PastDays } from "./past-days";
 
-type Props = { active: HabitOverview[]; archived: ArchivedHabit[] };
+/** `currentYear`: dates in it are shown without the year. */
+type Props = { active: HabitOverview[]; archived: ArchivedHabit[]; currentYear: string };
 
 // Which habit is open in the form: "new", a habit's id, or none.
 type Editing = "new" | string | null;
 
-export function HabitsManager({ active, archived }: Props) {
+export function HabitsManager({ active, archived, currentYear }: Props) {
   const [editing, setEditing] = useState<Editing>(active.length === 0 ? "new" : null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -98,16 +100,32 @@ export function HabitsManager({ active, archived }: Props) {
           <ul className="mt-3 flex flex-col gap-2">
             {archived.map((habit) => (
               <li key={habit.id} className="flex items-center justify-between gap-3 rounded-xl border px-4 py-2">
-                <span className="line-clamp-2 break-words text-muted-foreground">{habit.name}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => archive(habit.id, false)}
-                >
-                  <ArchiveRestore />
-                  Restore
-                </Button>
+                <div className="min-w-0">
+                  <p className="line-clamp-2 break-words text-muted-foreground">{habit.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {habit.streak}-day streak · best {habit.best} · {habit.total} {habit.total === 1 ? "day" : "days"} done ·
+                    archived {formatShortDate(habit.archivedOn, currentYear)}
+                  </p>
+                  {habit.finishedWith && (
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-success">
+                      <CircleCheck className="size-3.5 shrink-0" aria-hidden />
+                      Finished with {habit.finishedWith}
+                    </p>
+                  )}
+                </div>
+                {/* A finished track's habit has no lessons left to tick it, so it isn't restored. */}
+                {!habit.finishedWith && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => archive(habit.id, false)}
+                    aria-label={`Restore ${habit.name}`}
+                  >
+                    <ArchiveRestore />
+                    Restore
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

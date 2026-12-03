@@ -63,6 +63,15 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   // Its history stays: this week's review still shows it, with today done.
   await open(page, "/review");
   await expect(page.getByRole("region", { name: "Habits" })).toContainText(habit.name);
+
+  // Habits → Archived shows its record and the track it finished with, and it
+  // can't be restored: nothing would tick it.
+  await open(page, "/habits");
+  await page.locator("summary", { hasText: "Archived" }).click();
+  const retired = page.getByRole("listitem").filter({ hasText: habit.name });
+  await expect(retired).toContainText("1-day streak · best 1 · 1 day done");
+  await expect(retired).toContainText(/Finished with .+/);
+  await expect(retired.getByRole("button", { name: /Restore/ })).toHaveCount(0);
 });
 
 test("Learn shows active tracks by default, with Completed and All a tap away", async ({ page, context }) => {

@@ -26,6 +26,7 @@ export default function HabitsPage() {
 
 async function HabitsContent() {
   const user = await requireOnboardedUser();
-  const { active, archived } = await getHabitsOverview(user, todayIn(user.timezone));
-  return <HabitsManager active={active} archived={archived} />;
+  const today = todayIn(user.timezone);
+  const { active, archived } = await getHabitsOverview(user, today);
+  return <HabitsManager active={active} archived={archived} currentYear={today.slice(0, 4)} />;
 }
