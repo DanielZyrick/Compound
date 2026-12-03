@@ -64,3 +64,45 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   await open(page, "/review");
   await expect(page.getByRole("region", { name: "Habits" })).toContainText(habit.name);
 });
+
+test("Learn shows active tracks by default, with Completed and All a tap away", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  for (const topic of ["Spreadsheet formulas", "Public speaking"]) {
+    await open(page, "/tracks/new");
+    await page.getByText("Skill", { exact: true }).click();
+    await page.getByLabel("What do you want to learn?").fill(topic);
+    await page.getByText("Beginner", { exact: true }).click();
+    await page.getByText("7 days", { exact: true }).click();
+    await page.getByRole("button", { name: "Create track" }).click();
+    await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  }
+  // The first one is finished.
+  await sql`
+    update tracks set status = 'completed'
+    where user_id = ${user.id} and topic = 'Spreadsheet formulas'
+  `.execute(db);
+  const titles = await db.selectFrom("tracks").select(["topic", "title"]).where("user_id", "=", user.id).execute();
+  const titleOf = (topic: string) => titles.find((t) => t.topic === topic)!.title;
+
+  await open(page, "/tracks");
+  const filters = page.getByRole("navigation", { name: "Show" });
+  const list = page.getByRole("main").getByRole("list").first();
+  await expect(filters.getByRole("link", { name: "Active (1)" })).toHaveAttribute("aria-current", "page");
+  await expect(list).toContainText(titleOf("Public speaking"));
+  await expect(list).not.toContainText(titleOf("Spreadsheet formulas"));
+
+  await filters.getByRole("link", { name: "Completed (1)" }).click();
+  await expect(page).toHaveURL(/\/tracks\?show=completed$/);
+  await expect(list).toContainText(titleOf("Spreadsheet formulas"));
+  await expect(list).not.toContainText(titleOf("Public speaking"));
+
+  await filters.getByRole("link", { name: "All (2)" }).click();
+  await expect(page).toHaveURL(/\/tracks\?show=all$/);
+  await expect(list).toContainText(titleOf("Spreadsheet formulas"));
+  await expect(list).toContainText(titleOf("Public speaking"));
+
+  // A filter with nothing in it says so.
+  await sql`update tracks set status = 'completed' where user_id = ${user.id}`.execute(db);
+  await open(page, "/tracks");
+  await expect(page.getByText("No active tracks. Start a new one, or pick one of the ideas below.")).toBeVisible();
+});

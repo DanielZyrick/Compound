@@ -5,14 +5,16 @@ import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { getRecommendations } from "@/lib/recommendations/queries";
+import { filterTracks, TRACK_FILTERS, trackCounts, trackFilterFrom, type TrackFilter } from "@/lib/tracks/filter";
 import { getArchivedTracks, getTracks } from "@/lib/tracks/queries";
+import { cn } from "@/lib/utils";
 import { RestoreTrack } from "./archive-track";
 import { Recommendations } from "./recommendations";
 import { TrackCard } from "./track-card";
 
 export const metadata: Metadata = { title: "Learn" };
 
-export default function TracksPage() {
+export default function TracksPage({ searchParams }: PageProps<"/tracks">) {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-8 md:py-10">
       <div className="flex items-start justify-between gap-4">
@@ -28,7 +30,7 @@ export default function TracksPage() {
 
       <div className="mt-8">
         <Suspense fallback={<div aria-hidden className="h-48 animate-pulse rounded-2xl bg-muted" />}>
-          <TrackList />
+          <TrackList searchParams={searchParams} />
         </Suspense>
       </div>
 
@@ -49,9 +51,19 @@ async function RecommendedTracks() {
   return <Recommendations initial={initial} started={started} />;
 }
 
-async function TrackList() {
+/** What a filter says when it has nothing to show (and the user has other tracks). */
+const EMPTY: Record<TrackFilter, string> = {
+  active: "No active tracks. Start a new one, or pick one of the ideas below.",
+  completed: "No finished tracks yet. Finishing a track's last day puts it here.",
+  all: "No tracks yet.",
+};
+
+async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchParams">) {
   const user = await requireOnboardedUser();
+  const filter = trackFilterFrom((await searchParams).show);
   const [tracks, archived] = await Promise.all([getTracks(user.id), getArchivedTracks(user.id)]);
+  const counts = trackCounts(tracks);
+  const shown = filterTracks(tracks, filter);
   const archivedList = archived.length > 0 && (
     <details className="mt-6">
       <summary className="cursor-pointer font-semibold">
@@ -90,13 +102,32 @@ async function TrackList() {
 
   return (
     <>
-      <ul className="flex flex-col gap-3">
-        {tracks.map((track) => (
-          <li key={track.id}>
-            <TrackCard track={track} />
-          </li>
+      <nav aria-label="Show" className="mb-4 flex gap-1">
+        {TRACK_FILTERS.map((f) => (
+          <Link
+            key={f.value}
+            href={f.value === "active" ? "/tracks" : `/tracks?show=${f.value}`}
+            aria-current={f.value === filter ? "page" : undefined}
+            className={cn(
+              "rounded-full px-3 py-1 text-sm tabular-nums",
+              f.value === filter ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            {f.label} ({counts[f.value]})
+          </Link>
         ))}
-      </ul>
+      </nav>
+      {shown.length === 0 ? (
+        <p className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">{EMPTY[filter]}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {shown.map((track) => (
+            <li key={track.id}>
+              <TrackCard track={track} />
+            </li>
+          ))}
+        </ul>
+      )}
       {archivedList}
     </>
   );
