@@ -74,7 +74,9 @@ Rules:
   planned_due, so extending a deadline really helps.
 - A track day opens on its own date OR as soon as the previous day is done (own pace, in
   order; `isDayOpen` in `lib/lessons/rules.ts`). Server actions enforce the same rule.
-- Completing a lesson in a track with a habit_id auto-checks that habit for the day.
+- Completing a lesson in a track with a habit_id auto-checks that habit for the day. Finishing the last day (or
+  archiving the track) archives that habit, unless an active track still uses it (`retireTrackHabit`, lib/tracks/complete.ts;
+  restoring a finished track doesn't bring it back). Check-ins are kept, so streaks and Week in review keep the history.
 - Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.

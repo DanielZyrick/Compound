@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { refresh, revalidatePath } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
+import { retireTrackHabit } from "@/lib/tracks/complete";
 import { findDuplicate } from "@/lib/tracks/duplicate";
 import { MAX_ACTIVE_HABITS } from "@/lib/validation/habits";
 import { MAX_ACTIVE_TRACKS, setTrackArchivedSchema } from "@/lib/validation/tracks";
@@ -14,7 +15,8 @@ export type ArchiveTrackResult = { errors: string[] };
  * Archives a track: it leaves Learn and Today, and its history is kept. Its
  * daily habit is archived too, unless another active track uses it.
  * Restoring follows the same rules as creating: the track limit and one
- * active track per topic. A finished track comes back as finished.
+ * active track per topic. A finished track comes back as finished, without
+ * its habit.
  */
 export async function setTrackArchived(input: unknown): Promise<ArchiveTrackResult> {
   const user = await requireOnboardedUser();
@@ -34,22 +36,7 @@ export async function setTrackArchived(input: unknown): Promise<ArchiveTrackResu
     if (track.status === "archived") return { errors: [] };
     await db.transaction().execute(async (trx) => {
       await trx.updateTable("tracks").set({ status: "archived" }).where("id", "=", id).execute();
-      if (track.habit_id) {
-        const shared = await trx
-          .selectFrom("tracks")
-          .select("id")
-          .where("habit_id", "=", track.habit_id)
-          .where("status", "!=", "archived")
-          .executeTakeFirst();
-        if (!shared) {
-          await trx
-            .updateTable("habits")
-            .set({ archived_at: new Date() })
-            .where("id", "=", track.habit_id)
-            .where("archived_at", "is", null)
-            .execute();
-        }
-      }
+      if (track.habit_id) await retireTrackHabit(trx, track.habit_id);
     });
   } else {
     // One restore or create at a time per user (the same lock as creating a
@@ -89,8 +76,9 @@ export async function setTrackArchived(input: unknown): Promise<ArchiveTrackResu
         .set({ status: finished ? "completed" : "active" })
         .where("id", "=", id)
         .execute();
-      // Bring its habit back too, when there's room for it.
-      if (track.habit_id) {
+      // Bring its habit back too, when there's room for it. Not for a finished
+      // track: no lesson is left to tick it.
+      if (track.habit_id && !finished) {
         const { count } = await trx
           .selectFrom("habits")
           .select((eb) => eb.fn.countAll<string>().as("count"))
