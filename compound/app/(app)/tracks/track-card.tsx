@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Archive, ArrowRight, Ellipsis } from "lucide-react";
+import { Archive, ArrowRight, CircleCheck, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,7 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { TrackLevel, TrackType } from "@/lib/db/types";
+import { formatShortDate } from "@/lib/dates/calendar";
+import type { CalendarDate, TrackLevel, TrackType } from "@/lib/db/types";
 import { setTrackArchived } from "./archive-actions";
 import { TrackBadges } from "./track-badges";
 
@@ -22,10 +23,13 @@ type Track = {
   total_days: number;
   plan_source: "ai" | "demo" | "fixed";
   doneDays: number;
+  /** Set when the track is finished: the day its last lesson was done. */
+  finishedOn?: CalendarDate | null;
 };
 
 /** A track on Learn: the card opens it; the ⋯ menu can open or archive it. */
-export function TrackCard({ track }: { track: Track }) {
+/** `currentYear`: dates in it are shown without the year. */
+export function TrackCard({ track, currentYear }: { track: Track; currentYear: string }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -38,19 +42,36 @@ export function TrackCard({ track }: { track: Track }) {
       >
         <div className="flex items-start justify-between gap-3">
           <p className="font-medium">{track.title}</p>
-          <p className="shrink-0 text-sm text-muted-foreground tabular-nums">
-            {track.doneDays} of {track.total_days} done
-          </p>
+          {track.finishedOn ? (
+            <p className="flex shrink-0 items-center gap-1 text-sm font-medium text-success">
+              <CircleCheck className="size-4" aria-hidden />
+              Finished {formatShortDate(track.finishedOn, currentYear)}
+            </p>
+          ) : (
+            <p className="shrink-0 text-sm text-muted-foreground tabular-nums">
+              {track.doneDays} of {track.total_days} done
+            </p>
+          )}
         </div>
         <div className="mt-2">
           <TrackBadges type={track.type} level={track.level} planSource={track.plan_source} />
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
+        {/* A finished track needs no progress bar: it would only ever be full. */}
+        {!track.finishedOn && (
           <div
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${(track.doneDays / track.total_days) * 100}%` }}
-          />
-        </div>
+            role="progressbar"
+            aria-label="Days done"
+            aria-valuemin={0}
+            aria-valuemax={track.total_days}
+            aria-valuenow={track.doneDays}
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"
+          >
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${(track.doneDays / track.total_days) * 100}%` }}
+            />
+          </div>
+        )}
       </Link>
 
       {/* Outside the link: a button can't sit inside one. */}

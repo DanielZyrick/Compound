@@ -15,10 +15,34 @@ describe("trackFilterFrom", () => {
 });
 
 describe("filterTracks", () => {
-  it("shows tracks with lessons left, finished ones, or both, keeping their order", () => {
+  it("shows tracks with lessons left, finished ones, or both (active first)", () => {
     expect(filterTracks(tracks, "active").map((t) => t.id)).toEqual(["rag", "english"]);
     expect(filterTracks(tracks, "completed").map((t) => t.id)).toEqual(["python"]);
-    expect(filterTracks(tracks, "all").map((t) => t.id)).toEqual(["rag", "python", "english"]);
+    expect(filterTracks(tracks, "all").map((t) => t.id)).toEqual(["rag", "english", "python"]);
+  });
+});
+
+describe("filterTracks ordering", () => {
+  const mixed = [
+    { id: "new-active", status: "active", finishedOn: null },
+    { id: "finished-nov", status: "completed", finishedOn: "2026-11-20" },
+    { id: "old-active", status: "active", finishedOn: null },
+    { id: "finished-dec", status: "completed", finishedOn: "2026-12-03" },
+    { id: "finished-undated", status: "completed", finishedOn: null },
+  ];
+
+  it("lists finished tracks most recently finished first", () => {
+    expect(filterTracks(mixed, "completed").map((t) => t.id)).toEqual(["finished-dec", "finished-nov", "finished-undated"]);
+  });
+
+  it("puts active tracks first in All, then finished ones by finish date", () => {
+    expect(filterTracks(mixed, "all").map((t) => t.id)).toEqual([
+      "new-active",
+      "old-active",
+      "finished-dec",
+      "finished-nov",
+      "finished-undated",
+    ]);
   });
 });
 

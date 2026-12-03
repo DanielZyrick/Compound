@@ -76,11 +76,16 @@ test("Learn shows active tracks by default, with Completed and All a tap away", 
     await page.getByRole("button", { name: "Create track" }).click();
     await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   }
+  // Finishes a track: every day done (the last one on `on`), then completed.
+  const finish = async (topic: string, on: string) => {
+    await sql`
+      update track_days set completed_at = ${`${on}T12:00:00Z`}::timestamptz
+      where track_id in (select id from tracks where user_id = ${user.id} and topic = ${topic})
+    `.execute(db);
+    await sql`update tracks set status = 'completed' where user_id = ${user.id} and topic = ${topic}`.execute(db);
+  };
   // The first one is finished.
-  await sql`
-    update tracks set status = 'completed'
-    where user_id = ${user.id} and topic = 'Spreadsheet formulas'
-  `.execute(db);
+  await finish("Spreadsheet formulas", "2026-11-20");
   const titles = await db.selectFrom("tracks").select(["topic", "title"]).where("user_id", "=", user.id).execute();
   const titleOf = (topic: string) => titles.find((t) => t.topic === topic)!.title;
 
@@ -95,14 +100,23 @@ test("Learn shows active tracks by default, with Completed and All a tap away", 
   await expect(page).toHaveURL(/\/tracks\?show=completed$/);
   await expect(list).toContainText(titleOf("Spreadsheet formulas"));
   await expect(list).not.toContainText(titleOf("Public speaking"));
+  // A finished track says when, and has no progress bar.
+  const finished = list.getByRole("listitem").first();
+  await expect(finished).toContainText(/Finished Nov 20(, 2026)?/);
+  await expect(finished.getByRole("progressbar")).toHaveCount(0);
 
   await filters.getByRole("link", { name: "All (2)" }).click();
   await expect(page).toHaveURL(/\/tracks\?show=all$/);
-  await expect(list).toContainText(titleOf("Spreadsheet formulas"));
-  await expect(list).toContainText(titleOf("Public speaking"));
+  // What you're working on first, then what you've finished.
+  await expect(list.getByRole("listitem").nth(0)).toContainText(titleOf("Public speaking"));
+  await expect(list.getByRole("listitem").nth(0).getByRole("progressbar")).toHaveCount(1);
+  await expect(list.getByRole("listitem").nth(1)).toContainText(titleOf("Spreadsheet formulas"));
 
-  // A filter with nothing in it says so.
-  await sql`update tracks set status = 'completed' where user_id = ${user.id}`.execute(db);
+  // Finished later, listed first; and a filter with nothing in it says so.
+  await finish("Public speaking", "2026-11-25");
+  await open(page, "/tracks?show=completed");
+  await expect(list.getByRole("listitem").nth(0)).toContainText(titleOf("Public speaking"));
+  await expect(list.getByRole("listitem").nth(1)).toContainText(titleOf("Spreadsheet formulas"));
   await open(page, "/tracks");
   await expect(page.getByText("No active tracks. Start a new one, or pick one of the ideas below.")).toBeVisible();
 });

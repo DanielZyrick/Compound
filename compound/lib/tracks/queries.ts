@@ -18,6 +18,8 @@ export async function getTracks(userId: string) {
       "tracks.status",
       "tracks.plan_source",
       eb.fn.count<string>("track_days.completed_at").as("doneDays"),
+      // When the last day was done: for a finished track, when it was finished.
+      eb.fn.max("track_days.completed_at").as("lastDoneAt"),
     ])
     .where("tracks.user_id", "=", userId)
     .where("tracks.status", "!=", "archived")
@@ -25,7 +27,11 @@ export async function getTracks(userId: string) {
     .orderBy("tracks.created_at", "desc")
     .execute();
 
-  return tracks.map((t) => ({ ...t, doneDays: Number(t.doneDays) }));
+  return tracks.map(({ lastDoneAt, ...t }) => ({
+    ...t,
+    doneDays: Number(t.doneDays),
+    lastDoneAt: lastDoneAt ? new Date(lastDoneAt as string | Date) : null,
+  }));
 }
 
 /** The day numbers of a track that are done, for the "open early" rule. */

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
+import { todayIn } from "@/lib/dates/calendar";
 import { getRecommendations } from "@/lib/recommendations/queries";
 import { filterTracks, TRACK_FILTERS, trackCounts, trackFilterFrom, type TrackFilter } from "@/lib/tracks/filter";
 import { getArchivedTracks, getTracks } from "@/lib/tracks/queries";
@@ -61,8 +62,14 @@ const EMPTY: Record<TrackFilter, string> = {
 async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchParams">) {
   const user = await requireOnboardedUser();
   const filter = trackFilterFrom((await searchParams).show);
-  const [tracks, archived] = await Promise.all([getTracks(user.id), getArchivedTracks(user.id)]);
+  const [loaded, archived] = await Promise.all([getTracks(user.id), getArchivedTracks(user.id)]);
+  // A finished track's date: the day its last lesson was done, in the user's timezone.
+  const tracks = loaded.map((track) => ({
+    ...track,
+    finishedOn: track.status === "completed" && track.lastDoneAt ? todayIn(user.timezone, track.lastDoneAt) : null,
+  }));
   const counts = trackCounts(tracks);
+  const currentYear = todayIn(user.timezone).slice(0, 4);
   const shown = filterTracks(tracks, filter);
   const archivedList = archived.length > 0 && (
     <details className="mt-6">
@@ -123,7 +130,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
         <ul className="flex flex-col gap-3">
           {shown.map((track) => (
             <li key={track.id}>
-              <TrackCard track={track} />
+              <TrackCard track={track} currentYear={currentYear} />
             </li>
           ))}
         </ul>
