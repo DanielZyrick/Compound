@@ -43,7 +43,17 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   await written.getByRole("button", { name: "Get feedback" }).click();
   await expect(written.getByText("Not graded")).toBeVisible();
   await page.getByRole("button", { name: "Complete lesson" }).click();
-  await expect(page.getByText("Lesson complete. Nice work!")).toBeVisible();
+
+  // The last day celebrates the track, not just the lesson.
+  const [track] = await db.selectFrom("tracks").select("title").where("user_id", "=", user.id).execute();
+  await expect(page.getByText(`You finished ${track.title}`)).toBeVisible();
+  await expect(page.getByText("7 days, done.")).toBeVisible();
+  await expect(page.getByText("Its daily habit is retired, with its streak kept under Habits → Archived.")).toBeVisible();
+  await expect(page.getByText("Lesson complete. Nice work!")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start a new track" })).toHaveAttribute("href", "/tracks/new");
+  await page.getByRole("link", { name: "See your finished tracks" }).click();
+  await expect(page).toHaveURL(/\/tracks\?show=completed$/);
+  await expect(page.getByRole("main").getByRole("list").first()).toContainText(track.title);
 
   // The habit was ticked for today, then retired: it's no longer due anywhere.
   const [habit] = await db

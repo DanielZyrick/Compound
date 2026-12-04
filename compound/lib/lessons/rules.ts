@@ -36,3 +36,13 @@ export function shouldCheckHabit(
 ): boolean {
   return habit !== null && !habit.archived && habit.schedule.includes(weekdayOf(today));
 }
+
+/**
+ * Whether this day finished the whole track: it's the last day, and every
+ * day is done. The lesson page then celebrates the track, not just the day.
+ */
+export function finishedTrack(dayNumber: number, totalDays: number, completedDays: ReadonlySet<number>): boolean {
+  if (dayNumber !== totalDays) return false;
+  for (let day = 1; day <= totalDays; day++) if (!completedDays.has(day)) return false;
+  return true;
+}

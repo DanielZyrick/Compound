@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveReadingReflection } from "./actions";
+import { TrackFinished, type FinishedTrack } from "./track-finished";
 
 type Props = {
   trackId: string;
@@ -16,10 +17,21 @@ type Props = {
   completed: boolean;
   hasHabit: boolean;
   nextOpenDay: number | null;
+  /** Set when this day finished the whole track. */
+  finished?: FinishedTrack | null;
 };
 
 /** The reflection journal for a reading day. Saving it the first time completes the day. */
-export function ReadingReflection({ trackId, dayNumber, prompt, saved, completed, hasHabit, nextOpenDay }: Props) {
+export function ReadingReflection({
+  trackId,
+  dayNumber,
+  prompt,
+  saved,
+  completed,
+  hasHabit,
+  nextOpenDay,
+  finished = null,
+}: Props) {
   const [text, setText] = useState(saved ?? "");
   const [editing, setEditing] = useState(saved === null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -86,7 +98,13 @@ export function ReadingReflection({ trackId, dayNumber, prompt, saved, completed
         </p>
       )}
 
-      {completed && !editing && (
+      {completed && !editing && finished && (
+        <div className="mt-2">
+          <TrackFinished track={finished} />
+        </div>
+      )}
+
+      {completed && !editing && !finished && (
         <div className="mt-2 flex flex-col items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-4 text-center">
           <p className="flex items-center gap-2 font-medium">
             <CircleCheck className="size-5 text-success" />

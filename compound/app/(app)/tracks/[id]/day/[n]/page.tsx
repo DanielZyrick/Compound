@@ -17,7 +17,7 @@ import { formatLongDate, todayIn } from "@/lib/dates/calendar";
 import { isCorrectChoice } from "@/lib/lessons/choices";
 import { answerLanguage } from "@/lib/lessons/code-editing";
 import { getLessonPage, getReflection, type LessonAttempt } from "@/lib/lessons/queries";
-import { canComplete, isDayOpen, MAX_FEEDBACK_PER_EXERCISE, unlockDate } from "@/lib/lessons/rules";
+import { canComplete, finishedTrack, isDayOpen, MAX_FEEDBACK_PER_EXERCISE, unlockDate } from "@/lib/lessons/rules";
 import type { LessonContent } from "@/lib/lessons/schema";
 import { BIBLE_VERSION, bibleGatewayUrl, reflectionPrompt } from "@/lib/reading/plans";
 import { sqlSetupFrom } from "@/lib/runner/run";
@@ -53,6 +53,10 @@ async function Lesson({ params }: Pick<PageProps<"/tracks/[id]/day/[n]">, "param
   const open = isDayOpen(dayNumber, page.calendarDay, page.completedDays);
   // Shown once this day is done: the next day opens then, if not already.
   const nextOpenDay = dayNumber < page.total_days ? dayNumber + 1 : null;
+  // On the day that finished the whole track, the page celebrates the track.
+  const finished = finishedTrack(dayNumber, page.total_days, page.completedDays)
+    ? { title: page.trackTitle, totalDays: page.total_days, hasHabit: page.habit_id !== null }
+    : null;
   const reading = page.type === "reading";
   const reflection = reading && open ? await getReflection(user.id, page.dayId) : null;
 
@@ -109,6 +113,7 @@ async function Lesson({ params }: Pick<PageProps<"/tracks/[id]/day/[n]">, "param
               completed={page.completed_at !== null}
               hasHabit={page.habit_id !== null}
               nextOpenDay={nextOpenDay}
+              finished={finished}
             />
           </div>
         ) : !page.lesson || !page.lessonId ? (
@@ -123,6 +128,7 @@ async function Lesson({ params }: Pick<PageProps<"/tracks/[id]/day/[n]">, "param
               ready={canComplete(page.lesson.exercises.length, page.attempts.map((a) => a.exercise_index))}
               hasHabit={page.habit_id !== null}
               nextOpenDay={nextOpenDay}
+              finished={finished}
             />
           </div>
         )}

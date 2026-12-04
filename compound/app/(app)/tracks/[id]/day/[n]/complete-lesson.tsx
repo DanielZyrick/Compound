@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { ArrowRight, CircleCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { completeLesson } from "./actions";
+import { TrackFinished, type FinishedTrack } from "./track-finished";
 
 type Props = {
   trackId: string;
@@ -15,9 +16,11 @@ type Props = {
   hasHabit: boolean;
   /** The next day's number, if it's already open. */
   nextOpenDay: number | null;
+  /** Set when this day finished the whole track. */
+  finished?: FinishedTrack | null;
 };
 
-export function CompleteLesson({ trackId, dayNumber, completed, ready, hasHabit, nextOpenDay }: Props) {
+export function CompleteLesson({ trackId, dayNumber, completed, ready, hasHabit, nextOpenDay, finished = null }: Props) {
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
 
@@ -28,6 +31,8 @@ export function CompleteLesson({ trackId, dayNumber, completed, ready, hasHabit,
       setErrors(result.errors);
     });
   }
+
+  if (completed && finished) return <TrackFinished track={finished} />;
 
   if (completed) {
     return (

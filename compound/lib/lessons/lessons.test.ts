@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { codeBlockTitle, languageName } from "./code";
 import { demoCodeBlocks, demoFeedback, demoLesson } from "./demo";
 import { FEEDBACK_SYSTEM_PROMPT, feedbackPrompt, LESSON_SYSTEM_PROMPT, lessonPrompt } from "./prompts";
-import { canComplete, isDayOpen, shouldCheckHabit, unlockDate } from "./rules";
+import { canComplete, finishedTrack, isDayOpen, shouldCheckHabit, unlockDate } from "./rules";
 import { codeBlockSchema, feedbackSchema, figureSchema, lessonSchema, toPublicLesson, upgradeLesson, type LessonContent } from "./schema";
 
 const block = { language: "python", filename: null, code: "print(1 + 1)", output: "2", result: null, setup: null };
@@ -258,5 +258,19 @@ describe("code in exercises", () => {
     expect(lesson.sections[0].paragraphs.at(-1)).toContain('`steps = ["read", "practise", "review"]`');
     const plain = demoLesson({ type: "skill", topic: "Public speaking", dayTitle: "Day one", daySummary: "Learn one small thing." });
     expect(plain.sections[0].paragraphs.join(" ")).not.toContain("`");
+  });
+});
+
+describe("finishedTrack", () => {
+  const all = (n: number) => new Set(Array.from({ length: n }, (_, i) => i + 1));
+
+  it("is true on the last day once every day is done", () => {
+    expect(finishedTrack(7, 7, all(7))).toBe(true);
+  });
+
+  it("is false on any other day, or while a day is still left", () => {
+    expect(finishedTrack(6, 7, all(7))).toBe(false); // looking back at day 6
+    expect(finishedTrack(7, 7, new Set([1, 2, 3, 4, 5, 6]))).toBe(false); // day 7 not done yet
+    expect(finishedTrack(7, 7, new Set([1, 2, 3, 5, 6, 7]))).toBe(false); // day 4 missing
   });
 });

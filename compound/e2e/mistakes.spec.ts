@@ -5,6 +5,7 @@ import { open, signInFreshUser } from "./support";
 // server without AI, so a wrong pick is a real mistake here.
 
 test("a wrong answer shows up in Mistakes to review, with the right answer", async ({ page, context }) => {
+  test.setTimeout(90_000); // the longest flow: a mistake, two practice exercises, then Today and Week in review
   await signInFreshUser(context);
   await open(page, "/tracks/new");
   await page.getByText("Skill", { exact: true }).click();
