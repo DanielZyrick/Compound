@@ -82,6 +82,21 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   await expect(retired).toContainText("1-day streak · best 1 · 1 day done");
   await expect(retired).toContainText(/Finished with .+/);
   await expect(retired.getByRole("button", { name: /Restore/ })).toHaveCount(0);
+
+  // The track page now opens with a recap instead of a progress bar. Days 1 to
+  // 6 were marked done without answers; day 7 had two choices right (the
+  // demo's right answer is always the first) and one written answer, not graded.
+  await open(page, trackUrl);
+  const recap = page.getByRole("region", { name: "Recap" });
+  await expect(recap).toContainText(/Finished \w{3} \d+/);
+  await expect(recap).toContainText("7 days, from");
+  await expect(recap).toContainText("took 1 day");
+  await expect(recap.getByRole("definition").nth(0)).toHaveText("3"); // exercises answered
+  await expect(recap.getByRole("definition").nth(1)).toHaveText("2"); // right first time
+  await expect(recap.getByRole("definition").nth(2)).toHaveText("0"); // no mistakes
+  await expect(recap).toContainText(`Its habit, ${habit.name}, is retired.`);
+  await expect(recap.getByRole("link", { name: "Start a new track" })).toHaveAttribute("href", "/tracks/new");
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
 });
 
 test("Learn shows active tracks by default, with Completed and All a tap away", async ({ page, context }) => {

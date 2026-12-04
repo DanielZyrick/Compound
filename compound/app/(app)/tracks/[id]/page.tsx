@@ -8,12 +8,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
 import { isDayOpen } from "@/lib/lessons/rules";
-import { mistakesToReview } from "@/lib/mistakes/collect";
+import { mistakesToReview, type Mistake } from "@/lib/mistakes/collect";
 import { getTrackMistakes } from "@/lib/mistakes/queries";
-import { getTrack } from "@/lib/tracks/queries";
+import { getTrack, getTrackRecapData } from "@/lib/tracks/queries";
+import { trackRecap } from "@/lib/tracks/recap";
 import { cn } from "@/lib/utils";
 import { ArchiveTrack, RestoreTrack } from "../archive-track";
 import { TrackBadges } from "../track-badges";
+import { TrackRecap } from "./track-recap";
 
 export const metadata: Metadata = { title: "Learning track" };
 
@@ -44,6 +46,7 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
   ]);
   if (!track) notFound();
   const archived = track.status === "archived";
+  const recap = await finishedRecap(user, track, mistakes?.mistakes ?? []);
 
   return (
     <>
@@ -63,19 +66,28 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
           <span className="font-medium text-foreground">Your focus:</span> {track.details}
         </p>
       )}
-      <div
-        role="progressbar"
-        aria-label="Days done"
-        aria-valuemin={0}
-        aria-valuemax={track.total_days}
-        aria-valuenow={track.completedDays.size}
-        className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"
-      >
-        <div
-          className="h-full rounded-full bg-primary"
-          style={{ width: `${(track.completedDays.size / track.total_days) * 100}%` }}
+      {recap ? (
+        <TrackRecap
+          recap={recap.recap}
+          reflections={recap.reflections}
+          retiredHabit={track.habit_archived_at ? track.habit_name : null}
+          currentYear={recap.currentYear}
         />
-      </div>
+      ) : (
+        <div
+          role="progressbar"
+          aria-label="Days done"
+          aria-valuemin={0}
+          aria-valuemax={track.total_days}
+          aria-valuenow={track.completedDays.size}
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"
+        >
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${(track.completedDays.size / track.total_days) * 100}%` }}
+          />
+        </div>
+      )}
       {track.nextDay && !archived && (
         <Link
           href={`/tracks/${track.id}/day/${track.nextDay}`}
@@ -154,6 +166,37 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
       )}
     </>
   );
+}
+
+/**
+ * A finished track's recap, or null for any other track. The finish date is
+ * when its last day was done, in the user's timezone.
+ */
+async function finishedRecap(
+  user: { id: string; timezone: string },
+  track: NonNullable<Awaited<ReturnType<typeof getTrack>>>,
+  mistakes: Mistake[],
+) {
+  if (track.status !== "completed") return null;
+  const lastDone = track.days.reduce<Date | null>(
+    (last, d) => (d.completed_at && (!last || d.completed_at > last) ? d.completed_at : last),
+    null,
+  );
+  if (!lastDone) return null;
+  const { firstAnswers, reflections } = await getTrackRecapData(user.id, track.id);
+  return {
+    recap: trackRecap({
+      type: track.type,
+      startDate: track.start_date,
+      finishedOn: todayIn(user.timezone, lastDone),
+      totalDays: track.total_days,
+      firstAnswers,
+      mistakes,
+      reflections: reflections.length,
+    }),
+    reflections,
+    currentYear: todayIn(user.timezone).slice(0, 4),
+  };
 }
 
 /** Shown once the track has a mistake: how many are left to review. */

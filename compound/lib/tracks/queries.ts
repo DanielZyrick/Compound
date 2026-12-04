@@ -62,6 +62,7 @@ export async function getTrack(userId: string, trackId: string, today: CalendarD
       "tracks.status",
       "tracks.plan_source",
       "habits.name as habit_name",
+      "habits.archived_at as habit_archived_at",
     ])
     .where("tracks.id", "=", trackId)
     .where("tracks.user_id", "=", userId)
@@ -94,4 +95,36 @@ export function getArchivedTracks(userId: string) {
     .where("status", "=", "archived")
     .orderBy("created_at", "desc")
     .execute();
+}
+
+/**
+ * What a finished track's recap needs beyond the track itself: the first
+ * answer to each exercise (graded or not) and the reflections, by day. Two
+ * queries side by side; the caller has already checked the track is the user's.
+ */
+export async function getTrackRecapData(userId: string, trackId: string) {
+  const [firstAnswers, reflections] = await Promise.all([
+    db
+      .selectFrom("attempts")
+      .innerJoin("lessons", "lessons.id", "attempts.lesson_id")
+      .innerJoin("track_days", "track_days.id", "lessons.track_day_id")
+      .distinctOn(["attempts.lesson_id", "attempts.exercise_index"])
+      .select(["attempts.lesson_id", "attempts.exercise_index", "attempts.is_correct as isCorrect"])
+      .where("track_days.track_id", "=", trackId)
+      .where("attempts.user_id", "=", userId)
+      .orderBy("attempts.lesson_id")
+      .orderBy("attempts.exercise_index")
+      .orderBy("attempts.created_at")
+      .orderBy("attempts.id")
+      .execute(),
+    db
+      .selectFrom("reflections")
+      .innerJoin("track_days", "track_days.id", "reflections.track_day_id")
+      .select(["track_days.day_number as dayNumber", "track_days.title", "reflections.text"])
+      .where("track_days.track_id", "=", trackId)
+      .where("reflections.user_id", "=", userId)
+      .orderBy("track_days.day_number")
+      .execute(),
+  ]);
+  return { firstAnswers, reflections };
 }
