@@ -186,3 +186,39 @@ export async function getBudgetOverview(userId: string, today: CalendarDate) {
     .map((c) => c.name);
   return { left: total.left, over };
 }
+
+export type RecurringItem = {
+  id: string;
+  kind: MoneyKind;
+  amountCents: number;
+  categoryId: string;
+  categoryName: string;
+  categoryIcon: string;
+  note: string | null;
+  dayOfMonth: number;
+  startsOn: CalendarDate;
+};
+
+/** The user's repeating items that are still going, expenses first, then by day of the month. */
+export function getRecurring(userId: string): Promise<RecurringItem[]> {
+  return db
+    .selectFrom("recurring_transactions")
+    .innerJoin("money_categories", "money_categories.id", "recurring_transactions.category_id")
+    .select([
+      "recurring_transactions.id",
+      "recurring_transactions.kind",
+      "recurring_transactions.amount_cents as amountCents",
+      "recurring_transactions.category_id as categoryId",
+      "money_categories.name as categoryName",
+      "money_categories.icon as categoryIcon",
+      "recurring_transactions.note",
+      "recurring_transactions.day_of_month as dayOfMonth",
+      "recurring_transactions.starts_on as startsOn",
+    ])
+    .where("recurring_transactions.user_id", "=", userId)
+    .where("recurring_transactions.stopped_at", "is", null)
+    .orderBy("recurring_transactions.kind")
+    .orderBy("recurring_transactions.day_of_month")
+    .orderBy("recurring_transactions.created_at")
+    .execute();
+}

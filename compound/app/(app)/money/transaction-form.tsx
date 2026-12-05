@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import type { CalendarDate, MoneyKind } from "@/lib/db/types";
 import { centsToInput, formatMoney, parseAmount } from "@/lib/money/amount";
 import type { MoneyCategory } from "@/lib/money/queries";
+import { describeSchedule } from "@/lib/money/recurring";
 import { cn } from "@/lib/utils";
 import { deleteTransaction, saveTransaction } from "./actions";
 
@@ -57,6 +58,7 @@ export function TransactionForm({
   const [note, setNote] = useState(existing?.note ?? "");
   const [date, setDate] = useState<CalendarDate>(existing?.occurredOn ?? today);
   const [goalId, setGoalId] = useState<string>(existing?.goalId ?? "");
+  const [repeats, setRepeats] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
   const [budgetNote, setBudgetNote] = useState<{ text: string; over: boolean } | null>(null);
@@ -88,17 +90,19 @@ export function TransactionForm({
         note,
         occurredOn: date,
         goalId: kind === "income" && goalId ? goalId : null,
+        repeats: !existing && repeats,
       });
       if (result.errors.length > 0) return setErrors(result.errors);
       if (existing) return onDone?.();
       // Ready for the next one: keep the kind and date, clear the rest.
       const name = categories.find((c) => c.id === categoryId)?.name ?? "";
-      setSaved(`Saved ${formatMoney(preview ?? 0, currency)} · ${name}`);
+      setSaved(`Saved ${formatMoney(preview ?? 0, currency)} · ${name}${repeats ? " · repeats every month" : ""}`);
       setBudgetNote(result.budget ?? null);
       setAmount("");
       setNote("");
       setCategoryId(null);
       setGoalId("");
+      setRepeats(false);
       amountRef.current?.focus();
     });
   }
@@ -213,6 +217,25 @@ export function TransactionForm({
             ))}
           </select>
         </div>
+      )}
+
+      {/* New ones only: a repeating item is changed on /money/recurring. */}
+      {!existing && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3">
+          <input
+            type="checkbox"
+            checked={repeats}
+            onChange={(e) => setRepeats(e.target.checked)}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="block text-sm font-medium">Repeats every month</span>
+            <span className="block text-xs text-muted-foreground">
+              {/^d{4}-d{2}-d{2}$/.test(date) ? describeSchedule(Number(date.slice(8))) : "On this date's day"}. Money
+              lists it each month for you to add with one tap, for rent, bills or salary.
+            </span>
+          </span>
+        </label>
       )}
 
       {errors.length > 0 && (

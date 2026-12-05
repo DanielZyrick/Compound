@@ -127,6 +127,18 @@ function rows(): ExportRows {
         created_at: at,
       },
     ],
+    recurring: [
+      {
+        kind: "expense",
+        amount_cents: 800_000,
+        category_id: "c1",
+        note: "Rent",
+        day_of_month: 5,
+        starts_on: "2026-10-05",
+        stopped_at: null,
+        created_at: at,
+      },
+    ],
     notes: [
       {
         title: "Call the bank",
@@ -198,6 +210,19 @@ describe("buildExport", () => {
       expect.objectContaining({ amount: "125.50", cents: 12_550, category: "Food", towardGoal: null }),
       expect.objectContaining({ amount: "4500.00", cents: 450_000, category: "Side job", towardGoal: "Launch my portfolio" }),
     ]);
+    expect(data.money.repeating).toEqual([
+      {
+        kind: "expense",
+        amount: "8000.00",
+        cents: 800_000,
+        category: "Food",
+        note: "Rent",
+        dayOfMonth: 5,
+        startsOn: "2026-10-05",
+        stoppedAt: null,
+        createdAt: at,
+      },
+    ]);
     expect(data.money.categories[0].monthlyBudget).toEqual({ amount: "8000.00", cents: 800_000 });
     expect(data.goals[0].savingsTarget).toEqual({ amount: "30000.00", cents: 3_000_000 });
     expect(data.contacts[0].goal).toBe("Launch my portfolio");
@@ -229,6 +254,7 @@ describe("buildExport", () => {
       steps: [],
       categories: [],
       transactions: [],
+      recurring: [],
       notes: [],
       contacts: [],
       touchpoints: [],

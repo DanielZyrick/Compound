@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { describeSchedule, dueDateIn, ordinal, recurringState } from "./recurring";
+
+describe("dueDateIn", () => {
+  it("uses the rule's day", () => {
+    expect(dueDateIn(5, "2026-12")).toBe("2026-12-05");
+    expect(dueDateIn(31, "2026-12")).toBe("2026-12-31");
+  });
+
+  it("falls on the last day in shorter months", () => {
+    expect(dueDateIn(31, "2026-11")).toBe("2026-11-30");
+    expect(dueDateIn(30, "2027-02")).toBe("2027-02-28");
+    expect(dueDateIn(29, "2028-02")).toBe("2028-02-29"); // leap year
+    expect(dueDateIn(31, "2028-02")).toBe("2028-02-29");
+  });
+});
+
+describe("recurringState", () => {
+  const rent = { dayOfMonth: 5, startsOn: "2026-10-05" };
+
+  it("is due once its day has come, and stays due for the rest of the month", () => {
+    expect(recurringState(rent, "2026-12", "2026-12-05", false)).toBe("due");
+    expect(recurringState(rent, "2026-12", "2026-12-20", false)).toBe("due");
+  });
+
+  it("is coming up before its day", () => {
+    expect(recurringState(rent, "2026-12", "2026-12-04", false)).toBe("upcoming");
+  });
+
+  it("is added once added, whatever the day", () => {
+    expect(recurringState(rent, "2026-12", "2026-12-02", true)).toBe("added");
+    expect(recurringState(rent, "2026-12", "2026-12-20", true)).toBe("added");
+  });
+
+  it("isn't shown before the month it started in", () => {
+    expect(recurringState(rent, "2026-09", "2026-12-20", false)).toBeNull();
+    // From its first month on, it is.
+    expect(recurringState(rent, "2026-10", "2026-12-20", true)).toBe("added");
+  });
+
+  it("is due on the last day of a short month for a day the month doesn't have", () => {
+    const bill = { dayOfMonth: 31, startsOn: "2026-10-31" };
+    expect(recurringState(bill, "2026-11", "2026-11-29", false)).toBe("upcoming");
+    expect(recurringState(bill, "2026-11", "2026-11-30", false)).toBe("due");
+  });
+});
+
+describe("ordinal and describeSchedule", () => {
+  it("writes ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal)).toEqual([
+      "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st",
+    ]);
+  });
+
+  it("says when a day falls back to the last day", () => {
+    expect(describeSchedule(5)).toBe("Every month on the 5th");
+    expect(describeSchedule(28)).toBe("Every month on the 28th");
+    expect(describeSchedule(30)).toBe("Every month on the 30th (or the last day)");
+  });
+});

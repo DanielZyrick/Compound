@@ -1,0 +1,44 @@
+import type { CalendarDate } from "@/lib/db/types";
+import { monthOf, monthRange, type Month } from "./summary";
+
+// Repeating expenses and income (rent, bills, subscriptions, salary). A rule
+// says "every month on this day"; each month Money lists it, and the user adds
+// it with one tap. Nothing is added on its own. Pure functions, no database.
+
+/** How many repeating items one person can have going at once. */
+export const MAX_RECURRING = 50;
+
+/** The day a rule falls on in a month: day 29 to 31 is the last day in shorter months. */
+export function dueDateIn(dayOfMonth: number, month: Month): CalendarDate {
+  const last = Number(monthRange(month).end.slice(8));
+  return `${month}-${String(Math.min(dayOfMonth, last)).padStart(2, "0")}`;
+}
+
+export type RecurringState = "added" | "due" | "upcoming";
+
+/**
+ * Where a rule stands in a month: already added, due (its day has come), or
+ * coming up later. Null before the month it started in, which never shows it.
+ */
+export function recurringState(
+  rule: { dayOfMonth: number; startsOn: CalendarDate },
+  month: Month,
+  today: CalendarDate,
+  added: boolean,
+): RecurringState | null {
+  if (month < monthOf(rule.startsOn)) return null;
+  if (added) return "added";
+  return dueDateIn(rule.dayOfMonth, month) <= today ? "due" : "upcoming";
+}
+
+/** "1st", "2nd", "3rd", "11th", "22nd", "31st". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
+}
+
+/** "Every month on the 5th", or "…on the 31st (or the last day)" for days not every month has. */
+export function describeSchedule(dayOfMonth: number): string {
+  return `Every month on the ${ordinal(dayOfMonth)}${dayOfMonth > 28 ? " (or the last day)" : ""}`;
+}

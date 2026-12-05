@@ -28,6 +28,7 @@ export async function loadExportRows(userId: string) {
     steps,
     categories,
     transactions,
+    recurring,
     notes,
     contacts,
     touchpoints,
@@ -192,6 +193,12 @@ export async function loadExportRows(userId: string) {
       .orderBy("created_at")
       .execute(),
     db
+      .selectFrom("recurring_transactions")
+      .select(["kind", "amount_cents", "category_id", "note", "day_of_month", "starts_on", "stopped_at", "created_at"])
+      .where("user_id", "=", userId)
+      .orderBy("created_at")
+      .execute(),
+    db
       .selectFrom("notes")
       .select(["title", "body", "pinned", "color", "done_at", "due_on", "created_at", "updated_at"])
       .where("user_id", "=", userId)
@@ -255,6 +262,7 @@ export async function loadExportRows(userId: string) {
     steps,
     categories,
     transactions,
+    recurring,
     notes,
     contacts,
     touchpoints,
@@ -269,7 +277,8 @@ export type ExportRows = Awaited<ReturnType<typeof loadExportRows>>;
  * Deletes a user and everything they own, in one database transaction.
  * Transactions go first: transactions.category_id is `on delete restrict`,
  * so the cascade from users must not reach a category while it still has
- * transactions. Everything else cascades from the users row.
+ * transactions. Everything else cascades from the users row (repeating items
+ * too: they cascade from both the user and their category).
  */
 export async function deleteUserData(userId: string) {
   await db.transaction().execute(async (trx) => {

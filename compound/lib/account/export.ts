@@ -156,6 +156,16 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
         towardGoal: t.goal_id ? (goalTitle.get(t.goal_id) ?? null) : null,
         createdAt: t.created_at,
       })),
+      repeating: rows.recurring.map((r) => ({
+        kind: r.kind,
+        ...money(r.amount_cents)!,
+        category: categoryName.get(r.category_id) ?? null,
+        note: r.note,
+        dayOfMonth: r.day_of_month,
+        startsOn: r.starts_on,
+        stoppedAt: r.stopped_at,
+        createdAt: r.created_at,
+      })),
     },
     notes: rows.notes.map((n) => ({
       title: n.title,

@@ -26,6 +26,8 @@ export const transactionSchema = z.object({
   occurredOn: z.iso.date({ error: "Choose a date." }),
   // Income put toward a goal with a savings target.
   goalId: z.uuid().nullable().optional(),
+  // New ones only: also repeat it every month on this date's day (lib/money/recurring.ts).
+  repeats: z.boolean().optional(),
 });
 
 export type TransactionInput = z.input<typeof transactionSchema>;
@@ -74,3 +76,18 @@ export const setBudgetSchema = z.object({
     return cents;
   }),
 });
+
+/** A repeating item changed on /money/recurring. Its kind never changes. */
+export const updateRecurringSchema = z.object({
+  id: z.uuid(),
+  amount: transactionSchema.shape.amount,
+  categoryId: z.uuid({ error: "Choose a category." }),
+  note: transactionSchema.shape.note,
+  dayOfMonth: z.coerce
+    .number({ error: "Choose a day from 1 to 31." })
+    .int({ error: "Choose a day from 1 to 31." })
+    .min(1, { error: "Choose a day from 1 to 31." })
+    .max(31, { error: "Choose a day from 1 to 31." }),
+});
+
+export const stopRecurringSchema = z.object({ id: z.uuid() });

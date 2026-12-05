@@ -59,7 +59,11 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
 - goal_steps (id, milestone_id, position, title, done_on, created_at)
 - money_categories (id, user_id, kind: expense | income, name, icon, position, monthly_budget_cents (expense only, applies every month), archived_at) — budget left, over and pace in lib/money/budget.ts
   — unique per (user_id, kind, lower(name)); defaults are seeded on first use
-- transactions (id, user_id, kind, amount_cents, category_id, note, occurred_on, goal_id)
+- transactions (id, user_id, kind, amount_cents, category_id, note, occurred_on, goal_id, recurring_id) — recurring_id: the
+  repeating item it was added from (set null if that goes); at most one per item per month (unique index)
+- recurring_transactions (id, user_id, kind, amount_cents, category_id cascade, note, day_of_month 1-31, starts_on, stopped_at,
+  created_at) — rent, bills, salary. Never added on their own: Money lists them for the user to add (lib/money/recurring.ts:
+  day 29-31 falls on a shorter month's last day). Stopping keeps what they added. At most 50 going (`MAX_RECURRING`)
 - notes (id, user_id, title, body, pinned, color, done_at, due_on, created_at, updated_at) — quick notes
   and to-dos shown as sticky notes; color is the paper (lib/notes/colors.ts); done_at set when ticked off; due_on is an optional due date (labels and "is it due" in lib/notes/due.ts)
 - profiles (user_id PK, role, improve, skills, interests, daily_minutes 10|20|30|60, recommendations jsonb, recommended_at, updated_at) — "About you"; every field optional
@@ -99,6 +103,7 @@ Rules:
   Today lists "N mistakes to review" per active track under Today's learning, in its own Suspense (`getMistakeCounts`, which only loads lessons with a wrong answer).
 - /goals, /goals/new, /goals/[id] — goals, the AI plan, step editing, savings
 - /money — quick add (`?add=expense|income`; after a budgeted expense it says what's left in that category), month view (`?month=YYYY-MM`) with a Budget summary and budget bars. Today's stats pill shows what's left this month.
+- /money/recurring — repeating items (set up with "Repeats every month" on quick add): change amount, day, category, note; stop
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
 - /notes — quick notes and to-dos (`?filter=open|done|all`), with an optional due date; open notes sort pinned first, then by due date. Today's Notes card puts overdue and due-today notes first with a "2 due" count, and the sidebar shows an attention dot on Notes.
 - /contacts — networking contacts (`?filter=all|due|goal`, `?q=` search); /contacts/[id] shows, edits and deletes one. Sidebar only; on phones, sidebar-only pages are in the account menu.

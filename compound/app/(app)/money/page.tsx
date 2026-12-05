@@ -64,9 +64,14 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
       <section id="quick-add" className="scroll-mt-20 rounded-2xl border p-5 shadow-card">
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="font-semibold">Add</h2>
-          <Link href="/money/categories" className="text-sm text-primary hover:underline">
-            Manage categories
-          </Link>
+          <div className="flex gap-4">
+            <Link href="/money/recurring" className="text-sm text-primary hover:underline">
+              Repeating
+            </Link>
+            <Link href="/money/categories" className="text-sm text-primary hover:underline">
+              Manage categories
+            </Link>
+          </div>
         </div>
         <TransactionForm
           key={kind}

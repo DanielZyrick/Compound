@@ -230,6 +230,22 @@ export interface TransactionsTable {
   note: string | null;
   occurred_on: CalendarDate; // the user's local date
   goal_id: string | null; // money saved toward a goal
+  // The repeating item it was added from; one per item per month (unique index).
+  recurring_id: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: CreatedAt;
+}
+
+/** A repeating expense or income, listed each month to add with one tap (lib/money/recurring.ts). */
+export interface RecurringTransactionsTable {
+  id: Generated<string>;
+  user_id: string;
+  kind: MoneyKind;
+  amount_cents: number;
+  category_id: string;
+  note: string | null;
+  day_of_month: number; // 1-31; past the month's end means its last day
+  starts_on: CalendarDate; // never due before this date's month
+  stopped_at: Timestamp | null;
   created_at: CreatedAt;
 }
 
@@ -314,6 +330,7 @@ export interface Database {
   goal_steps: GoalStepsTable;
   money_categories: MoneyCategoriesTable;
   transactions: TransactionsTable;
+  recurring_transactions: RecurringTransactionsTable;
   notes: NotesTable;
   profiles: ProfilesTable;
   contacts: ContactsTable;

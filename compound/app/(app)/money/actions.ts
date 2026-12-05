@@ -4,8 +4,10 @@ import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { describeBudgetLeft } from "@/lib/money/budget";
 import { categorySpent } from "@/lib/money/queries";
+import { MAX_RECURRING } from "@/lib/money/recurring";
 import { formatMonth, monthOf } from "@/lib/money/summary";
 import { deleteTransactionSchema, occurredOnError, transactionSchema } from "@/lib/validation/money";
 
@@ -16,13 +18,14 @@ export type MoneyActionResult = {
 };
 
 const SOMETHING_WRONG = "Something went wrong. Please refresh and try again.";
+const ALREADY_THAT_MONTH = "This repeating item is already added for that month. Change that one instead.";
 
 /** Adds a transaction, or edits one when `id` is given. */
 export async function saveTransaction(input: unknown): Promise<MoneyActionResult> {
   const user = await requireOnboardedUser();
   const parsed = transactionSchema.safeParse(input);
   if (!parsed.success) return { errors: [...new Set(parsed.error.issues.map((i) => i.message))] };
-  const { id, kind, amount, categoryId, note, occurredOn, goalId } = parsed.data;
+  const { id, kind, amount, categoryId, note, occurredOn, goalId, repeats } = parsed.data;
 
   const dateProblem = occurredOnError(todayIn(user.timezone), occurredOn);
   if (dateProblem) return { errors: [dateProblem] };
@@ -63,13 +66,49 @@ export async function saveTransaction(input: unknown): Promise<MoneyActionResult
     goal_id: kind === "income" ? (goalId ?? null) : null,
   };
   if (id) {
-    const updated = await db
-      .updateTable("transactions")
-      .set(values)
-      .where("id", "=", id)
+    try {
+      const updated = await db
+        .updateTable("transactions")
+        .set(values)
+        .where("id", "=", id)
+        .where("user_id", "=", user.id)
+        .executeTakeFirst();
+      if (updated.numUpdatedRows === BigInt(0)) return { errors: [SOMETHING_WRONG] };
+    } catch (error) {
+      // One per repeating item per month: moving one into a month that has it.
+      if (isUniqueViolation(error)) return { errors: [ALREADY_THAT_MONTH] };
+      throw error;
+    }
+  } else if (repeats) {
+    const going = await db
+      .selectFrom("recurring_transactions")
+      .select((eb) => eb.fn.countAll<string>().as("count"))
       .where("user_id", "=", user.id)
-      .executeTakeFirst();
-    if (updated.numUpdatedRows === BigInt(0)) return { errors: [SOMETHING_WRONG] };
+      .where("stopped_at", "is", null)
+      .executeTakeFirstOrThrow();
+    if (Number(going.count) >= MAX_RECURRING) {
+      return { errors: [`You can have up to ${MAX_RECURRING} repeating items. Stop one you no longer need first.`] };
+    }
+    // The rule and its first month's transaction, together.
+    await db.transaction().execute(async (trx) => {
+      const rule = await trx
+        .insertInto("recurring_transactions")
+        .values({
+          user_id: user.id,
+          kind,
+          amount_cents: amount,
+          category_id: categoryId,
+          note,
+          day_of_month: Number(occurredOn.slice(8)),
+          starts_on: occurredOn,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("transactions")
+        .values({ ...values, user_id: user.id, recurring_id: rule.id })
+        .execute();
+    });
   } else {
     await db.insertInto("transactions").values({ ...values, user_id: user.id }).execute();
   }
