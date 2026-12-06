@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
-import { stopRecurringSchema, updateRecurringSchema } from "@/lib/validation/money";
+import { recurringIdSchema, updateRecurringSchema } from "@/lib/validation/money";
 
 export type RecurringActionResult = { errors: string[] };
 
@@ -52,7 +52,7 @@ export async function updateRecurring(input: unknown): Promise<RecurringActionRe
 /** Stops a repeating item. What it already added stays in Money. */
 export async function stopRecurring(input: unknown): Promise<RecurringActionResult> {
   const user = await requireOnboardedUser();
-  const parsed = stopRecurringSchema.safeParse(input);
+  const parsed = recurringIdSchema.safeParse(input);
   if (!parsed.success) return { errors: [SOMETHING_WRONG] };
 
   await db

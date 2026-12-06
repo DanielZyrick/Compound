@@ -109,6 +109,25 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     }
   });
 
+  it("adds each repeating item at most once a month (the unique index), never in the future, with one left to add", () => {
+    // Month ends and starts are where a day falls back or a month is skipped.
+    for (const day of ["2026-03-01", "2026-03-02", "2026-03-31", "2026-01-31", "2028-02-29", "2026-12-05", today]) {
+      const sample = demoData(day);
+      const thisMonth = day.slice(0, 7);
+      for (const rule of sample.recurring) {
+        expect(DEFAULT_CATEGORIES[rule.kind].map((c) => c.name)).toContain(rule.category);
+        expect(rule.startsOn < day).toBe(true);
+        const added = sample.transactions.filter((t) => t.recurring === rule.key);
+        const months = added.map((t) => t.occurredOn.slice(0, 7));
+        expect(new Set(months).size).toBe(months.length);
+        for (const t of added) expect(t.occurredOn <= day).toBe(true);
+      }
+      const music = sample.recurring.find((r) => r.key === "music")!;
+      expect(sample.transactions.some((t) => t.recurring === "music" && t.occurredOn.startsWith(thisMonth))).toBe(false);
+      expect(music.startsOn.slice(0, 7) < thisMonth).toBe(true);
+    }
+  });
+
   it("has a note due today and a contact to follow up with, so Today's cards show", () => {
     expect(data.notes.some((n) => n.dueOn === today && !n.doneOn)).toBe(true);
     expect(data.contacts.some((c) => c.followUpOn <= today)).toBe(true);

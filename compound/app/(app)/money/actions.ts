@@ -7,9 +7,9 @@ import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { describeBudgetLeft } from "@/lib/money/budget";
 import { categorySpent } from "@/lib/money/queries";
-import { MAX_RECURRING } from "@/lib/money/recurring";
+import { addedOn, dueDateIn, MAX_RECURRING } from "@/lib/money/recurring";
 import { formatMonth, monthOf } from "@/lib/money/summary";
-import { deleteTransactionSchema, occurredOnError, transactionSchema } from "@/lib/validation/money";
+import { deleteTransactionSchema, occurredOnError, recurringIdSchema, transactionSchema } from "@/lib/validation/money";
 
 export type MoneyActionResult = {
   errors: string[];
@@ -116,10 +116,86 @@ export async function saveTransaction(input: unknown): Promise<MoneyActionResult
   refresh();
   if (id || kind !== "expense" || category.monthly_budget_cents === null) return { errors: [] };
 
+  const budgeted = { id: categoryId, name: category.name, monthly_budget_cents: category.monthly_budget_cents };
+  return { errors: [], budget: await budgetNote(user, budgeted, occurredOn) };
+}
+
+/** After an expense in a budgeted category: what's left (or over) in it that month. */
+async function budgetNote(
+  user: { id: string; timezone: string; currency: string },
+  category: { id: string; name: string; monthly_budget_cents: number },
+  occurredOn: string,
+) {
   const month = monthOf(occurredOn);
-  const left = category.monthly_budget_cents - (await categorySpent(user.id, categoryId, month));
+  const left = category.monthly_budget_cents - (await categorySpent(user.id, category.id, month));
   const when = month === monthOf(todayIn(user.timezone)) ? "this month" : formatMonth(month);
-  return { errors: [], budget: { text: describeBudgetLeft(left, category.name, when, user.currency), over: left < 0 } };
+  return { text: describeBudgetLeft(left, category.name, when, user.currency), over: left < 0 };
+}
+
+/**
+ * Adds this month's transaction for a repeating item: on its due date, or
+ * today if added early. Adding twice (a double tap, two tabs) is harmless:
+ * the unique index keeps one per item per month.
+ */
+export async function addRecurring(input: unknown): Promise<MoneyActionResult> {
+  const user = await requireOnboardedUser();
+  const parsed = recurringIdSchema.safeParse(input);
+  if (!parsed.success) return { errors: [SOMETHING_WRONG] };
+
+  const rule = await db
+    .selectFrom("recurring_transactions")
+    .innerJoin("money_categories", "money_categories.id", "recurring_transactions.category_id")
+    .select([
+      "recurring_transactions.id",
+      "recurring_transactions.kind",
+      "recurring_transactions.amount_cents",
+      "recurring_transactions.category_id",
+      "recurring_transactions.note",
+      "recurring_transactions.day_of_month",
+      "recurring_transactions.starts_on",
+      "money_categories.name",
+      "money_categories.monthly_budget_cents",
+    ])
+    .where("recurring_transactions.id", "=", parsed.data.id)
+    .where("recurring_transactions.user_id", "=", user.id)
+    .where("recurring_transactions.stopped_at", "is", null)
+    .executeTakeFirst();
+  if (!rule) return { errors: [SOMETHING_WRONG] };
+
+  const today = todayIn(user.timezone);
+  const month = monthOf(today);
+  if (month < monthOf(rule.starts_on)) return { errors: [SOMETHING_WRONG] };
+  const occurredOn = addedOn(dueDateIn(rule.day_of_month, month), today);
+
+  try {
+    await db
+      .insertInto("transactions")
+      .values({
+        user_id: user.id,
+        kind: rule.kind,
+        amount_cents: rule.amount_cents,
+        category_id: rule.category_id,
+        note: rule.note,
+        occurred_on: occurredOn,
+        recurring_id: rule.id,
+      })
+      .execute();
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    refresh(); // already added: show it as added
+    return { errors: [] };
+  }
+
+  refresh();
+  if (rule.kind !== "expense" || rule.monthly_budget_cents === null) return { errors: [] };
+  return {
+    errors: [],
+    budget: await budgetNote(
+      user,
+      { id: rule.category_id, name: rule.name, monthly_budget_cents: rule.monthly_budget_cents },
+      occurredOn,
+    ),
+  };
 }
 
 export async function deleteTransaction(input: unknown): Promise<MoneyActionResult> {

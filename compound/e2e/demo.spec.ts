@@ -31,6 +31,13 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Python for automating everyday tasks/);
   await expect(page.getByRole("link", { name: "Continue with day 5" })).toBeVisible();
 
+  // Money lists the repeating items: pay and the internet bill, plus a music
+  // subscription still to add (due, or coming up early in the month).
+  await open(page, "/money");
+  const repeating = page.getByRole("region", { name: "Repeating this month" });
+  await expect(repeating.getByRole("listitem")).toHaveCount(3);
+  await expect(repeating.getByRole("listitem", { name: "Music subscription" }).getByRole("button")).toBeVisible();
+
   // Leaving signs out and deletes the account straight away.
   await page.getByRole("button", { name: "Sign in to start your own" }).click();
   await expect(page).toHaveURL(/\/login$/);

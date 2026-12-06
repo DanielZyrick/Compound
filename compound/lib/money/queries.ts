@@ -222,3 +222,18 @@ export function getRecurring(userId: string): Promise<RecurringItem[]> {
     .orderBy("recurring_transactions.created_at")
     .execute();
 }
+
+/** Which repeating items already have a transaction in this month. */
+export async function recurringAddedIn(userId: string, month: Month): Promise<Set<string>> {
+  const { start, end } = monthRange(month);
+  const rows = await db
+    .selectFrom("transactions")
+    .select("recurring_id")
+    .distinct()
+    .where("user_id", "=", userId)
+    .where("recurring_id", "is not", null)
+    .where("occurred_on", ">=", start)
+    .where("occurred_on", "<=", end)
+    .execute();
+  return new Set(rows.map((r) => r.recurring_id!));
+}

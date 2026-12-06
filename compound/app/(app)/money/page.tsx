@@ -7,10 +7,12 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
 import { getSavingsGoals } from "@/lib/goals/queries";
-import { getCategories, getMonth } from "@/lib/money/queries";
+import { getCategories, getMonth, getRecurring, recurringAddedIn } from "@/lib/money/queries";
 import { monthElapsed } from "@/lib/money/budget";
+import { monthList } from "@/lib/money/recurring";
 import { formatMonth, monthOf, shiftMonth } from "@/lib/money/summary";
 import { cn } from "@/lib/utils";
+import { RepeatingThisMonth } from "./repeating-this-month";
 import { SpendingByCategory } from "./spending-by-category";
 import { TransactionForm } from "./transaction-form";
 import { TransactionList } from "./transaction-list";
@@ -39,11 +41,15 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
   const month = asked && asked <= thisMonth ? asked : thisMonth;
   const kind = params.add === "income" ? "income" : "expense";
 
-  const [categories, { items, summary }, savingsGoals] = await Promise.all([
+  const [categories, { items, summary }, savingsGoals, recurring, recurringAdded] = await Promise.all([
     getCategories(user.id),
     getMonth(user.id, month),
     getSavingsGoals(user.id),
+    getRecurring(user.id),
+    recurringAddedIn(user.id, thisMonth),
   ]);
+  // Repeating items to add: always this month, whichever month is shown below.
+  const repeating = monthList(recurring, recurringAdded, thisMonth, today);
   const currency = user.currency;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   // Categories that only appear on old transactions (archived) still need a name.
@@ -83,6 +89,8 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
           autoFocus={params.add !== undefined}
         />
       </section>
+
+      {repeating.length > 0 && <RepeatingThisMonth items={repeating} currency={currency} />}
 
       <section>
         <div className="flex items-center justify-between gap-3">

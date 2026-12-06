@@ -42,3 +42,31 @@ export function ordinal(n: number): string {
 export function describeSchedule(dayOfMonth: number): string {
   return `Every month on the ${ordinal(dayOfMonth)}${dayOfMonth > 28 ? " (or the last day)" : ""}`;
 }
+
+/** A repeating item in this month's list on Money. */
+export type MonthItem<T> = T & { state: RecurringState; dueOn: CalendarDate };
+
+const ORDER: Record<RecurringState, number> = { due: 0, upcoming: 1, added: 2 };
+
+/**
+ * This month's list: what's due to add first, then what's coming up, then
+ * what's added, each by its day. Items that started after this month are left out.
+ */
+export function monthList<T extends { id: string; dayOfMonth: number; startsOn: CalendarDate }>(
+  rules: T[],
+  addedIds: ReadonlySet<string>,
+  month: Month,
+  today: CalendarDate,
+): MonthItem<T>[] {
+  return rules
+    .flatMap((rule) => {
+      const state = recurringState(rule, month, today, addedIds.has(rule.id));
+      return state ? [{ ...rule, state, dueOn: dueDateIn(rule.dayOfMonth, month) }] : [];
+    })
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.dueOn.localeCompare(b.dueOn));
+}
+
+/** The date an item is added on: its due date, or today when added early. */
+export function addedOn(dueOn: CalendarDate, today: CalendarDate): CalendarDate {
+  return dueOn <= today ? dueOn : today;
+}

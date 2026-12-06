@@ -4,6 +4,8 @@ import type { GoalPlan } from "@/lib/goals/plan";
 import { bufferDaysFor, DEFAULT_BUFFER_PERCENT, plannedDueDates, workEndFor } from "@/lib/goals/schedule";
 import { demoLesson } from "@/lib/lessons/demo";
 import type { LessonContent } from "@/lib/lessons/schema";
+import { dueDateIn } from "@/lib/money/recurring";
+import { monthOf, shiftMonth } from "@/lib/money/summary";
 import type { NoteColor } from "@/lib/notes/colors";
 import { findReadingPlan } from "@/lib/reading/plans";
 import { demoPlan } from "@/lib/tracks/plan";
@@ -139,10 +141,48 @@ export function demoData(today: CalendarDate) {
     note,
     occurredOn: ago(daysAgo),
     toGoal,
+    recurring: null as string | null,
   });
+
+  // Repeating items, each started last month on its day. Pay and the internet
+  // bill are added for every month whose day has come; the music subscription
+  // is left for this month, so Money shows one to add (or coming up, early in
+  // the month).
+  const thisMonth = monthOf(today);
+  const lastMonth = shiftMonth(thisMonth, -1);
+  const repeating = (
+    key: string,
+    kind: MoneyKind,
+    category: string,
+    amount: number,
+    note: string,
+    daysAgo: number,
+    addThisMonth: boolean,
+  ) => {
+    const dayOfMonth = Number(ago(daysAgo).slice(8));
+    const startsOn = dueDateIn(dayOfMonth, lastMonth);
+    const thisOne = dueDateIn(dayOfMonth, thisMonth);
+    return { key, kind, category, amountCents: peso(amount), note, dayOfMonth, startsOn, thisOne, addThisMonth };
+  };
+  const recurring = [
+    repeating("pay", "income", "Salary", 25_000, "Monthly pay", 3, true),
+    repeating("internet", "expense", "Bills", 2_800, "Internet and phone", 5, true),
+    repeating("music", "expense", "Fun", 279, "Music subscription", 1, false),
+  ];
+  const fromRepeating = recurring.flatMap((r) =>
+    [r.startsOn, ...(r.addThisMonth && r.thisOne <= today ? [r.thisOne] : [])].map((occurredOn) => ({
+      kind: r.kind,
+      category: r.category,
+      amountCents: r.amountCents,
+      note: r.note,
+      occurredOn,
+      toGoal: false,
+      recurring: r.key,
+    })),
+  );
+
   const transactions = [
-    entry("income", "Salary", 25_000, "Monthly pay", 3),
-    entry("income", "Salary", 25_000, "Monthly pay", 33),
+    ...fromRepeating,
     entry("income", "Side job", 4_500, "Landing page for a friend's bakery", 12, true),
     entry("income", "Side job", 3_500, "Fixed a WordPress site", 26, true),
     entry("expense", "Food", 180, "Coffee and pandesal", 0),
@@ -150,7 +190,6 @@ export function demoData(today: CalendarDate) {
     entry("expense", "Transport", 120, "Jeepney and MRT", 1),
     entry("expense", "Food", 1_450, "Groceries", 2),
     entry("expense", "Transport", 250, "Grab home", 4),
-    entry("expense", "Bills", 2_800, "Internet and phone", 5),
     entry("expense", "Fun", 650, "Movie night", 6),
     entry("expense", "Food", 260, "Dinner", 7),
     entry("expense", "Transport", 90, null, 8),
@@ -163,7 +202,6 @@ export function demoData(today: CalendarDate) {
     entry("expense", "Fun", 1_200, "Concert ticket", 20),
     entry("expense", "Giving", 500, "Church offering", 21),
     entry("expense", "Food", 1_280, "Groceries", 23),
-    entry("expense", "Bills", 2_800, "Internet and phone", 35),
   ];
 
   const notes: {
@@ -227,6 +265,7 @@ export function demoData(today: CalendarDate) {
     readingTrack,
     goal,
     budgets,
+    recurring,
     transactions,
     notes,
     contacts,

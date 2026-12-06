@@ -272,6 +272,24 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
       )
       .returning(["id", "kind", "name"])
       .execute();
+    const categoryId = (kind: string, name: string) => categories.find((c) => c.kind === kind && c.name === name)!.id;
+    // Repeating items, with their ids made here so transactions can point at them.
+    const ruleId = new Map(data.recurring.map((r) => [r.key, randomUUID()]));
+    await trx
+      .insertInto("recurring_transactions")
+      .values(
+        data.recurring.map((r) => ({
+          id: ruleId.get(r.key)!,
+          user_id: userId,
+          kind: r.kind,
+          amount_cents: r.amountCents,
+          category_id: categoryId(r.kind, r.category),
+          note: r.note,
+          day_of_month: r.dayOfMonth,
+          starts_on: r.startsOn,
+        })),
+      )
+      .execute();
     await trx
       .insertInto("transactions")
       .values(
@@ -279,10 +297,11 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
           user_id: userId,
           kind: t.kind,
           amount_cents: t.amountCents,
-          category_id: categories.find((c) => c.kind === t.kind && c.name === t.category)!.id,
+          category_id: categoryId(t.kind, t.category),
           note: t.note,
           occurred_on: t.occurredOn,
           goal_id: t.toGoal ? goal.id : null,
+          recurring_id: t.recurring ? ruleId.get(t.recurring)! : null,
         })),
       )
       .execute();

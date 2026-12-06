@@ -90,4 +90,4 @@ export const updateRecurringSchema = z.object({
     .max(31, { error: "Choose a day from 1 to 31." }),
 });
 
-export const stopRecurringSchema = z.object({ id: z.uuid() });
+export const recurringIdSchema = z.object({ id: z.uuid() });

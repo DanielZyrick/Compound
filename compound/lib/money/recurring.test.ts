@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSchedule, dueDateIn, ordinal, recurringState } from "./recurring";
+import { addedOn, describeSchedule, dueDateIn, monthList, ordinal, recurringState } from "./recurring";
 
 describe("dueDateIn", () => {
   it("uses the rule's day", () => {
@@ -56,5 +56,38 @@ describe("ordinal and describeSchedule", () => {
     expect(describeSchedule(5)).toBe("Every month on the 5th");
     expect(describeSchedule(28)).toBe("Every month on the 28th");
     expect(describeSchedule(30)).toBe("Every month on the 30th (or the last day)");
+  });
+});
+
+describe("monthList", () => {
+  const rule = (id: string, dayOfMonth: number, startsOn = "2026-10-01") => ({ id, dayOfMonth, startsOn });
+
+  it("puts what's due first, then what's coming up, then what's added, each by day", () => {
+    const list = monthList(
+      [rule("salary", 15), rule("rent", 5), rule("phone", 20), rule("gym", 1), rule("water", 2)],
+      new Set(["gym"]),
+      "2026-12",
+      "2026-12-10",
+    );
+    expect(list.map((i) => [i.id, i.state, i.dueOn])).toEqual([
+      ["water", "due", "2026-12-02"],
+      ["rent", "due", "2026-12-05"],
+      ["salary", "upcoming", "2026-12-15"],
+      ["phone", "upcoming", "2026-12-20"],
+      ["gym", "added", "2026-12-01"],
+    ]);
+  });
+
+  it("leaves out items that start after the month, and keeps their other fields", () => {
+    const list = monthList([{ ...rule("new", 5, "2027-01-05"), note: "x" }, { ...rule("old", 5), note: "Rent" }], new Set(), "2026-12", "2026-12-10");
+    expect(list).toEqual([{ id: "old", dayOfMonth: 5, startsOn: "2026-10-01", note: "Rent", state: "due", dueOn: "2026-12-05" }]);
+  });
+});
+
+describe("addedOn", () => {
+  it("is the due date once it has come, or today when added early", () => {
+    expect(addedOn("2026-12-05", "2026-12-10")).toBe("2026-12-05");
+    expect(addedOn("2026-12-05", "2026-12-05")).toBe("2026-12-05");
+    expect(addedOn("2026-12-20", "2026-12-10")).toBe("2026-12-10");
   });
 });
