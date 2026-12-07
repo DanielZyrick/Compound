@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { decode, encode } from "next-auth/jwt";
 import { createDb } from "../lib/db/create-db";
 import { addDays, todayIn } from "../lib/dates/calendar";
@@ -47,6 +47,19 @@ export const db = devDb();
 export async function open(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
+}
+
+/**
+ * Changes a field until React has seen the change, shown by the form's save
+ * button turning on. On a busy machine `open` can return before a form has
+ * hydrated: a field changed that early shows the new text, but React starts
+ * from its own value, so a button that waits for a change stays off.
+ */
+export async function changeUntilEnabled(change: () => Promise<void>, button: Locator) {
+  await expect(async () => {
+    await change();
+    await expect(button).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /**

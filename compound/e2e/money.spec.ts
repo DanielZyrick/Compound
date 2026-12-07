@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { alerts, open, seedGoal, signInFreshUser } from "./support";
+import { alerts, changeUntilEnabled, open, seedGoal, signInFreshUser } from "./support";
 
 /** Fills the add form and submits it; waits for the "Saved" confirmation. */
 async function add(page: Page, amount: string, category: string, note?: string) {
@@ -148,8 +148,11 @@ test("save toward a goal, and change the currency", async ({ page, context }) =>
 
   // A different currency changes how amounts are shown.
   await open(page, "/settings");
-  await page.getByLabel("Currency").selectOption("USD");
-  await page.locator("form").filter({ has: page.getByLabel("Currency") }).getByRole("button", { name: "Save" }).click();
+  const saveCurrency = page.locator("form").filter({ has: page.getByLabel("Currency") }).getByRole("button", { name: "Save" });
+  await changeUntilEnabled(async () => {
+    await page.getByLabel("Currency").selectOption("USD");
+  }, saveCurrency);
+  await saveCurrency.click();
   await expect(page.getByRole("status")).toContainText("Saved");
   await open(page, "/money");
   await expect(page.locator("dl")).toContainText("$5,000.00");

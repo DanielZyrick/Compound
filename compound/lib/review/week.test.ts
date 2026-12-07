@@ -166,6 +166,20 @@ describe("reviewWeek", () => {
     expect(review.habits[0]).toMatchObject({ done: 1, due: 2 }); // Mon done, Tue missed, then archived
   });
 
+  it("keeps a habit ticked, then archived, on the week's Monday (a track finished that day)", () => {
+    const review = reviewWeek(
+      input({
+        habits: [
+          habit({ id: "finished", archivedOn: "2026-11-16", checkins: ["2026-11-16"] }),
+          habit({ id: "dropped", archivedOn: "2026-11-16" }), // archived Monday, nothing done: left out
+        ],
+      }),
+    );
+    expect(review.habits.map((h) => h.id)).toEqual(["finished"]);
+    expect(review.habits[0]).toMatchObject({ done: 1, due: 1 });
+    expect(review.habits[0].days[0].status).toBe("done");
+  });
+
   it("doesn't count spending as showing up, but adds it up by category", () => {
     const review = reviewWeek(
       input({

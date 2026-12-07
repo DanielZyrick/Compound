@@ -156,9 +156,12 @@ export function reviewWeek(input: ReviewInput): WeekReview {
   });
   const activeDays = days.filter((d) => d.active).length;
 
-  // Habits that existed at some point this week: made by Sunday, archived after Monday or not at all.
+  // Habits that existed at some point this week: made by Sunday, and archived
+  // after Monday, not at all, or with a check-in this week (finishing a track
+  // ticks its habit, then retires it, on the same day, which may be a Monday).
+  const checkedThisWeek = (h: ReviewHabit) => [...h.checkins].some((date) => inRange(date, monday, sunday));
   const habits = input.habits
-    .filter((h) => h.createdOn <= sunday && (h.archivedOn === null || h.archivedOn > monday))
+    .filter((h) => h.createdOn <= sunday && (h.archivedOn === null || h.archivedOn > monday || checkedThisWeek(h)))
     .map((h) => ({
       id: h.id,
       name: h.name,

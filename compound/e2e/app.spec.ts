@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { db, open, signInFreshUser } from "./support";
+import { changeUntilEnabled, db, open, signInFreshUser } from "./support";
 
 test("a missing track shows the in-app 404", async ({ page, context }) => {
   await signInFreshUser(context);
@@ -13,8 +13,9 @@ test("settings change the display name", async ({ page, context }) => {
   await open(page, "/settings");
   await expect(page).toHaveTitle("Settings · Compound");
 
-  await page.getByLabel("Display name").fill("Renamed Tester");
-  await page.getByRole("button", { name: "Save" }).first().click();
+  const save = page.getByRole("button", { name: "Save" }).first();
+  await changeUntilEnabled(() => page.getByLabel("Display name").fill("Renamed Tester"), save);
+  await save.click();
   await expect(page.getByRole("status")).toContainText("Saved");
 
   await page.reload();

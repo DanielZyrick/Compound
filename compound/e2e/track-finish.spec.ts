@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
-import { db, open, signInFreshUser } from "./support";
+import { todayIn } from "../lib/dates/calendar";
+import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 // Finishing a track's last day retires its "Learn: …" habit: no lesson is
 // left to tick it, so it must not stay due (and break its streak) forever.
@@ -71,7 +72,8 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   await expect(page.getByRole("checkbox", { name: /Learn:/ })).toHaveCount(0);
 
   // Its history stays: this week's review still shows it, with today done.
-  await open(page, "/review");
+  // By date: with no week, the review opens last week on a Monday.
+  await open(page, `/review?week=${todayIn(TEST_TIMEZONE)}`);
   await expect(page.getByRole("region", { name: "Habits" })).toContainText(habit.name);
 
   // Habits → Archived shows its record and the track it finished with, and it
