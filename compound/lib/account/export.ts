@@ -125,6 +125,7 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
       details: g.details,
       startDate: g.start_date,
       deadline: g.deadline,
+      originalDeadline: g.original_deadline,
       bufferDays: g.buffer_days,
       status: g.status,
       savingsTarget: money(g.target_cents),

@@ -18,6 +18,12 @@ export function GoalRecap({ recap, currency, year }: { recap: Recap; currency: s
           · {describeFinish(recap.daysBeforeDeadline)}
         </span>
       </p>
+      {recap.extension && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Deadline moved from {formatShortDate(recap.extension.from, year)} (+{plural(recap.extension.days, "day")}): finished{" "}
+          {describeFinish(recap.extension.daysBeforeFirst, "the first one")}.
+        </p>
+      )}
 
       <dl className="mt-4 grid grid-cols-3 gap-2">
         <Stat label="Took" value={plural(recap.tookDays, "day")} />

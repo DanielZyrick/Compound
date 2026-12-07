@@ -145,6 +145,7 @@ export async function loadExportRows(userId: string) {
         "details",
         "start_date",
         "deadline",
+        "original_deadline",
         "buffer_days",
         "status",
         "target_cents",

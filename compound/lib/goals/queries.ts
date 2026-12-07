@@ -22,6 +22,8 @@ export type GoalWithSchedule = {
   details: string | null;
   startDate: CalendarDate;
   deadline: CalendarDate;
+  /** The first deadline, if it has been extended since. */
+  originalDeadline: CalendarDate | null;
   bufferDays: number;
   status: GoalStatus;
   planSource: "ai" | "demo";
@@ -41,7 +43,7 @@ export type GoalWithSchedule = {
 async function loadGoals(userId: string, today: CalendarDate, goalId?: string): Promise<GoalWithSchedule[]> {
   let query = db
     .selectFrom("goals")
-    .select(["id", "title", "why", "details", "start_date", "deadline", "buffer_days", "status", "plan_source", "target_cents"])
+    .select(["id", "title", "why", "details", "start_date", "deadline", "original_deadline", "buffer_days", "status", "plan_source", "target_cents"])
     .where("user_id", "=", userId)
     .where("status", "!=", "archived")
     .orderBy("deadline");
@@ -114,6 +116,7 @@ async function loadGoals(userId: string, today: CalendarDate, goalId?: string): 
       details: goal.details,
       startDate: goal.start_date,
       deadline: goal.deadline,
+      originalDeadline: goal.original_deadline,
       bufferDays: goal.buffer_days,
       status: goal.status,
       planSource: goal.plan_source,

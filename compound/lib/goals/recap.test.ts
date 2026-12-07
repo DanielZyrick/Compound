@@ -5,6 +5,7 @@ import { describeFinish, goalRecap, type GoalRecapInput } from "./recap";
 const goal = (doneOn: (string | null)[][], extra: Partial<GoalRecapInput> = {}): GoalRecapInput => ({
   startDate: "2026-11-01",
   deadline: "2026-11-30",
+  originalDeadline: null,
   bufferDays: 5,
   milestones: doneOn.map((steps) => ({ steps: steps.map((d) => ({ doneOn: d })) })),
   targetCents: null,
@@ -38,6 +39,23 @@ describe("goalRecap", () => {
     expect(goalRecap(goal([["2026-12-02"]], { deadline: "2026-12-10" }))).toMatchObject({ daysBeforeDeadline: 8, bufferUsed: 0 });
   });
 
+  it("has no extension when the deadline never moved", () => {
+    expect(goalRecap(goal([["2026-11-20"]]))?.extension).toBeNull();
+  });
+
+  it("also measures against the first deadline after an extension", () => {
+    // First due Nov 30, moved to Dec 10; finished Dec 2: after the first one.
+    expect(goalRecap(goal([["2026-12-02"]], { originalDeadline: "2026-11-30", deadline: "2026-12-10" }))?.extension).toEqual({
+      from: "2026-11-30",
+      days: 10,
+      daysBeforeFirst: -2,
+    });
+    // Finished Nov 28: early even for the first deadline.
+    expect(
+      goalRecap(goal([["2026-11-28"]], { originalDeadline: "2026-11-30", deadline: "2026-12-10" }))?.extension?.daysBeforeFirst,
+    ).toBe(2);
+  });
+
   it("says 1 day when every step was done on (or before) the start", () => {
     expect(goalRecap(goal([["2026-10-30"]]))?.tookDays).toBe(1);
   });
@@ -59,5 +77,7 @@ describe("describeFinish", () => {
     expect(describeFinish(1)).toBe("1 day before the deadline");
     expect(describeFinish(0)).toBe("on the deadline");
     expect(describeFinish(-2)).toBe("2 days after the deadline");
+    expect(describeFinish(-3, "the first one")).toBe("3 days after the first one");
+    expect(describeFinish(0, "the first one")).toBe("on the first one");
   });
 });

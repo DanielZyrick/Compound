@@ -85,6 +85,8 @@ test("an at-risk goal shows a nav dot, and extending the deadline fixes it", asy
   await page.getByRole("button", { name: "Extend deadline" }).click();
   await expect(page.getByText("On track", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("you'll finish by");
+  // The first deadline is kept and shown next to the new one.
+  await expect(page.getByRole("main").getByText(/· extended from/)).toBeVisible();
 
   // Archive it: it leaves the list.
   await page.getByRole("button", { name: "Archive goal" }).click();

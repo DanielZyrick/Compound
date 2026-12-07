@@ -23,6 +23,7 @@ import * as m021 from "./021_demo_users";
 import * as m022 from "./022_practice_exercises";
 import * as m023 from "./023_retire_finished_track_habits";
 import * as m024 from "./024_recurring_transactions";
+import * as m025 from "./025_goal_original_deadline";
 
 // Every migration, listed by name. Kysely runs them in name order and records
 // which ones are done in the kysely_migration table.
@@ -52,4 +53,5 @@ export const migrations: Record<string, Migration> = {
   "022_practice_exercises": m022,
   "023_retire_finished_track_habits": m023,
   "024_recurring_transactions": m024,
+  "025_goal_original_deadline": m025,
 };

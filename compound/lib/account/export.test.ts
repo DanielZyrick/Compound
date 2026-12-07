@@ -83,6 +83,7 @@ function rows(): ExportRows {
         details: null,
         start_date: "2026-11-01",
         deadline: "2027-01-31",
+        original_deadline: "2026-12-31",
         buffer_days: 9,
         status: "active",
         target_cents: 3_000_000,
@@ -201,6 +202,7 @@ describe("buildExport", () => {
       reflection: "Easier than I thought",
     });
     expect(day2).toMatchObject({ day: 2, lesson: null, answers: [], practice: [], reflection: null });
+    expect(data.goals[0]).toMatchObject({ deadline: "2027-01-31", originalDeadline: "2026-12-31" });
     expect(data.goals[0].milestones[0].steps).toEqual([{ title: "Pick colours", doneOn: "2026-11-05" }]);
     expect(data.contacts[0].touchpoints).toEqual([{ date: "2026-11-10", note: "Coffee chat" }]);
   });

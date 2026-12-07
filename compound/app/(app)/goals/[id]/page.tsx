@@ -66,6 +66,9 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
         )}
         <p className="mt-3 text-sm">
           Due {formatShortDate(goal.deadline, year)}
+          {goal.originalDeadline && (
+            <span className="text-muted-foreground"> · extended from {formatShortDate(goal.originalDeadline, year)}</span>
+          )}
           {schedule.status !== "completed" && (
             <span className="text-muted-foreground"> · {daysLeftLabel(schedule.daysLeft)}</span>
           )}

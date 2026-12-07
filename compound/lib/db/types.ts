@@ -177,6 +177,8 @@ export interface GoalsTable {
   details: ColumnType<string | null, string | null | undefined, string | null>;
   start_date: CalendarDate;
   deadline: CalendarDate;
+  // The first deadline, saved when it's first extended. Null: never extended.
+  original_deadline: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
   buffer_days: number; // days before the deadline kept free for setbacks
   status: ColumnType<GoalStatus, GoalStatus | undefined, GoalStatus>;
   plan_source: "ai" | "demo";

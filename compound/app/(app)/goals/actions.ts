@@ -142,7 +142,12 @@ export async function extendDeadline(input: unknown): Promise<GoalActionResult> 
   if (deadline <= today) return { errors: ["Choose a date in the future."] };
   if (daysBetween(today, deadline) > MAX_GOAL_DAYS) return { errors: ["Choose a deadline within two years."] };
 
-  await db.updateTable("goals").set({ deadline }).where("id", "=", goalId).execute();
+  // The first extension keeps the date it moved from; later ones leave it.
+  await db
+    .updateTable("goals")
+    .set((eb) => ({ deadline, original_deadline: eb.fn.coalesce("original_deadline", "deadline") }))
+    .where("id", "=", goalId)
+    .execute();
   refresh();
   return { errors: [] };
 }

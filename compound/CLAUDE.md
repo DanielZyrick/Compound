@@ -51,10 +51,11 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
   — one principle per user per day, generated once and cached
 - ai_calls (id, user_id, day, purpose, model, ok, input_tokens, output_tokens, created_at)
   — for the daily limit and cost tracking
-- goals (id, user_id, title, why, details nullable, start_date, deadline, buffer_days, status,
+- goals (id, user_id, title, why, details nullable, start_date, deadline, original_deadline nullable, buffer_days, status,
   plan_source, guide, target_cents, created_at, completed_at) — details: optional specifics
   (≤ 500 chars: what done looks like, what they have, limits), passed in <details> tags to
-  the goal plan prompt; shown on the goal page
+  the goal plan prompt; shown on the goal page. original_deadline: the first deadline, saved by the first
+  "Extend deadline" (coalesce) and never changed after; null means never extended. The goal page says "extended from …"
 - goal_milestones (id, goal_id, position, title, description, weight, planned_due)
 - goal_steps (id, milestone_id, position, title, done_on, created_at)
 - money_categories (id, user_id, kind: expense | income, name, icon, position, monthly_budget_cents (expense only, applies every month), archived_at) — budget left, over and pace in lib/money/budget.ts
@@ -104,7 +105,8 @@ Rules:
   Today lists "N mistakes to review" per active track under Today's learning, in its own Suspense (`getMistakeCounts`, which only loads lessons with a wrong answer).
 - /goals, /goals/new, /goals/[id] — goals, the AI plan, step editing, savings. Once every step is done, a recap replaces the progress
   bar and status (`goalRecap`, lib/goals/recap.ts, pure and tested): finish date against the deadline, days it took, buffer used, steps,
-  savings, and "Set a new goal". It measures against the current deadline (the original isn't stored).
+  savings, and "Set a new goal". It measures against the current deadline; after an extension it adds a line measuring
+  against the first one (`extension`).
 - /money — quick add (`?add=expense|income`; after a budgeted expense it says what's left in that category), month view (`?month=YYYY-MM`) with a Budget summary and budget bars. "Repeating this month" (always the current month; `monthList` in lib/money/recurring.ts) lists each repeating item as due (Add), coming up (Add now, dated today) or added; Add dates it on its due day (`addRecurring`) and says what's left of a budget. Today's stats pill shows what's left this month.
 - /money/recurring — repeating items (set up with "Repeats every month" on quick add): change amount, day, category, note; stop
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
