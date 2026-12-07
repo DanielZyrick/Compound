@@ -108,6 +108,9 @@ Rules:
   savings, and "Set a new goal". It measures against the current deadline; after an extension it adds a line measuring
   against the first one (`extension`).
 - /money — quick add (`?add=expense|income`; after a budgeted expense it says what's left in that category), month view (`?month=YYYY-MM`) with a Budget summary and budget bars. "Repeating this month" (always the current month; `monthList` in lib/money/recurring.ts) lists each repeating item as due (Add), coming up (Add now, dated today) or added; Add dates it on its due day (`addRecurring`) and says what's left of a budget. Today's stats pill shows what's left this month.
+- /money/year — the year view (`?year=YYYY`, from the first transaction's year to this one; "See the year" under the month title): spent,
+  earned and left over with the average spent a month so far, the biggest month, twelve month rows (two bars, linking to that month),
+  and the top 5 categories. One grouped query (`getYear`); pure `yearSummary` and `pickYear` in lib/money/year.ts.
 - /money/recurring — repeating items (set up with "Repeats every month" on quick add): change amount, day, category, note; stop
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
 - /notes — quick notes and to-dos (`?filter=open|done|all`), with an optional due date; open notes sort pinned first, then by due date. Today's Notes card puts overdue and due-today notes first with a "2 due" count, and the sidebar shows an attention dot on Notes.

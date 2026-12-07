@@ -101,7 +101,12 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
           >
             <ChevronLeft />
           </Link>
-          <h2 className="text-lg font-semibold">{formatMonth(month)}</h2>
+          <div className="text-center">
+            <h2 className="text-lg font-semibold">{formatMonth(month)}</h2>
+            <Link href={`/money/year?year=${month.slice(0, 4)}`} className="text-sm text-primary hover:underline">
+              See the year
+            </Link>
+          </div>
           {month < thisMonth ? (
             <Link
               href={`/money?month=${shiftMonth(month, 1)}`}

@@ -5,6 +5,7 @@ import type { CalendarDate, MoneyKind } from "@/lib/db/types";
 import { DEFAULT_CATEGORIES } from "./categories";
 import { monthElapsed, totalBudget } from "./budget";
 import { monthOf, monthRange, summarize, type Month } from "./summary";
+import type { YearRow } from "./year";
 
 export type MoneyCategory = { id: string; kind: MoneyKind; name: string; icon: string; budgetCents: number | null };
 
@@ -249,4 +250,45 @@ export async function recurringAddedToday(userId: string, timezone: string, toda
     .where(sql<string>`(created_at at time zone ${timezone})::date`, "=", today)
     .execute();
   return new Set(rows.map((r) => r.recurring_id!));
+}
+
+/**
+ * A year's money, summed in the database by month, kind and category (at most
+ * 12 rows per category and kind), for the year view (lib/money/year.ts).
+ */
+export async function getYear(userId: string, year: number): Promise<YearRow[]> {
+  const rows = await db
+    .selectFrom("transactions")
+    .innerJoin("money_categories", "money_categories.id", "transactions.category_id")
+    .select((eb) => [
+      sql<string>`to_char(transactions.occurred_on, 'YYYY-MM')`.as("month"),
+      "transactions.kind",
+      "transactions.category_id",
+      "money_categories.name",
+      "money_categories.icon",
+      eb.fn.sum<string>("transactions.amount_cents").as("cents"),
+    ])
+    .where("transactions.user_id", "=", userId)
+    .where("transactions.occurred_on", ">=", `${year}-01-01`)
+    .where("transactions.occurred_on", "<=", `${year}-12-31`)
+    .groupBy(["month", "transactions.kind", "transactions.category_id", "money_categories.name", "money_categories.icon"])
+    .execute();
+  return rows.map((r) => ({
+    month: r.month,
+    kind: r.kind,
+    categoryId: r.category_id,
+    categoryName: r.name,
+    categoryIcon: r.icon,
+    cents: Number(r.cents),
+  }));
+}
+
+/** The year of the user's first transaction, or null when there is none. */
+export async function firstMoneyYear(userId: string): Promise<number | null> {
+  const row = await db
+    .selectFrom("transactions")
+    .select((eb) => eb.fn.min("occurred_on").as("first"))
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  return row?.first ? Number(String(row.first).slice(0, 4)) : null;
 }
