@@ -1,9 +1,10 @@
 "use client";
 
 import { startTransition, useOptimistic, useState } from "react";
-import { Check, Flame } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Check, Flame } from "lucide-react";
 import { describeSchedule } from "@/lib/dates/schedule";
-import type { HabitSummary } from "@/lib/habits/queries";
+import type { TodayHabit } from "@/lib/habits/queries";
 import type { WeekDay } from "@/lib/habits/week";
 import { cn } from "@/lib/utils";
 import { setCheckin } from "./actions";
@@ -14,7 +15,7 @@ type Toggle = { id: string; done: boolean };
 // Checking a habit updates the screen immediately (optimistic), then the
 // server saves it and re-renders the page. If saving fails, React drops the
 // optimistic change and the row goes back to how it was.
-export function HabitChecklist({ habits, week, today }: { habits: HabitSummary[]; week: WeekDay[]; today: string }) {
+export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; week: WeekDay[]; today: string }) {
   const [shown, applyToggle] = useOptimistic(habits, (state, { id, done }: Toggle) =>
     state.map((h) =>
       h.id === id && h.doneToday !== done
@@ -24,7 +25,7 @@ export function HabitChecklist({ habits, week, today }: { habits: HabitSummary[]
   );
   const [failed, setFailed] = useState(false);
 
-  function toggle(habit: HabitSummary) {
+  function toggle(habit: TodayHabit) {
     const done = !habit.doneToday;
     setFailed(false);
     startTransition(async () => {
@@ -73,7 +74,11 @@ export function HabitChecklist({ habits, week, today }: { habits: HabitSummary[]
       <ul className="mt-3 flex flex-col gap-1">
         {shown.map((habit) => (
           <li key={habit.id}>
-            <HabitRow habit={habit} onToggle={() => toggle(habit)} />
+            {habit.trackId ? (
+              <LessonHabitRow habit={habit} trackId={habit.trackId} />
+            ) : (
+              <HabitRow habit={habit} onToggle={() => toggle(habit)} />
+            )}
           </li>
         ))}
       </ul>
@@ -87,25 +92,15 @@ export function HabitChecklist({ habits, week, today }: { habits: HabitSummary[]
   );
 }
 
-function HabitRow({ habit, onToggle }: { habit: HabitSummary; onToggle: () => void }) {
+const rowClass =
+  "flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function HabitRow({ habit, onToggle }: { habit: TodayHabit; onToggle: () => void }) {
   const { name, schedule, doneToday, streak } = habit;
 
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={doneToday}
-      onClick={onToggle}
-      className="flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <span
-        className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors",
-          doneToday ? "border-success bg-success text-white" : "border-border",
-        )}
-      >
-        {doneToday && <Check className="size-4" strokeWidth={3} />}
-      </span>
+    <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={rowClass}>
+      <Tick done={doneToday} />
 
       <span className="min-w-0 flex-1">
         <span
@@ -118,16 +113,58 @@ function HabitRow({ habit, onToggle }: { habit: HabitSummary; onToggle: () => vo
         </span>
         <span className="block text-xs text-muted-foreground">{describeSchedule(schedule)}</span>
       </span>
+      <Streak days={streak} />
+    </button>
+  );
+}
 
-      {streak > 0 && (
-        <span
-          className="flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums"
-          aria-label={`${streak}-day streak`}
-        >
-          <Flame className="size-4 fill-orange-400 text-orange-500" />
-          {streak}
+/**
+ * A learning track's habit: finishing the track's lesson ticks it
+ * (lib/tracks/complete.ts), so it isn't a checkbox. It opens the track instead.
+ */
+function LessonHabitRow({ habit, trackId }: { habit: TodayHabit; trackId: string }) {
+  const { name, doneToday, streak } = habit;
+  return (
+    <Link href={`/tracks/${trackId}`} className={rowClass}>
+      {doneToday ? (
+        <Tick done />
+      ) : (
+        <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground">
+          <BookOpen className="size-3.5" aria-hidden />
         </span>
       )}
-    </button>
+      <span className="min-w-0 flex-1">
+        <span className={cn("line-clamp-2 block font-medium break-words", doneToday && "text-muted-foreground line-through")}>
+          {name}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {doneToday ? "Done: today's lesson is finished" : "Ticked when you finish today's lesson"}
+        </span>
+      </span>
+      <Streak days={streak} />
+    </Link>
+  );
+}
+
+function Tick({ done }: { done: boolean }) {
+  return (
+    <span
+      className={cn(
+        "grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors",
+        done ? "border-success bg-success text-white" : "border-border",
+      )}
+    >
+      {done && <Check className="size-4" strokeWidth={3} />}
+    </span>
+  );
+}
+
+function Streak({ days }: { days: number }) {
+  if (days === 0) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums" aria-label={`${days}-day streak`}>
+      <Flame className="size-4 fill-orange-400 text-orange-500" />
+      {days}
+    </span>
   );
 }

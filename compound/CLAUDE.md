@@ -82,7 +82,7 @@ Rules:
 - Completing a lesson in a track with a habit_id auto-checks that habit for the day. Finishing the last day (or
   archiving the track) archives that habit, unless an active track still uses it (`retireTrackHabit`, lib/tracks/complete.ts;
   restoring a finished track doesn't bring it back). Check-ins are kept, so streaks and Week in review keep the history.
-- Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those.
+- Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those, and only that: on Today they are a link to the track (`LessonHabitRow`), not a checkbox, and `setCheckin` refuses them.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.
 - "Fill in from your resume" (`lib/profile/resume.ts`): a PDF under 4 MB is checked by its bytes, sent to Claude once as a document, and never stored. It only drafts the About you answers (no contact details); the user saves them. Server actions allow 5 MB bodies for this (next.config.ts).

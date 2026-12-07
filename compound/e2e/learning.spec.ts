@@ -76,7 +76,7 @@ test("create a skill track and finish its first lesson", async ({ page, context 
   // Today lists the lesson as done, and the track's habit is checked.
   await open(page, "/today");
   await expect(page.locator("section").filter({ hasText: "Today's learning" })).toContainText("1 of 1 done");
-  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("link", { name: /^Learn:/ })).toContainText("Done: today's lesson is finished");
 });
 
 test("a reading track links to a real translation and saves a reflection", async ({ page, context }) => {
@@ -175,7 +175,7 @@ test("the same track can't be created twice, and tracks can be archived and rest
   await main.locator("summary", { hasText: "Archived" }).click();
   await expect(main.getByRole("button", { name: `Restore ${title}` })).toBeVisible();
   await open(page, "/today");
-  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^Learn:/ })).toBeHidden();
 
   // Restore it: back on Learn, with its habit.
   await open(page, "/tracks");
@@ -185,7 +185,7 @@ test("the same track can't be created twice, and tracks can be archived and rest
   await open(page, "/tracks");
   await expect(main.getByRole("link", { name: new RegExp(title) }).first()).toBeVisible();
   await open(page, "/today");
-  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Learn:/ })).toBeVisible();
 
   // Archive straight from Learn, with the card's ⋯ menu.
   await open(page, "/tracks");

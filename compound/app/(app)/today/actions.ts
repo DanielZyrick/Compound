@@ -30,6 +30,10 @@ export async function setCheckin(input: unknown): Promise<{ ok: boolean }> {
     .where("archived_at", "is", null)
     .executeTakeFirst();
   if (!habit || !habit.schedule.includes(weekdayOf(today))) return { ok: false };
+  // A learning track's habit is ticked only by finishing its lesson
+  // (lib/tracks/complete.ts), never by hand, as on /habits.
+  const fromLesson = await db.selectFrom("tracks").select("id").where("habit_id", "=", habitId).executeTakeFirst();
+  if (fromLesson) return { ok: false };
 
   if (done) {
     // Checking twice (e.g. two tabs) is harmless: the unique (habit_id, date) wins.

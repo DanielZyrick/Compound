@@ -25,9 +25,13 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
       and track_id in (select id from tracks where user_id = ${user.id})
   `.execute(db);
 
-  // While the track has a lesson left, its habit is due on Today.
+  // While the track has a lesson left, its habit is due on Today. Only the
+  // lesson ticks it: it links to the track, with no checkbox to tick by hand.
   await open(page, "/today");
-  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toBeVisible();
+  const lessonHabit = page.getByRole("link", { name: /^Learn:/ });
+  await expect(lessonHabit).toContainText("Ticked when you finish today's lesson");
+  await expect(lessonHabit).toHaveAttribute("href", trackUrl);
+  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toHaveCount(0);
 
   // Finish day 7.
   await open(page, `${trackUrl}/day/7`);
@@ -69,7 +73,7 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
 
   await open(page, "/today");
   await expect(page.getByRole("heading", { name: "Today's learning" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /Learn:/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Learn:/ })).toHaveCount(0);
 
   // Its history stays: this week's review still shows it, with today done.
   // Asked for by date, so it never depends on the weekday.
