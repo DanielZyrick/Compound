@@ -98,3 +98,47 @@ export function pickYear(asked: unknown, firstYear: number, thisYear: number): n
   const year = Number(asked);
   return year >= Math.min(firstYear, thisYear) && year <= thisYear ? year : thisYear;
 }
+
+export type Change = { now: number; then: number; diff: number };
+
+export type YearComparison = {
+  /** "2025" for a whole year, "Jan–Nov 2025" for part of one. */
+  label: string;
+  /** How many months, from January, are compared. */
+  months: number;
+  spent: Change;
+  income: Change;
+  left: Change;
+};
+
+/**
+ * This year against the year before, over whole months only: all twelve for a
+ * past year, January to last month for this one (the current month is still
+ * going, so it would always look like less). Null when there's nothing to
+ * compare: it's January, or the year before has nothing in those months.
+ */
+export function yearComparison(current: YearSummary, previous: YearSummary | null, today: CalendarDate): YearComparison | null {
+  if (!previous) return null;
+  const thisMonth = monthOf(today);
+  const months = current.months.filter((m) => m.month < thisMonth).length;
+  if (months === 0) return null;
+
+  const sum = (summary: YearSummary, key: "spent" | "income") =>
+    summary.months.slice(0, months).reduce((total, m) => total + m[key], 0);
+  const change = (now: number, then: number): Change => ({ now, then, diff: now - then });
+  const spent = change(sum(current, "spent"), sum(previous, "spent"));
+  const income = change(sum(current, "income"), sum(previous, "income"));
+  if (spent.then === 0 && income.then === 0) return null;
+
+  const year = previous.months[0].month.slice(0, 4);
+  const short = (i: number) => SHORT_MONTHS[i];
+  return {
+    label: months === 12 ? year : months === 1 ? `Jan ${year}` : `Jan–${short(months - 1)} ${year}`,
+    months,
+    spent,
+    income,
+    left: change(income.now - spent.now, income.then - spent.then),
+  };
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

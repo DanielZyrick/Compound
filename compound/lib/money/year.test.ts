@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickYear, yearSummary, type YearRow } from "./year";
+import { pickYear, yearComparison, yearSummary, type YearRow } from "./year";
 
 const row = (month: string, kind: "expense" | "income", cents: number, categoryId = "food"): YearRow => ({
   month,
@@ -78,5 +78,45 @@ describe("pickYear", () => {
     expect(pickYear("2023", 2024, 2026)).toBe(2026);
     expect(pickYear("26", 2024, 2026)).toBe(2026);
     expect(pickYear(["2025"], 2024, 2026)).toBe(2026);
+  });
+});
+
+describe("yearComparison", () => {
+  const last = (rows: YearRow[]) => yearSummary(rows, 2025, "2026-06-15");
+  const now = (rows: YearRow[], today = "2026-06-15") => yearSummary(rows, 2026, today);
+
+  it("compares whole months only: January to last month for this year", () => {
+    const compared = yearComparison(
+      now([row("2026-02", "expense", 30_000), row("2026-06", "expense", 99_000), row("2026-03", "income", 50_000, "salary")]),
+      last([row("2025-02", "expense", 20_000), row("2025-06", "expense", 1_000), row("2025-09", "income", 80_000, "salary")]),
+      "2026-06-15",
+    )!;
+    expect(compared).toEqual({
+      label: "Jan–May 2025",
+      months: 5,
+      spent: { now: 30_000, then: 20_000, diff: 10_000 },
+      income: { now: 50_000, then: 0, diff: 50_000 },
+      left: { now: 20_000, then: -20_000, diff: 40_000 },
+    });
+  });
+
+  it("compares all twelve months of a past year", () => {
+    const previous = yearSummary([row("2024-12", "expense", 5_000)], 2024, "2026-06-15");
+    const compared = yearComparison(yearSummary([row("2025-12", "expense", 4_000)], 2025, "2026-06-15"), previous, "2026-06-15")!;
+    expect(compared).toMatchObject({ label: "2024", months: 12, spent: { diff: -1_000 } });
+  });
+
+  it("names a single month", () => {
+    expect(yearComparison(now([], "2026-02-03"), last([row("2025-01", "expense", 1)]), "2026-02-03")?.label).toBe("Jan 2025");
+  });
+
+  it("is null in January, with no year before, or when the year before has nothing in those months", () => {
+    expect(yearComparison(now([], "2026-01-20"), last([row("2025-01", "expense", 1_000)]), "2026-01-20")).toBeNull();
+    expect(yearComparison(now([row("2026-02", "expense", 1_000)]), null, "2026-06-15")).toBeNull();
+    expect(yearComparison(now([row("2026-02", "expense", 1_000)]), last([row("2025-10", "expense", 1_000)]), "2026-06-15")).toBeNull();
+  });
+
+  it("can be the same", () => {
+    expect(yearComparison(now([row("2026-02", "expense", 1_000)]), last([row("2025-02", "expense", 1_000)]), "2026-06-15")?.spent.diff).toBe(0);
   });
 });

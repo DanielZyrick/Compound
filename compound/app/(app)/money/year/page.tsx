@@ -9,7 +9,7 @@ import { todayIn } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
 import { firstMoneyYear, getYear } from "@/lib/money/queries";
 import { formatMonth } from "@/lib/money/summary";
-import { pickYear, yearSummary, type YearMonth, type YearSummary } from "@/lib/money/year";
+import { pickYear, yearComparison, yearSummary, type Change, type YearMonth, type YearSummary } from "@/lib/money/year";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Money this year" };
@@ -35,7 +35,15 @@ async function YearContent({ searchParams }: Pick<PageProps<"/money/year">, "sea
   const thisYear = Number(today.slice(0, 4));
   const firstYear = (await firstMoneyYear(user.id)) ?? thisYear;
   const year = pickYear(params.year, firstYear, thisYear);
-  const summary = yearSummary(await getYear(user.id, year), year, today);
+  // The year before too, when there was money then, to compare with.
+  const [rows, previousRows] = await Promise.all([
+    getYear(user.id, year),
+    year - 1 >= firstYear ? getYear(user.id, year - 1) : null,
+  ]);
+  const summary = yearSummary(rows, year, today);
+  const previous = previousRows ? yearSummary(previousRows, year - 1, today) : null;
+  const comparison = yearComparison(summary, previous, today);
+  const scale = Math.max(summary.scale, previous?.scale ?? 0);
   const currency = user.currency;
   const money = (cents: number) => formatMoney(cents, currency);
 
@@ -65,12 +73,22 @@ async function YearContent({ searchParams }: Pick<PageProps<"/money/year">, "sea
         <div className="mt-6 flex flex-col gap-8">
           <section aria-label="Year totals">
             <dl className="grid grid-cols-3 gap-3">
-              <Tile label="Spent" value={money(summary.spent)} detail={`about ${money(summary.averageSpent)} a month`} />
-              <Tile label="Earned" value={money(summary.income)} />
+              <Tile
+                label="Spent"
+                value={money(summary.spent)}
+                detail={`about ${money(summary.averageSpent)} a month`}
+                change={comparison && <ChangeLine change={comparison.spent} than={comparison.label} better="less" money={money} />}
+              />
+              <Tile
+                label="Earned"
+                value={money(summary.income)}
+                change={comparison && <ChangeLine change={comparison.income} than={comparison.label} better="more" money={money} />}
+              />
               <Tile
                 label={summary.left < 0 ? "Over by" : "Left over"}
                 value={money(Math.abs(summary.left))}
                 tone={summary.left < 0 ? "text-destructive" : undefined}
+                change={comparison && <ChangeLine change={comparison.left} than={comparison.label} better="more" money={money} />}
               />
             </dl>
             {summary.biggest && (
@@ -88,12 +106,13 @@ async function YearContent({ searchParams }: Pick<PageProps<"/money/year">, "sea
               <p className="flex gap-3 text-xs text-muted-foreground">
                 <Legend className="bg-chart-3" label="Spent" />
                 <Legend className="bg-chart-2" label="Earned" />
+                {previous && <Legend className="h-3 w-0.5 rounded-none bg-foreground/50" label={String(year - 1)} />}
               </p>
             </div>
             <ul className="mt-3 flex flex-col gap-1">
-              {summary.months.map((m) => (
+              {summary.months.map((m, i) => (
                 <li key={m.month}>
-                  <MonthRow month={m} scale={summary.scale} money={money} />
+                  <MonthRow month={m} lastYear={previous ? previous.months[i].spent : null} scale={scale} money={money} />
                 </li>
               ))}
             </ul>
@@ -106,16 +125,38 @@ async function YearContent({ searchParams }: Pick<PageProps<"/money/year">, "sea
   );
 }
 
-/** One month: two bars on the year's scale and what was left. Links to that month on Money. */
-function MonthRow({ month, scale, money }: { month: YearMonth; scale: number; money: (cents: number) => string }) {
+/**
+ * One month: two bars on the year's scale and what was left, with a tick at
+ * what was spent the same month last year. Links to that month on Money.
+ */
+function MonthRow({
+  month,
+  lastYear,
+  scale,
+  money,
+}: {
+  month: YearMonth;
+  /** Spent in the same month the year before; null when that year isn't shown. */
+  lastYear: number | null;
+  scale: number;
+  money: (cents: number) => string;
+}) {
   const name = formatMonth(month.month).split(" ")[0];
   const width = (cents: number) => `${scale > 0 ? Math.max((cents / scale) * 100, cents > 0 ? 1 : 0) : 0}%`;
   const content = (
     <>
-      <span className="sr-only">{month.future ? `${name}: not yet` : `${name}: spent ${money(month.spent)}, earned ${money(month.income)}`}</span>
+      <span className="sr-only">
+        {month.future ? `${name}: not yet` : `${name}: spent ${money(month.spent)}, earned ${money(month.income)}`}
+        {lastYear !== null && `, spent ${money(lastYear)} last year`}
+      </span>
       <span aria-hidden className="w-10 shrink-0 text-sm font-medium">{name.slice(0, 3)}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-1" aria-hidden>
-        <span className="h-2 rounded-full bg-chart-3" style={{ width: width(month.spent) }} />
+        <span className="relative h-2">
+          <span className="absolute inset-y-0 left-0 rounded-full bg-chart-3" style={{ width: width(month.spent) }} />
+          {lastYear !== null && lastYear > 0 && (
+            <span className="absolute -top-0.5 h-3 w-0.5 -translate-x-1/2 bg-foreground/50" style={{ left: width(lastYear) }} />
+          )}
+        </span>
         <span className="h-2 rounded-full bg-chart-2" style={{ width: width(month.income) }} />
       </span>
       <span aria-hidden className={cn("w-28 shrink-0 text-right text-sm tabular-nums", month.left < 0 && "text-destructive")}>
@@ -175,13 +216,48 @@ function WhereItWent({ summary, money }: { summary: YearSummary; money: (cents: 
   );
 }
 
-function Tile({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: string }) {
+function Tile({
+  label,
+  value,
+  detail,
+  change,
+  tone,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  change?: React.ReactNode;
+  tone?: string;
+}) {
   return (
     <div className="rounded-xl border p-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("mt-1 truncate text-base font-semibold tabular-nums sm:text-lg", tone)}>{value}</dd>
       {detail && <dd className="mt-0.5 text-xs text-muted-foreground">{detail}</dd>}
+      {change && <dd className="mt-0.5 text-xs">{change}</dd>}
     </div>
+  );
+}
+
+/** "₱2,400.00 more than Jan–Nov 2025", green when it's the better way. */
+function ChangeLine({
+  change,
+  than,
+  better,
+  money,
+}: {
+  change: Change;
+  than: string;
+  /** Which way is good: less spending, more earned or left over. */
+  better: "more" | "less";
+  money: (cents: number) => string;
+}) {
+  if (change.diff === 0) return <span className="text-muted-foreground">same as {than}</span>;
+  const way = change.diff > 0 ? "more" : "less";
+  return (
+    <span className={way === better ? "text-success" : "text-destructive"}>
+      {money(Math.abs(change.diff))} {way} than {than}
+    </span>
   );
 }
 

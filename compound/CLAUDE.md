@@ -111,6 +111,8 @@ Rules:
 - /money/year — the year view (`?year=YYYY`, from the first transaction's year to this one; "See the year" under the month title): spent,
   earned and left over with the average spent a month so far, the biggest month, twelve month rows (two bars, linking to that month),
   and the top 5 categories. One grouped query (`getYear`); pure `yearSummary` and `pickYear` in lib/money/year.ts.
+  Compared with the year before (`yearComparison`): whole months only (January to last month this year, all 12 for a past
+  year), a "₱X more/less than Jan–Nov 2025" line per tile, and a tick on each month's spent bar at last year's spending.
 - /money/recurring — repeating items (set up with "Repeats every month" on quick add): change amount, day, category, note; stop
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
 - /notes — quick notes and to-dos (`?filter=open|done|all`), with an optional due date; open notes sort pinned first, then by due date. Today's Notes card puts overdue and due-today notes first with a "2 due" count, and the sidebar shows an attention dot on Notes.

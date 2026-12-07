@@ -115,7 +115,7 @@ export function SavingsCard({ goalId, targetCents, savedCents, currency }: Props
         ) : (
           <>
             {formatMoney(targetCents - savedCents, currency)} to go. Add income on the{" "}
-            <Link href="/money?add=income#quick-add" className="text-primary hover:underline">
+            <Link href="/money?add=income#quick-add" className="text-primary underline underline-offset-2 hover:no-underline">
               Money page
             </Link>{" "}
             and put it toward this goal.
