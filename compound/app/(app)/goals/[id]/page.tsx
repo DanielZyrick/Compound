@@ -11,9 +11,11 @@ import { getGoalContacts } from "@/lib/contacts/queries";
 import { formatShortDate, todayIn } from "@/lib/dates/calendar";
 import type { Guide } from "@/lib/goals/plan";
 import { getGoal, type GoalWithSchedule } from "@/lib/goals/queries";
+import { goalRecap } from "@/lib/goals/recap";
 import { cn } from "@/lib/utils";
 import { daysLeftLabel, GoalStatusBadge } from "../goal-status";
 import { ArchiveGoal, ExtendDeadline } from "./goal-controls";
+import { GoalRecap } from "./goal-recap";
 import { SavingsCard } from "./savings-card";
 import { StepList } from "./step-list";
 
@@ -46,6 +48,8 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
   const year = today.slice(0, 4);
   const percent = Math.round(schedule.progress * 100);
   const editable = goal.status !== "archived";
+  // Once every step is done, a recap takes the place of the progress bar and status.
+  const recap = goalRecap(goal);
 
   return (
     <div className="mt-4 flex flex-col gap-8">
@@ -66,6 +70,7 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
             <span className="text-muted-foreground"> · {daysLeftLabel(schedule.daysLeft)}</span>
           )}
         </p>
+        {!recap && (
         <div className="mt-3 flex items-center gap-3">
           <div
             role="progressbar"
@@ -79,9 +84,14 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
           </div>
           <span className="text-sm font-medium tabular-nums">{percent}%</span>
         </div>
+        )}
       </header>
 
-      <StatusBanner goal={goal} year={year} />
+      {recap ? (
+        <GoalRecap recap={recap} currency={user.currency} year={year} />
+      ) : (
+        <StatusBanner goal={goal} year={year} />
+      )}
 
       {editable && (
         <SavingsCard

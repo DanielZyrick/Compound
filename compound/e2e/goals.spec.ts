@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { addDays } from "../lib/dates/calendar";
-import { open, seedGoal, signInFreshUser } from "./support";
+import { db, open, seedGoal, signInFreshUser } from "./support";
 
 // Goals in AI demo mode (forced by playwright.config.ts).
 
@@ -94,4 +94,43 @@ test("an at-risk goal shows a nav dot, and extending the deadline fixes it", asy
   // navigation, so check what's visible rather than what exists.
   await expect(page.getByText("No goals yet.")).toBeVisible();
   await expect(page.getByText("Write my thesis draft")).toBeHidden();
+});
+
+test("ticking the last step shows the goal's recap", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  // Started 9 days ago, due in 4 days with 2 buffer days; every step but the last is done.
+  const { id, today } = await seedGoal(user.id, {
+    title: "Run a 5K",
+    startOffset: -9,
+    deadlineOffset: 4,
+    bufferDays: 2,
+    milestones: [
+      { title: "Build up", steps: ["Run 2K three times"] },
+      { title: "Race week", steps: ["Run 4K", "Run the 5K"] },
+    ],
+  });
+  await db
+    .updateTable("goal_steps")
+    .set({ done_on: today })
+    .where("title", "in", ["Run 2K three times", "Run 4K"])
+    .where("milestone_id", "in", db.selectFrom("goal_milestones").select("id").where("goal_id", "=", id))
+    .execute();
+
+  await open(page, `/goals/${id}`);
+  await expect(page.getByRole("progressbar", { name: "Goal progress" })).toBeVisible();
+  const last = page.getByRole("main").getByRole("checkbox", { checked: false });
+  await expect(last).toHaveCount(1);
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/goals/"));
+  await last.click();
+  await saved;
+  await page.reload();
+
+  // The recap replaces the progress bar: finished today, 4 days early, no buffer used.
+  const recap = page.getByRole("region", { name: "Recap" });
+  await expect(recap).toContainText("4 days before the deadline");
+  await expect(recap).toContainText("10 days");
+  await expect(recap).toContainText("None");
+  await expect(recap).toContainText("across 2 milestones");
+  await expect(recap.getByRole("link", { name: "Set a new goal" })).toHaveAttribute("href", "/goals/new");
+  await expect(page.getByRole("progressbar", { name: "Goal progress" })).toHaveCount(0);
 });
