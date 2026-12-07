@@ -1,16 +1,41 @@
 import "server-only";
+import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import { parseLesson } from "@/lib/lessons/queries";
 import type { LessonContent } from "@/lib/lessons/schema";
 import {
   collectMistakes,
-  mistakesToReview,
   type Mistake,
   type MistakeAttempt,
   type MistakeDay,
   type PracticeResult,
 } from "./collect";
 import { parsePractice } from "./practice";
+import { needsReview, reviewStage, type PracticeEvent, type ReviewStage } from "./review";
+
+/** A mistake with where it stands today (lib/mistakes/review.ts). */
+export type StagedMistake = Mistake & {
+  stage: ReviewStage;
+  /** Its practice exercises that were check-backs. */
+  checks: ReadonlySet<string>;
+};
+
+type User = { id: string; timezone: string };
+
+/** Each mistake's stage, from its practice exercises (any order), in the user's dates. */
+function withStages(
+  mistakes: Mistake[],
+  practice: (PracticeEvent & { lessonId: string; exerciseIndex: number })[],
+  timezone: string,
+): StagedMistake[] {
+  const today = todayIn(timezone);
+  const dateOf = (time: Date) => todayIn(timezone, time);
+  return mistakes.map((m) => {
+    const mine = practice.filter((p) => p.lessonId === m.lessonId && p.exerciseIndex === m.exerciseIndex);
+    const { stage, checks } = reviewStage({ fixedLaterAt: m.fixedLaterAt, practice: mine }, today, dateOf);
+    return { ...m, stage, checks };
+  });
+}
 
 /** Practice rows as the mistakes page and the actions read them, oldest first. */
 function practiceQuery(userId: string) {
@@ -27,6 +52,7 @@ function practiceQuery(userId: string) {
       "practice_exercises.feedback",
       "practice_exercises.better_version",
       "practice_exercises.answered_at",
+      "practice_exercises.created_at",
     ])
     .where("practice_exercises.user_id", "=", userId)
     .orderBy("practice_exercises.created_at")
@@ -51,6 +77,7 @@ function toPractice(row: Awaited<ReturnType<ReturnType<typeof practiceQuery>["ex
     betterVersion: row.better_version,
     answered: row.answered_at !== null,
     answeredAt: row.answered_at,
+    createdAt: row.created_at,
   };
 }
 
@@ -73,6 +100,7 @@ function attemptsQuery(userId: string) {
       "attempts.is_correct",
       "attempts.feedback",
       "attempts.better_version",
+      "attempts.created_at",
     ])
     .where("tracks.user_id", "=", userId)
     .where("attempts.user_id", "=", userId)
@@ -109,17 +137,20 @@ function mistakesByTrack(rows: AttemptRow[], practice: PracticeResult[]): Map<st
       isCorrect: row.is_correct,
       feedback: row.feedback,
       betterVersion: row.better_version,
+      createdAt: row.created_at,
     });
   }
   return new Map([...byTrack].map(([trackId, t]) => [trackId, collectMistakes(t.days, t.attempts, practice)]));
 }
 
 /**
- * A track's mistakes and their practice exercises, or undefined if it isn't
- * the user's track. Three queries side by side: the track, every answer the
- * user gave in it with its lesson, and the practice exercises.
+ * A track's mistakes, each with its stage, and their practice exercises, or
+ * undefined if it isn't the user's track. Three queries side by side: the
+ * track, every answer the user gave in it with its lesson, and the practice
+ * exercises.
  */
-export async function getTrackMistakes(userId: string, trackId: string) {
+export async function getTrackMistakes(user: User, trackId: string) {
+  const userId = user.id;
   const [track, rows, practiceRows] = await Promise.all([
     db
       .selectFrom("tracks")
@@ -138,7 +169,7 @@ export async function getTrackMistakes(userId: string, trackId: string) {
 
   const practice = practiceRows.map(toPractice).filter((p) => p !== null);
   const mistakes = mistakesByTrack(rows, practice.filter((p) => p.answered)).get(trackId) ?? [];
-  return { track, mistakes, practice };
+  return { track, mistakes: withStages(mistakes, practice, user.timezone), practice };
 }
 
 /**
@@ -147,13 +178,14 @@ export async function getTrackMistakes(userId: string, trackId: string) {
  * saved as wrong are loaded (every mistake has one), so this stays cheap
  * however many lessons the user has done.
  */
-export async function getMistakeCounts(userId: string): Promise<{ trackId: string; trackTitle: string; count: number }[]> {
+export async function getMistakeCounts(user: User): Promise<{ trackId: string; trackTitle: string; count: number }[]> {
+  const userId = user.id;
   const withWrongAnswers = db
     .selectFrom("attempts")
     .select("lesson_id")
     .where("user_id", "=", userId)
     .where("is_correct", "=", false);
-  const [tracks, rows, fixed] = await Promise.all([
+  const [tracks, rows, practiceRows] = await Promise.all([
     db
       .selectFrom("tracks")
       .select(["id", "title"])
@@ -166,20 +198,28 @@ export async function getMistakeCounts(userId: string): Promise<{ trackId: strin
       .where("tracks.status", "=", "active")
       .where("lessons.id", "in", withWrongAnswers)
       .execute(),
+    // Every practice exercise, for the stages (a check-back due counts too).
     db
       .selectFrom("practice_exercises")
-      .select(["lesson_id", "exercise_index", "is_correct"])
+      .select(["id", "lesson_id", "exercise_index", "is_correct", "answered_at", "created_at"])
       .where("user_id", "=", userId)
-      .where("is_correct", "=", true)
       .execute(),
   ]);
 
-  const mistakes = mistakesByTrack(
-    rows,
-    fixed.map((p) => ({ lessonId: p.lesson_id, exerciseIndex: p.exercise_index, isCorrect: p.is_correct })),
-  );
+  const practice = practiceRows.map((p) => ({
+    id: p.id,
+    lessonId: p.lesson_id,
+    exerciseIndex: p.exercise_index,
+    isCorrect: p.is_correct,
+    answered: p.answered_at !== null,
+    answeredAt: p.answered_at,
+    createdAt: p.created_at,
+  }));
+  const mistakes = mistakesByTrack(rows, practice.filter((p) => p.answered));
   return tracks.flatMap((track) => {
-    const count = mistakesToReview(mistakes.get(track.id) ?? []).length;
+    const count = withStages(mistakes.get(track.id) ?? [], practice, user.timezone).filter((m) =>
+      needsReview(m.stage),
+    ).length;
     return count > 0 ? [{ trackId: track.id, trackTitle: track.title, count }] : [];
   });
 }
@@ -189,7 +229,8 @@ export async function getMistakeCounts(userId: string): Promise<{ trackId: strin
  * prompt), the mistake itself (undefined if that exercise wasn't one), and
  * its practice exercises so far. Undefined if the lesson isn't the user's.
  */
-export async function getMistake(userId: string, lessonId: string, exerciseIndex: number) {
+export async function getMistake(user: User, lessonId: string, exerciseIndex: number) {
+  const userId = user.id;
   const [lessonRow, attemptRows, practiceRows] = await Promise.all([
     db
       .selectFrom("lessons")
@@ -211,7 +252,7 @@ export async function getMistake(userId: string, lessonId: string, exerciseIndex
       .executeTakeFirst(),
     db
       .selectFrom("attempts")
-      .select(["answer", "is_correct", "feedback", "better_version"])
+      .select(["answer", "is_correct", "feedback", "better_version", "created_at"])
       .where("lesson_id", "=", lessonId)
       .where("user_id", "=", userId)
       .where("exercise_index", "=", exerciseIndex)
@@ -237,8 +278,10 @@ export async function getMistake(userId: string, lessonId: string, exerciseIndex
       isCorrect: a.is_correct,
       feedback: a.feedback,
       betterVersion: a.better_version,
+      createdAt: a.created_at,
     })),
   ).filter((m) => m.exerciseIndex === exerciseIndex);
+  const practice = practiceRows.map(toPractice).filter((p) => p !== null);
 
   return {
     track: {
@@ -250,8 +293,8 @@ export async function getMistake(userId: string, lessonId: string, exerciseIndex
       details: lessonRow.details,
     },
     exercise,
-    mistake,
-    practice: practiceRows.map(toPractice).filter((p) => p !== null),
+    mistake: mistake && withStages([mistake], practice, user.timezone)[0],
+    practice,
   };
 }
 

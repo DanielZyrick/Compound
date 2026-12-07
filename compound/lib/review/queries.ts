@@ -116,7 +116,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       .where("transactions.occurred_on", "<=", to)
       .execute(),
     recent ? getUpcoming(user.id, today) : Promise.resolve([]),
-    recent ? getMistakeCounts(user.id) : Promise.resolve([]),
+    recent ? getMistakeCounts(user) : Promise.resolve([]),
   ]);
 
   const review = reviewWeek({

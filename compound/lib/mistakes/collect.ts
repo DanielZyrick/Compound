@@ -19,6 +19,7 @@ export type MistakeAttempt = {
   isCorrect: boolean | null;
   feedback: string | null;
   betterVersion: string | null;
+  createdAt: Date;
 };
 
 export type Mistake = {
@@ -36,6 +37,8 @@ export type Mistake = {
   why: string | null;
   betterVersion: string | null;
   fixedLater: boolean;
+  /** When the later try that fixed it was made: its check-back counts from then (lib/mistakes/review.ts). */
+  fixedLaterAt: Date | null;
   fixedInPractice: boolean;
 };
 
@@ -81,6 +84,7 @@ export function collectMistakes(
           why: exercise.explanation,
           betterVersion: null,
           fixedLater: false, // one answer per multiple-choice exercise
+          fixedLaterAt: null,
         });
         return;
       }
@@ -93,13 +97,9 @@ export function collectMistakes(
         why: first.feedback,
         betterVersion: first.betterVersion,
         fixedLater: mine.slice(1).some((a) => a.isCorrect === true),
+        fixedLaterAt: mine.slice(1).find((a) => a.isCorrect === true)?.createdAt ?? null,
       });
     });
   }
   return mistakes;
-}
-
-/** The mistakes still worth reviewing: not fixed by a later try or in practice. */
-export function mistakesToReview(mistakes: Mistake[]): Mistake[] {
-  return mistakes.filter((m) => !m.fixedLater && !m.fixedInPractice);
 }

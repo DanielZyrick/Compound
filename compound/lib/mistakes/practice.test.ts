@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Exercise } from "@/lib/lessons/schema";
 import {
   demoPractice,
-  MAX_PRACTICE_PER_MISTAKE,
   parsePractice,
   practicePrompt,
   practiceSchema,
-  practiceState,
 } from "./practice";
 
 const choice: Exercise = {
@@ -114,23 +112,5 @@ describe("parsePractice", () => {
   it("reads a stored exercise, and treats anything else as missing", () => {
     expect(parsePractice(choice)).toEqual(choice);
     expect(parsePractice({ type: "multiple_choice", question: "?" })).toBeNull();
-  });
-});
-
-describe("practiceState", () => {
-  const wrong = { answered: true, isCorrect: false };
-  it("is ready with none or only wrong answers, up to the limit", () => {
-    expect(practiceState([])).toBe("ready");
-    expect(practiceState([wrong])).toBe("ready");
-    expect(practiceState(Array(MAX_PRACTICE_PER_MISTAKE).fill(wrong))).toBe("used_up");
-  });
-
-  it("waits for an unanswered one, and is fixed by a right answer", () => {
-    expect(practiceState([wrong, { answered: false, isCorrect: null }])).toBe("waiting");
-    expect(practiceState([wrong, { answered: true, isCorrect: true }])).toBe("fixed");
-  });
-
-  it("doesn't count an ungraded demo answer as fixed", () => {
-    expect(practiceState([{ answered: true, isCorrect: null }])).toBe("ready");
   });
 });

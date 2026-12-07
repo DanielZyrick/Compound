@@ -108,19 +108,3 @@ export function demoPractice(original: Exercise, number: number): { exercise: Ex
   }
   return { exercise: { ...original, question } };
 }
-
-export type PracticeSummary = { answered: boolean; isCorrect: boolean | null };
-
-/**
- * Where a mistake stands with its practice exercises (oldest first):
- * - fixed: one was answered right
- * - waiting: the newest hasn't been answered yet
- * - used_up: the limit is reached
- * - ready: another can be written
- */
-export function practiceState(practice: PracticeSummary[]): "fixed" | "waiting" | "used_up" | "ready" {
-  if (practice.some((p) => p.isCorrect === true)) return "fixed";
-  if (practice.some((p) => !p.answered)) return "waiting";
-  if (practice.length >= MAX_PRACTICE_PER_MISTAKE) return "used_up";
-  return "ready";
-}

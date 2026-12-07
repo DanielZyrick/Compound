@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { open, signInFreshUser } from "./support";
+import { sql } from "kysely";
+import { db, open, signInFreshUser } from "./support";
 
 // Mistakes to review, in AI demo mode: multiple choice is graded on the
 // server without AI, so a wrong pick is a real mistake here.
@@ -95,4 +96,69 @@ test("a wrong answer shows up in Mistakes to review, with the right answer", asy
   await open(page, "/review");
   await expect(page.getByRole("region", { name: "Mistakes fixed in practice" })).toContainText("Day 1 · ");
   await expect(page.getByRole("region", { name: "Mistakes to review" })).toBeHidden();
+});
+
+test("a week after a fix, a mistake comes back once for a check-back, then it's learned", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const user = await signInFreshUser(context);
+  await open(page, "/tracks/new");
+  await page.getByText("Skill", { exact: true }).click();
+  await page.getByLabel("What do you want to learn?").fill("Spanish for travel");
+  await page.getByText("Beginner", { exact: true }).click();
+  await page.getByText("7 days", { exact: true }).click();
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  const trackPath = new URL(page.url()).pathname;
+
+  // A wrong pick on exercise 1 (the demo's right answer is always the first choice).
+  await open(page, `${trackPath}/day/1`);
+  await page.getByRole("button", { name: "Start lesson" }).click();
+  const first = page.locator("section").filter({ hasText: "Exercise 1" });
+  await first.locator("label").nth(2).click();
+  await first.getByRole("button", { name: "Check answer" }).click();
+  await expect(first.getByText(/^Not quite$/)).toBeVisible();
+
+  // Fixed in practice right away.
+  const wrongChoices = /Memorise every detail|Skip practice and only read|Wait until you feel ready/;
+  await open(page, `${trackPath}/mistakes`);
+  const mistake = page.getByRole("main").getByRole("article").first();
+  await mistake.getByRole("button", { name: "Practice this" }).click();
+  const practice = mistake.locator("section").filter({ hasText: "Practice 1 · example" });
+  await practice.locator("label").filter({ hasNotText: wrongChoices }).click();
+  await practice.getByRole("button", { name: "Check answer" }).click();
+  await expect(practice.getByText(/^Correct$/)).toBeVisible();
+  // It says when it comes back.
+  await expect(mistake.getByText(/Fixed in practice · back \w{3} \d+/)).toBeVisible();
+  await expect(mistake.getByRole("button", { name: "Try it again" })).toBeHidden();
+
+  // A week passes: move its practice back 8 days.
+  await sql`
+    update practice_exercises
+    set created_at = created_at - interval '8 days', answered_at = answered_at - interval '8 days'
+    where user_id = ${user.id}
+  `.execute(db);
+
+  // It's due again: Today counts it, and the mistakes page asks for one more try.
+  await open(page, "/today");
+  await expect(page.getByRole("list", { name: "Mistakes to review" }).getByRole("link")).toContainText(
+    "1 mistake to review",
+  );
+  await open(page, `${trackPath}/mistakes`);
+  await expect(page.getByRole("link", { name: "To review (1)" })).toBeVisible();
+  await expect(mistake.getByText("Check-back", { exact: true })).toBeVisible(); // the badge
+  await expect(mistake).toContainText("Still got it?");
+  await mistake.getByRole("button", { name: "Try it again" }).click();
+
+  // Right on the check-back: learned for good, and nothing left to review.
+  const check = mistake.locator("section").filter({ hasText: "Check-back · example" });
+  await check.locator("label").filter({ hasNotText: wrongChoices }).click();
+  await check.getByRole("button", { name: "Check answer" }).click();
+  await expect(check.getByText(/^Correct$/)).toBeVisible();
+  await expect(mistake.getByText("Right on the check-back: learned for good.")).toBeVisible();
+  await expect(mistake.getByText("Learned", { exact: true })).toBeVisible();
+  await expect(mistake.getByRole("button", { name: /Practice|Try it again/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: "To review (0)" })).toBeVisible();
+  await open(page, "/today");
+  await expect(page.getByRole("heading", { name: "Today's learning" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Mistakes to review" })).toBeHidden();
 });

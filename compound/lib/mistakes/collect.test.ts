@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoLesson } from "@/lib/lessons/demo";
 import type { LessonContent } from "@/lib/lessons/schema";
-import { collectMistakes, mistakesToReview, type MistakeAttempt, type MistakeDay } from "./collect";
+import { collectMistakes, type MistakeAttempt, type MistakeDay } from "./collect";
 
 // A demo skill lesson: two multiple-choice exercises (the first choice is
 // right in both), then one open question.
@@ -20,7 +20,9 @@ const attempt = (dayNumber: number, exerciseIndex: number, answer: string, isCor
   isCorrect,
   feedback: isCorrect === null ? null : `Feedback on ${answer}`,
   betterVersion: isCorrect === false ? `Better than ${answer}` : null,
+  createdAt: new Date(Date.UTC(2026, 11, 1, 0, ++minute)), // in the order they're made
 });
+let minute = 0;
 
 describe("collectMistakes", () => {
   it("finds a wrong multiple-choice pick, with the words of both choices and the explanation", () => {
@@ -98,8 +100,8 @@ describe("collectMistakes", () => {
   });
 });
 
-describe("mistakesToReview", () => {
-  it("leaves out the ones fixed in practice, but only by a right answer", () => {
+describe("fixes", () => {
+  it("marks the ones fixed in practice, but only by a right answer", () => {
     const mistakes = collectMistakes(
       [day(1), day(2)],
       [attempt(1, 0, "1", false), attempt(2, 0, "1", false)],
@@ -114,15 +116,17 @@ describe("mistakesToReview", () => {
       [2, false],
       [1, true],
     ]);
-    expect(mistakesToReview(mistakes).map((m) => m.dayNumber)).toEqual([2]);
   });
 
-  it("leaves out the ones fixed later", () => {
+  it("marks the ones fixed later, with when (their check-back counts from then)", () => {
+    const right = attempt(1, 2, "right", true);
     const mistakes = collectMistakes(
       [day(1)],
-      [attempt(1, 0, "1", false), attempt(1, 2, "wrong", false), attempt(1, 2, "right", true)],
+      [attempt(1, 0, "1", false), attempt(1, 2, "wrong", false), right, attempt(1, 2, "right again", true)],
     );
-    expect(mistakes).toHaveLength(2);
-    expect(mistakesToReview(mistakes).map((m) => m.exerciseIndex)).toEqual([0]);
+    expect(mistakes.map((m) => [m.exerciseIndex, m.fixedLater, m.fixedLaterAt])).toEqual([
+      [0, false, null],
+      [2, true, right.createdAt],
+    ]);
   });
 });

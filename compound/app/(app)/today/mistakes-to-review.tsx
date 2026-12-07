@@ -6,8 +6,8 @@ import { getMistakeCounts } from "@/lib/mistakes/queries";
  * Under Today's learning: one line per active track with mistakes left to
  * review. Streamed in its own Suspense, so it never holds up the page.
  */
-export async function MistakesToReview({ userId }: { userId: string }) {
-  const counts = await getMistakeCounts(userId);
+export async function MistakesToReview({ user }: { user: { id: string; timezone: string } }) {
+  const counts = await getMistakeCounts(user);
   if (counts.length === 0) return null;
 
   return (

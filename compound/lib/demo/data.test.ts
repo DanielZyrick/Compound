@@ -60,6 +60,7 @@ describe.each(TODAYS)("demoData on %s", (today) => {
                 isCorrect: d.missed?.exercise !== index,
                 feedback: exercise.explanation,
                 betterVersion: null,
+                createdAt: new Date(),
               },
             ]
           : [],

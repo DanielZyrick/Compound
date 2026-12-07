@@ -157,7 +157,7 @@ async function TodayContent() {
               lessons={lessons}
               mistakes={
                 <Suspense fallback={null}>
-                  <MistakesToReview userId={user.id} />
+                  <MistakesToReview user={user} />
                 </Suspense>
               }
             />

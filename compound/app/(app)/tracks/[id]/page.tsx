@@ -8,8 +8,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
 import { isDayOpen } from "@/lib/lessons/rules";
-import { mistakesToReview, type Mistake } from "@/lib/mistakes/collect";
+import type { Mistake } from "@/lib/mistakes/collect";
 import { getTrackMistakes } from "@/lib/mistakes/queries";
+import { needsReview } from "@/lib/mistakes/review";
 import { getTrack, getTrackRecapData } from "@/lib/tracks/queries";
 import { trackRecap } from "@/lib/tracks/recap";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
   const user = await requireOnboardedUser();
   const [track, mistakes] = await Promise.all([
     getTrack(user.id, id, todayIn(user.timezone)),
-    getTrackMistakes(user.id, id),
+    getTrackMistakes(user, id),
   ]);
   if (!track) notFound();
   const archived = track.status === "archived";
@@ -108,7 +109,7 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
       )}
 
       {mistakes && mistakes.mistakes.length > 0 && (
-        <MistakesLink trackId={track.id} total={mistakes.mistakes.length} toReview={mistakesToReview(mistakes.mistakes).length} />
+        <MistakesLink trackId={track.id} total={mistakes.mistakes.length} toReview={mistakes.mistakes.filter((m) => needsReview(m.stage)).length} />
       )}
 
       <ol className="mt-8 flex flex-col gap-2">

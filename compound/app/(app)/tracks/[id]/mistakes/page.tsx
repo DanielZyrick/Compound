@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from "lucide-react";
 import { z } from "zod";
 import { CodeBlock } from "@/components/code-block";
 import { InlineText } from "@/components/inline-text";
 import { RichText } from "@/components/rich-text";
 import { Badge } from "@/components/ui/badge";
 import { requireOnboardedUser } from "@/lib/auth/dal";
-import { todayIn } from "@/lib/dates/calendar";
+import { formatShortDate, todayIn } from "@/lib/dates/calendar";
 import { answerLanguage } from "@/lib/lessons/code-editing";
-import { mistakesToReview, type Mistake } from "@/lib/mistakes/collect";
-import { getTrackMistakes, type PracticeRow } from "@/lib/mistakes/queries";
+import { getTrackMistakes, type PracticeRow, type StagedMistake } from "@/lib/mistakes/queries";
+import { needsReview, settledOn } from "@/lib/mistakes/review";
 import { cn } from "@/lib/utils";
 import { Practice } from "./practice";
 
@@ -38,27 +38,19 @@ async function Mistakes({ params, searchParams }: Pick<PageProps<"/tracks/[id]/m
   if (!z.uuid().safeParse(id).success) notFound();
 
   const user = await requireOnboardedUser();
-  const result = await getTrackMistakes(user.id, id);
+  const result = await getTrackMistakes(user, id);
   if (!result) notFound();
   const { track, mistakes, practice } = result;
 
   const filter = (await searchParams).show === "all" ? "all" : "review";
-  const toReview = mistakesToReview(mistakes);
-  // One fixed in practice today stays in the list until tomorrow, so the
+  const toReview = mistakes.filter((m) => needsReview(m.stage));
+  // One fixed (or learned) today stays in the list until tomorrow, so the
   // learner sees their right answer instead of the card vanishing; the
   // counts leave it out straight away.
   const today = todayIn(user.timezone);
-  const fixedToday = (m: Mistake) =>
-    practice.some(
-      (p) =>
-        p.lessonId === m.lessonId &&
-        p.exerciseIndex === m.exerciseIndex &&
-        p.isCorrect === true &&
-        p.answeredAt !== null &&
-        todayIn(user.timezone, p.answeredAt) === today,
-    );
   const shown =
-    filter === "all" ? mistakes : mistakes.filter((m) => toReview.includes(m) || (!m.fixedLater && fixedToday(m)));
+    filter === "all" ? mistakes : mistakes.filter((m) => needsReview(m.stage) || settledOn(m.stage) === today);
+  const currentYear = today.slice(0, 4);
 
   return (
     <>
@@ -72,7 +64,7 @@ async function Mistakes({ params, searchParams }: Pick<PageProps<"/tracks/[id]/m
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Mistakes to review</h1>
       <p className="mt-1 text-muted-foreground">
         Questions you got wrong the first time, with the right answer and why. Practise one to get a fresh question on
-        the same idea: answer it right and it&apos;s fixed.
+        the same idea: answer it right and it&apos;s fixed. A week later it comes back once, to check it stuck.
       </p>
 
       <nav aria-label="Show" className="mt-6 flex gap-1">
@@ -103,6 +95,7 @@ async function Mistakes({ params, searchParams }: Pick<PageProps<"/tracks/[id]/m
             <li key={`${mistake.dayNumber}-${mistake.exerciseIndex}`}>
               <MistakeCard
                 trackId={track.id}
+                currentYear={currentYear}
                 mistake={mistake}
                 practice={practice.filter(
                   (p) => p.lessonId === mistake.lessonId && p.exerciseIndex === mistake.exerciseIndex,
@@ -116,7 +109,17 @@ async function Mistakes({ params, searchParams }: Pick<PageProps<"/tracks/[id]/m
   );
 }
 
-function MistakeCard({ trackId, mistake, practice }: { trackId: string; mistake: Mistake; practice: PracticeRow[] }) {
+function MistakeCard({
+  trackId,
+  currentYear,
+  mistake,
+  practice,
+}: {
+  trackId: string;
+  currentYear: string;
+  mistake: StagedMistake;
+  practice: PracticeRow[];
+}) {
   const open = mistake.type === "open";
   // A code answer is shown as code, like on the lesson page.
   const language = open ? answerLanguage(mistake.rightAnswer) : null;
@@ -127,12 +130,7 @@ function MistakeCard({ trackId, mistake, practice }: { trackId: string; mistake:
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Day {mistake.dayNumber} · Exercise {mistake.exerciseIndex + 1}
         </p>
-        {(mistake.fixedLater || mistake.fixedInPractice) && (
-          <Badge variant="secondary">
-            <Check />
-            {mistake.fixedLater ? "Fixed later" : "Fixed in practice"}
-          </Badge>
-        )}
+        <StageBadge mistake={mistake} currentYear={currentYear} />
       </div>
       <h2 className="-mt-2 font-medium whitespace-pre-line">
         <InlineText text={mistake.question} />
@@ -166,7 +164,7 @@ function MistakeCard({ trackId, mistake, practice }: { trackId: string; mistake:
         </div>
       )}
 
-      <Practice mistake={mistake} practice={practice} />
+      <Practice mistake={mistake} practice={practice} currentYear={currentYear} />
 
       <Link
         href={`/tracks/${trackId}/day/${mistake.dayNumber}`}
@@ -177,6 +175,42 @@ function MistakeCard({ trackId, mistake, practice }: { trackId: string; mistake:
       </Link>
     </article>
   );
+}
+
+/** Where it stands: fixed (and when it comes back), up for a check-back, learned, or back for review. */
+function StageBadge({ mistake, currentYear }: { mistake: StagedMistake; currentYear: string }) {
+  const { stage } = mistake;
+  switch (stage.kind) {
+    case "fixed":
+      return (
+        <Badge variant="secondary">
+          <Check />
+          {mistake.fixedLater ? "Fixed later" : "Fixed in practice"} · back {formatShortDate(stage.checkOn, currentYear)}
+        </Badge>
+      );
+    case "check_due":
+    case "checking":
+      return (
+        <Badge variant="outline">
+          <RotateCcw />
+          Check-back
+        </Badge>
+      );
+    case "learned":
+      return (
+        <Badge className="bg-success/15 text-success">
+          <Check />
+          Learned
+        </Badge>
+      );
+    case "review":
+      return stage.afterCheck ? (
+        <Badge variant="outline">
+          <RotateCcw />
+          Back for review
+        </Badge>
+      ) : null;
+  }
 }
 
 function Answer({ label, tone, children }: { label: string; tone: "right" | "wrong"; children: React.ReactNode }) {

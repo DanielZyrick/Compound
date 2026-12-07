@@ -17,7 +17,6 @@ import {
   PRACTICE_SYSTEM_PROMPT,
   practicePrompt,
   practiceSchema,
-  practiceState,
 } from "@/lib/mistakes/practice";
 import { getMistake, getOwnedPractice } from "@/lib/mistakes/queries";
 
@@ -27,9 +26,10 @@ const SOMETHING_WRONG = "Something went wrong. Please refresh and try again.";
 const startSchema = z.object({ lessonId: z.uuid(), exerciseIndex: z.int().min(0) });
 
 /**
- * "Practice this": the AI writes a fresh exercise for a mistake. If one is
- * already waiting for an answer, that one is kept instead (a partial unique
- * index makes a double click harmless too).
+ * "Practice this" (or a check-back's "Try it again"): the AI writes a fresh
+ * exercise for a mistake. If one is already waiting for an answer, that one
+ * is kept instead (a partial unique index makes a double click harmless too).
+ * Its stage (lib/mistakes/review.ts) says whether another is allowed.
  */
 export async function startPractice(input: unknown): Promise<Result> {
   const user = await requireOnboardedUser();
@@ -37,18 +37,19 @@ export async function startPractice(input: unknown): Promise<Result> {
   if (!parsed.success) return { errors: [SOMETHING_WRONG] };
   const { lessonId, exerciseIndex } = parsed.data;
 
-  const found = await getMistake(user.id, lessonId, exerciseIndex);
+  const found = await getMistake(user, lessonId, exerciseIndex);
   if (!found?.mistake) return { errors: [SOMETHING_WRONG] };
   const { track, exercise, mistake, practice } = found;
 
-  const state = practiceState(practice);
-  if (state === "fixed" || mistake.fixedLater) return { errors: ["You've already fixed this one."] };
-  if (state === "used_up") {
-    return { errors: [`You've had ${MAX_PRACTICE_PER_MISTAKE} practice exercises for this one. Try the lesson again.`] };
-  }
-  if (state === "waiting") {
+  const { stage } = mistake;
+  if (stage.kind === "learned") return { errors: ["You've already learned this one."] };
+  if (stage.kind === "fixed") return { errors: ["You've already fixed this one. It comes back for a check a week later."] };
+  if (stage.kind === "checking" || (stage.kind === "review" && stage.practice === "waiting")) {
     refresh(); // already written: just show it
     return { errors: [] };
+  }
+  if (stage.kind === "review" && stage.practice === "used_up") {
+    return { errors: [`You've had ${MAX_PRACTICE_PER_MISTAKE} practice exercises for this one. Try the lesson again.`] };
   }
 
   const earlierQuestions = practice.map((p) => p.exercise.question);
