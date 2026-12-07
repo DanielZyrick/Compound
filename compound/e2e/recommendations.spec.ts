@@ -18,7 +18,8 @@ test("a recommended track opens the form filled in, and can be created", async (
   // Three ideas appear (demo mode), and "Suggest others" swaps them.
   await open(page, "/tracks");
   const card = page.getByRole("region", { name: "Recommended for you" });
-  const starts = card.getByRole("link", { name: /^Start / });
+  // Each link is named "Start this: <topic>".
+  const starts = card.getByRole("link", { name: /^Start this: / });
   await expect(starts).toHaveCount(3);
   const first = await starts.first().getAttribute("aria-label");
   await card.getByRole("button", { name: "Suggest others" }).click();
@@ -32,7 +33,7 @@ test("a recommended track opens the form filled in, and can be created", async (
   await expect(starts.first()).toHaveAttribute("aria-label", shown!);
 
   // "Start this" fills in the form.
-  const topic = shown!.replace(/^Start /, "");
+  const topic = shown!.replace(/^Start this: /, "");
   await starts.first().click();
   await expect(page).toHaveURL(/\/tracks\/new\?/);
   await page.waitForLoadState("networkidle");
@@ -43,7 +44,7 @@ test("a recommended track opens the form filled in, and can be created", async (
 
   // Back on Learn, that idea shows as Started and opens the track, so it can't be started twice.
   await open(page, "/tracks");
-  await expect(card.getByRole("link", { name: `Start ${topic}` })).toBeHidden();
-  await expect(card.getByRole("link", { name: `Open ${topic}` })).toHaveAttribute("href", new URL(trackUrl).pathname);
+  await expect(card.getByRole("link", { name: `Start this: ${topic}` })).toBeHidden();
+  await expect(card.getByRole("link", { name: `Open: ${topic}` })).toHaveAttribute("href", new URL(trackUrl).pathname);
   await expect(starts).toHaveCount(2); // the other two ideas can still be started
 });

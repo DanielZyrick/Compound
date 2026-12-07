@@ -141,7 +141,7 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
           const className = cn(
             "flex gap-4 rounded-xl border p-4",
             isNext && "border-primary bg-primary/5",
-            !open && "opacity-60",
+            !open && "border-dashed text-muted-foreground",
           );
           return (
             <li key={day.day_number} aria-current={isNext ? "step" : undefined}>

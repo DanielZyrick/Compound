@@ -59,13 +59,13 @@ export function TransactionList({ items, categories, currency, today, savingsGoa
                   <button
                     type="button"
                     onClick={() => setEditing(item.id)}
-                    aria-label={`Edit ${item.categoryName} ${formatMoney(item.amountCents, currency)}`}
                     className="flex w-full items-center gap-3 p-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted">
+                    <span className="sr-only">{`Edit ${item.categoryName} ${formatMoney(item.amountCents, currency)}`}</span>
+                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-muted">
                       <CategoryIcon icon={item.categoryIcon} />
                     </span>
-                    <span className="min-w-0 flex-1">
+                    <span aria-hidden className="min-w-0 flex-1">
                       <span className="block font-medium">{item.categoryName}</span>
                       {item.note && <span className="block truncate text-sm text-muted-foreground">{item.note}</span>}
                       {item.goalTitle && (
@@ -73,6 +73,7 @@ export function TransactionList({ items, categories, currency, today, savingsGoa
                       )}
                     </span>
                     <span
+                      aria-hidden
                       className={cn("shrink-0 font-medium tabular-nums", item.kind === "income" && "text-success")}
                     >
                       {item.kind === "income" ? "+" : "−"}

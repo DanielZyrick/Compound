@@ -96,7 +96,7 @@ export default function PrivacyPage() {
             Compound&apos;s use of information received from Google APIs adheres to the{" "}
             <a
               href="https://developers.google.com/terms/api-services-user-data-policy"
-              className="text-primary hover:underline"
+              className="text-primary underline underline-offset-2 hover:no-underline"
             >
               Google API Services User Data Policy
             </a>
@@ -119,7 +119,7 @@ export default function PrivacyPage() {
             transactions at any time. Under Settings → Your data you can download a copy of everything as a JSON file,
             and delete your account, which removes it and everything in it straight away and disconnects Google
             Calendar. For anything else, email{" "}
-            <a href={`mailto:${CONTACT}`} className="text-primary hover:underline">
+            <a href={`mailto:${CONTACT}`} className="text-primary underline underline-offset-2 hover:no-underline">
               {CONTACT}
             </a>
             . Requests are handled within 30 days.

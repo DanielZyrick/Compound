@@ -30,21 +30,26 @@ export function UserMenuDropdown({ name, email, image, compact = false }: Props)
 
   return (
     <DropdownMenu>
+      {/* Named by its text, not aria-label, so the name starts with what's on
+          screen (voice control users say what they see). */}
       <DropdownMenuTrigger
-        aria-label="Account menu"
         className={cn(
           "flex items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
           compact ? "rounded-full" : "w-full p-1.5 hover:bg-sidebar-accent/60",
         )}
       >
-        <Avatar>
+        <Avatar aria-hidden>
           {image && <AvatarImage src={image} alt="" />}
           <AvatarFallback>{displayName.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
+        {compact && <span className="sr-only">Account menu</span>}
         {!compact && (
           <>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{displayName}</span>
+              <span className="block truncate text-sm font-medium">
+                {displayName}
+                <span className="sr-only">, account menu</span>
+              </span>
               <span className="block truncate text-xs text-muted-foreground">{email}</span>
             </span>
             <ChevronsUpDown className="size-4 text-muted-foreground" />

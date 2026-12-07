@@ -34,7 +34,7 @@ test("habits can be added, and duplicate names are rejected", async ({ page, con
 
   await page.getByLabel("New habit").fill("Stretch for 5 minutes");
   await page.getByRole("button", { name: "Add habit" }).click();
-  await expect(page.getByText("Stretch for 5 minutes")).toBeVisible();
+  await expect(page.getByText("Stretch for 5 minutes", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Active/ })).toContainText("2");
 });
 

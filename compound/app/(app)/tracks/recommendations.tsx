@@ -125,7 +125,7 @@ export function Recommendations({
                     <Badge variant="secondary">Started</Badge>
                     <Link
                       href={`/tracks/${track.id}`}
-                      aria-label={`Open ${idea.topic}`}
+                      aria-label={`Open: ${idea.topic}`}
                       className="font-medium text-primary hover:underline"
                     >
                       Open
@@ -134,7 +134,8 @@ export function Recommendations({
                 ) : (
                   <Link
                     href={startHref(idea)}
-                    aria-label={`Start ${idea.topic}`}
+                    // The name starts with the visible text, for voice control.
+                    aria-label={`Start this: ${idea.topic}`}
                     className={buttonVariants({ variant: "outline", size: "sm", className: "self-start sm:self-center" })}
                   >
                     Start this

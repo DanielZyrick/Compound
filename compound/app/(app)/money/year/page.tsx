@@ -112,21 +112,21 @@ function MonthRow({ month, scale, money }: { month: YearMonth; scale: number; mo
   const width = (cents: number) => `${scale > 0 ? Math.max((cents / scale) * 100, cents > 0 ? 1 : 0) : 0}%`;
   const content = (
     <>
-      <span className="w-10 shrink-0 text-sm font-medium">{name.slice(0, 3)}</span>
+      <span className="sr-only">{month.future ? `${name}: not yet` : `${name}: spent ${money(month.spent)}, earned ${money(month.income)}`}</span>
+      <span aria-hidden className="w-10 shrink-0 text-sm font-medium">{name.slice(0, 3)}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-1" aria-hidden>
         <span className="h-2 rounded-full bg-chart-3" style={{ width: width(month.spent) }} />
         <span className="h-2 rounded-full bg-chart-2" style={{ width: width(month.income) }} />
       </span>
-      <span className={cn("w-28 shrink-0 text-right text-sm tabular-nums", month.left < 0 && "text-destructive")}>
+      <span aria-hidden className={cn("w-28 shrink-0 text-right text-sm tabular-nums", month.left < 0 && "text-destructive")}>
         {month.future ? "" : `${month.left < 0 ? "−" : ""}${money(Math.abs(month.left))}`}
       </span>
     </>
   );
-  const label = `${name}: spent ${money(month.spent)}, earned ${money(month.income)}`;
 
   if (month.future) {
     return (
-      <div className="flex items-center gap-3 rounded-xl p-2 text-muted-foreground/60" aria-label={`${name}: not yet`}>
+      <div className="flex items-center gap-3 rounded-xl p-2 text-muted-foreground">
         {content}
       </div>
     );
@@ -134,7 +134,6 @@ function MonthRow({ month, scale, money }: { month: YearMonth; scale: number; mo
   return (
     <Link
       href={`/money?month=${month.month}`}
-      aria-label={label}
       className="flex items-center gap-3 rounded-xl p-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {content}

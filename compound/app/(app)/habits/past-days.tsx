@@ -39,7 +39,6 @@ export function PastDays({ habitId, habitName, days }: { habitId: string; habitN
             <button
               type="button"
               aria-pressed={day.done}
-              aria-label={`${habitName} on ${LONG.format(asDate(day.date))}`}
               disabled={!day.open}
               onClick={() => toggle(day)}
               className={cn(
@@ -51,6 +50,7 @@ export function PastDays({ habitId, habitName, days }: { habitId: string; habitN
                     : "border-transparent text-subtle",
               )}
             >
+              <span className="sr-only">{`${habitName} on ${LONG.format(asDate(day.date))}`}</span>
               <span aria-hidden className={cn("text-[11px]", !day.done && "text-muted-foreground")}>
                 {WEEKDAY.format(asDate(day.date))}
               </span>

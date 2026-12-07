@@ -39,7 +39,7 @@ export async function CodeBlock({
       <div className="flex items-center justify-between gap-3 bg-[#262521] py-1.5 pr-1.5 pl-4">
         <figcaption className="truncate font-mono text-xs text-white/70">{title}</figcaption>
         <div className="flex shrink-0 items-center gap-2">
-          {block.filename && <span className="text-xs text-white/45">{languageName(language)}</span>}
+          {block.filename && <span className="text-xs text-white/70">{languageName(language)}</span>}
           <CopyButton text={block.code} label={`Copy ${title}`} />
         </div>
       </div>

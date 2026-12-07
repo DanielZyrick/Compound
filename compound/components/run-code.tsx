@@ -167,7 +167,7 @@ export function RunExample({
   return (
     <div className="border-t border-foreground/15 bg-[#1b1a17]">
       <div className="flex items-center justify-between gap-3 py-1 pr-1.5 pl-4">
-        <p className="text-xs text-white/45">
+        <p className="text-xs text-white/70">
           Runs in your browser{noteFor(language) && <> · {noteFor(language)}</>}
         </p>
         <RunButton dark onClick={() => run(code, setup)} pending={pending} loading={loading} label={`Run ${title}`} />

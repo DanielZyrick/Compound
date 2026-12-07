@@ -99,7 +99,12 @@ export function WeekCalendar({
             ))}
           </div>
         )}
-        <div ref={scroller} className="max-h-[calc(100vh-17rem)] min-h-80 overflow-y-auto">
+        <div
+          ref={scroller}
+          tabIndex={0}
+          aria-label="Week, by the hour"
+          className="max-h-[calc(100vh-17rem)] min-h-80 overflow-y-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]" style={{ height }}>
             <HourLabels hours={hourList} now={hasToday ? now : null} />
             {days.map((day) => (
@@ -126,14 +131,16 @@ export function WeekCalendar({
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                aria-label={LONG_DAY.format(asDate(day.date))}
                 onClick={() => setSelected(day.date)}
                 className={cn(
                   "flex flex-col items-center rounded-xl py-1.5 text-center outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   isSelected ? "bg-primary text-primary-foreground" : "hover:bg-muted",
                 )}
               >
+                {/* The full date for screen readers; the short weekday and number are for the eye. */}
+                <span className="sr-only">{LONG_DAY.format(asDate(day.date))}</span>
                 <span
+                  aria-hidden
                   className={cn(
                     "text-[11px]",
                     day.date === today ? "font-medium" : !isSelected && "text-muted-foreground",
@@ -142,7 +149,7 @@ export function WeekCalendar({
                 >
                   {day.date === today ? "Today" : WEEKDAY.format(asDate(day.date))}
                 </span>
-                <span className={cn("text-sm font-semibold", day.date === today && !isSelected && "text-primary")}>
+                <span aria-hidden className={cn("text-sm font-semibold", day.date === today && !isSelected && "text-primary")}>
                   {Number(day.date.slice(8))}
                 </span>
                 <span
@@ -163,7 +170,12 @@ export function WeekCalendar({
           </span>
         </h2>
         {selectedDay.allDay.length > 0 && <AllDay events={selectedDay.allDay} className="mt-2" />}
-        <div ref={phoneScroller} className="mt-2 max-h-[calc(100vh-20rem)] min-h-80 overflow-y-auto rounded-2xl border">
+        <div
+          ref={phoneScroller}
+          tabIndex={0}
+          aria-label="Day, by the hour"
+          className="mt-2 max-h-[calc(100vh-20rem)] min-h-80 overflow-y-auto rounded-2xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <div className="grid grid-cols-[3.5rem_minmax(0,1fr)]" style={{ height }}>
             <HourLabels hours={hourList} now={selectedDay.date === today ? now : null} />
             <DayColumn
@@ -258,6 +270,7 @@ function DayColumn({
   const free = gap && { ...gap, top: Math.max(gap.startMin, offset), bottom: Math.min(gap.endMin, hours.to * 60) };
   return (
     <div
+      role="group"
       aria-label={`Events on ${LONG_DAY.format(asDate(day.date))}`}
       className={cn(
         "relative border-l",

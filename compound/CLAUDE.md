@@ -190,6 +190,14 @@ Rules:
 - Unit tests sit next to the code (`*.test.ts`). E2E tests live in `e2e/`.
 - The `shadcn` package is not installed: its base styles are copied into `app/shadcn.css` (from 4.22.1), and components are added with `npx shadcn@<version> add`. `package.json` overrides `minimatch` to 11 for the ESLint TypeScript tooling (an audit fix); remove the override once typescript-eslint asks for 11 itself.
 
+## Accessibility
+- `e2e/accessibility.spec.ts` scans every main page with axe (`@axe-core/playwright`, a pinned dev dependency) in a
+  demo account, on desktop and phone: WCAG 2.1 A and AA; serious and critical issues fail (`expectAccessible` in
+  e2e/support.ts), minor ones are printed. Only what's on screen is checked (not closed menus or dialogs).
+- An `aria-label` must start with (or contain) the visible text, for voice control. Where the visible text is a short form
+  ("Mon 7", "Mar"), put the full name in an `sr-only` span and mark the visible text `aria-hidden` instead. Don't fade
+  text with opacity, and keep `text-subtle` for large text only.
+
 ## Security headers
 - `lib/security/headers.ts` builds them; `next.config.ts` sends them on every response (`poweredByHeader: false` too).
   The CSP has no nonce: Partial Prerendering (cacheComponents) can't carry one, so inline scripts and styles are

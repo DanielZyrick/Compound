@@ -59,7 +59,7 @@ export function CodeInput({ id, value, onChange, language, disabled, maxLength, 
       <div className="overflow-hidden rounded-xl border border-foreground/15 shadow-card focus-within:ring-2 focus-within:ring-ring/50">
         <div className="flex items-center justify-between gap-3 bg-[#262521] px-4 py-2">
           <span className="font-mono text-xs text-white/70">{languageName(language)}</span>
-          <span className="text-xs text-white/45">Your answer</span>
+          <span className="text-xs text-white/70">Your answer</span>
         </div>
         <textarea
           id={id}

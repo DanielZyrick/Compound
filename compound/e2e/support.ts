@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { decode, encode } from "next-auth/jwt";
 import { createDb } from "../lib/db/create-db";
@@ -175,4 +176,24 @@ export async function seedGoal(
       .execute();
   }
   return { id: goal.id, today };
+}
+
+/** WCAG 2.1 A and AA: labels, contrast, headings, names, ARIA. */
+const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+/**
+ * Scans what's on screen with axe. Serious and critical issues fail the test
+ * (softly, so one run lists every page); minor and moderate ones are printed.
+ * Only what's visible is checked: closed menus and dialogs aren't.
+ */
+export async function expectAccessible(page: Page, name: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze();
+  const describe = (v: (typeof violations)[number]) =>
+    `${v.id} (${v.impact}): ${v.help}: ${v.nodes
+      .slice(0, 3)
+      .map((n) => `${n.target.join(" ")} ${n.html.slice(0, 120)}`)
+      .join(" | ")}`;
+  const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  for (const v of violations.filter((v) => !serious.includes(v))) console.warn(`[a11y] ${name}: ${describe(v)}`);
+  expect.soft(serious.map(describe), `accessibility issues on ${name}`).toEqual([]);
 }

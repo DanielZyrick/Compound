@@ -91,7 +91,7 @@ export function StickyNote({
             "mt-auto flex items-center gap-1 pt-2 text-xs",
             due.tone === "overdue" && "font-semibold text-red-700",
             due.tone === "today" && "font-semibold text-foreground",
-            (due.tone === "upcoming" || due.tone === "done") && "text-foreground/60",
+            (due.tone === "upcoming" || due.tone === "done") && "text-foreground/75",
           )}
         >
           <CalendarClock aria-hidden className="size-3.5 shrink-0" />

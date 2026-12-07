@@ -40,7 +40,7 @@ export function WeekStrip({ days, today }: { days: WeekDay[]; today: string }) {
             aria-current={isToday ? "date" : undefined}
             className={cn(
               "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-center",
-              isToday ? "bg-primary text-primary-foreground" : day.status === "future" && "text-subtle",
+              isToday ? "bg-primary text-primary-foreground" : day.status === "future" && "text-muted-foreground",
             )}
           >
             <span aria-hidden className={cn("text-[11px]", !isToday && "text-muted-foreground")}>
