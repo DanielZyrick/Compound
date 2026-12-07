@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import type { CalendarDate } from "@/lib/db/types";
 import { getGoals } from "@/lib/goals/queries";
 import { weekStart } from "@/lib/habits/week";
-import { getMistakeCounts } from "@/lib/mistakes/queries";
+import { checkBackIds, getMistakeCounts } from "@/lib/mistakes/queries";
 import { firstWeek, reviewWeek, reviewWeekFor, upcoming, type UpcomingItem } from "./week";
 
 type User = { id: string; timezone: string; created_at: Date };
@@ -99,6 +99,8 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
         "tracks.title as trackTitle",
         "track_days.day_number",
         "track_days.title",
+        "practice_exercises.id",
+        "practice_exercises.lesson_id",
         "practice_exercises.is_correct",
         "practice_exercises.answered_at",
       ])
@@ -118,6 +120,9 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
     recent ? getUpcoming(user.id, today) : Promise.resolve([]),
     recent ? getMistakeCounts(user) : Promise.resolve([]),
   ]);
+
+  // Right check-backs are "learned", not "fixed in practice": that takes each mistake's history.
+  const checks = await checkBackIds(user.id, [...new Set(practice.map((p) => p.lesson_id))]);
 
   const review = reviewWeek({
     monday,
@@ -147,6 +152,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       dayNumber: p.day_number,
       dayTitle: p.title,
       isCorrect: p.is_correct,
+      isCheck: checks.has(p.id),
       answeredOn: local(p.answered_at!),
     })),
     expenses: expenses.map((e) => ({

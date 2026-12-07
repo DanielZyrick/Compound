@@ -72,7 +72,7 @@ test("finishing a track's last day ticks its habit, then retires it", async ({ p
   await expect(page.getByRole("checkbox", { name: /Learn:/ })).toHaveCount(0);
 
   // Its history stays: this week's review still shows it, with today done.
-  // By date: with no week, the review opens last week on a Monday.
+  // Asked for by date, so it never depends on the weekday.
   await open(page, `/review?week=${todayIn(TEST_TIMEZONE)}`);
   await expect(page.getByRole("region", { name: "Habits" })).toContainText(habit.name);
 

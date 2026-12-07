@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
-import { db, open, signInFreshUser } from "./support";
+import { todayIn } from "../lib/dates/calendar";
+import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 // Mistakes to review, in AI demo mode: multiple choice is graded on the
 // server without AI, so a wrong pick is a real mistake here.
@@ -161,4 +162,10 @@ test("a week after a fix, a mistake comes back once for a check-back, then it's 
   await open(page, "/today");
   await expect(page.getByRole("heading", { name: "Today's learning" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Mistakes to review" })).toBeHidden();
+
+  // Week in review lists it as learned, not as fixed (the fix was 8 days ago,
+  // in an earlier week). Asked for by date, so it never depends on the weekday.
+  await open(page, `/review?week=${todayIn(TEST_TIMEZONE)}`);
+  await expect(page.getByRole("region", { name: "Mistakes learned" })).toContainText("Right on the check-back");
+  await expect(page.getByRole("region", { name: "Mistakes fixed in practice" })).toBeHidden();
 });

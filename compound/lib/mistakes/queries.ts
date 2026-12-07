@@ -312,3 +312,49 @@ export async function getOwnedPractice(userId: string, practiceId: string) {
   if (!practice || row.type === "reading" || !row.level) return undefined;
   return { ...practice, trackId: row.track_id, trackType: row.type, level: row.level };
 }
+
+/**
+ * Which practice exercises were check-backs (written after their mistake was
+ * fixed: lib/mistakes/review.ts), among the user's practice on these lessons.
+ * For Week in review, which tells "fixed in practice" from "learned".
+ */
+export async function checkBackIds(userId: string, lessonIds: string[]): Promise<Set<string>> {
+  if (lessonIds.length === 0) return new Set();
+  const [practiceRows, attemptRows] = await Promise.all([
+    db
+      .selectFrom("practice_exercises")
+      .select(["id", "lesson_id", "exercise_index", "is_correct", "answered_at", "created_at"])
+      .where("user_id", "=", userId)
+      .where("lesson_id", "in", lessonIds)
+      .execute(),
+    db
+      .selectFrom("attempts")
+      .select(["lesson_id", "exercise_index", "is_correct", "created_at"])
+      .where("user_id", "=", userId)
+      .where("lesson_id", "in", lessonIds)
+      .orderBy("created_at")
+      .orderBy("id")
+      .execute(),
+  ]);
+
+  const checks = new Set<string>();
+  const keys = new Set(practiceRows.map((p) => `${p.lesson_id}:${p.exercise_index}`));
+  for (const key of keys) {
+    const practice = practiceRows
+      .filter((p) => `${p.lesson_id}:${p.exercise_index}` === key)
+      .map((p) => ({
+        id: p.id,
+        createdAt: p.created_at,
+        answered: p.answered_at !== null,
+        answeredAt: p.answered_at,
+        isCorrect: p.is_correct,
+      }));
+    // A later right try in the lesson fixes it too (practice only exists for a wrong first answer).
+    const tries = attemptRows.filter((a) => `${a.lesson_id}:${a.exercise_index}` === key);
+    const fixedLaterAt = tries.slice(1).find((a) => a.is_correct === true)?.created_at ?? null;
+    // Which exercises were check-backs doesn't depend on today, only on the order of events.
+    const result = reviewStage({ fixedLaterAt, practice }, "9999-12-31", () => "0000-01-01");
+    for (const id of result.checks) checks.add(id);
+  }
+  return checks;
+}

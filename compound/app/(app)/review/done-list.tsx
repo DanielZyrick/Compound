@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, CheckSquare, Flag, Sparkles, Users } from "lucide-react";
+import { BookOpen, CheckSquare, Flag, GraduationCap, Sparkles, Users } from "lucide-react";
 import { formatShortDate, weekdayOf } from "@/lib/dates/calendar";
 import type { WeekReview } from "@/lib/review/week";
 
@@ -56,6 +56,17 @@ export function DoneList({ done }: { done: WeekReview["done"] }) {
         href: `/tracks/${f.trackId}/mistakes?show=all`,
         title: f.dayTitle,
         detail: `Day ${f.dayNumber} · ${f.trackTitle}`,
+        date: f.answeredOn,
+      })),
+    },
+    {
+      label: "Mistakes learned",
+      icon: GraduationCap,
+      items: done.learned.map((f, i): Item => ({
+        key: `${f.trackId}-${f.dayNumber}-learned-${i}`,
+        href: `/tracks/${f.trackId}/mistakes?show=all`,
+        title: f.dayTitle,
+        detail: `Right on the check-back · Day ${f.dayNumber} · ${f.trackTitle}`,
         date: f.answeredOn,
       })),
     },

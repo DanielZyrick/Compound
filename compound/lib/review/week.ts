@@ -25,13 +25,17 @@ export type ReviewLesson = {
 export type ReviewStep = { goalId: string; goalTitle: string; title: string; doneOn: CalendarDate };
 export type ReviewTodo = { id: string; title: string; doneOn: CalendarDate };
 export type ReviewTouchpoint = { contactId: string; name: string; happenedOn: CalendarDate };
-/** A practice exercise for a mistake, answered on answeredOn. A right answer fixes the mistake. */
+/**
+ * A practice exercise for a mistake, answered on answeredOn. A right answer
+ * fixes the mistake, or, on a check-back (lib/mistakes/review.ts), marks it learned.
+ */
 export type ReviewPractice = {
   trackId: string;
   trackTitle: string;
   dayNumber: number;
   dayTitle: string;
   isCorrect: boolean | null;
+  isCheck: boolean;
   answeredOn: CalendarDate;
 };
 export type ReviewExpense = { categoryId: string; categoryName: string; amountCents: number; occurredOn: CalendarDate };
@@ -82,6 +86,8 @@ export type WeekReview = {
     touchpoints: ReviewTouchpoint[];
     /** Mistakes fixed in practice: practice exercises answered right. */
     fixes: ReviewPractice[];
+    /** Mistakes learned: check-backs answered right. */
+    learned: ReviewPractice[];
   };
   /** Spending by category, biggest first. */
   categories: { categoryId: string; name: string; cents: number }[];
@@ -195,7 +201,11 @@ export function reviewWeek(input: ReviewInput): WeekReview {
       todos: week(input.todos, (t) => t.doneOn),
       touchpoints: week(input.touchpoints, (t) => t.happenedOn),
       fixes: week(
-        input.practice.filter((p) => p.isCorrect === true),
+        input.practice.filter((p) => p.isCorrect === true && !p.isCheck),
+        (p) => p.answeredOn,
+      ),
+      learned: week(
+        input.practice.filter((p) => p.isCorrect === true && p.isCheck),
         (p) => p.answeredOn,
       ),
     },

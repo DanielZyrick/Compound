@@ -216,13 +216,14 @@ describe("reviewWeek", () => {
     expect(review.previous).toMatchObject({ todos: 1, contacts: 0 });
   });
 
-  it("counts answering practice as showing up, and lists the mistakes fixed", () => {
-    const practice = (answeredOn: string, isCorrect: boolean | null) => ({
+  it("counts answering practice as showing up, and lists the mistakes fixed and learned", () => {
+    const practice = (answeredOn: string, isCorrect: boolean | null, isCheck = false) => ({
       trackId: "t1",
       trackTitle: "Python",
       dayNumber: 2,
       dayTitle: "Lists",
       isCorrect,
+      isCheck,
       answeredOn,
     });
     const review = reviewWeek(
@@ -232,11 +233,20 @@ describe("reviewWeek", () => {
           practice("2026-11-19", true), // Thursday: fixed
           practice("2026-11-20", null), // Friday: ungraded (demo), still a day showed up
           practice("2026-11-10", true), // the week before
+          practice("2026-11-21", true, true), // Saturday: right on a check-back, so learned
+          practice("2026-11-22", false, true), // Sunday: wrong on a check-back, still a day showed up
         ],
       }),
     );
-    expect(review.days.filter((d) => d.active).map((d) => d.date)).toEqual(["2026-11-17", "2026-11-19", "2026-11-20"]);
+    expect(review.days.filter((d) => d.active).map((d) => d.date)).toEqual([
+      "2026-11-17",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-21",
+      "2026-11-22",
+    ]);
     expect(review.done.fixes.map((f) => f.answeredOn)).toEqual(["2026-11-19"]);
+    expect(review.done.learned.map((f) => f.answeredOn)).toEqual(["2026-11-21"]);
   });
 
   it("splits lessons from readings", () => {

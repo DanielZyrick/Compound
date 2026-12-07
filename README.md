@@ -21,7 +21,7 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | **Schedule** | Connect Google Calendar (read-only) to see today's events on Today and the week ahead on a Schedule page. Events are fetched live and never stored. | Done |
 | **Notes** | Quick notes and to-dos on a board of sticky notes: add one from Today in a second, tick it off, pin what matters, pick a paper colour. | Done |
 | **Money** | Record expenses and income in a few taps. Monthly totals, spending by category, and your own categories. Repeating bills and income (rent, subscriptions, salary) are listed each month to add with one tap, never added behind your back. Income can go toward a goal's savings target. | Done |
-| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done (mistakes fixed in practice included), where the money went and what's coming up. Today links to it on Sundays and Mondays. | Done |
+| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done (mistakes fixed in practice, and learned on their check-back, included), where the money went and what's coming up. Today links to it on Sundays and Mondays. | Done |
 
 ## Screenshots
 
