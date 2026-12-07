@@ -90,7 +90,7 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
         />
       </section>
 
-      {repeating.length > 0 && <RepeatingThisMonth items={repeating} currency={currency} />}
+      {repeating.length > 0 && <RepeatingThisMonth items={repeating} currency={currency} today={today} />}
 
       <section>
         <div className="flex items-center justify-between gap-3">

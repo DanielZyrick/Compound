@@ -1,4 +1,5 @@
 import "server-only";
+import { sql } from "kysely";
 import { db } from "@/lib/db";
 import type { CalendarDate, MoneyKind } from "@/lib/db/types";
 import { DEFAULT_CATEGORIES } from "./categories";
@@ -234,6 +235,18 @@ export async function recurringAddedIn(userId: string, month: Month): Promise<Se
     .where("recurring_id", "is not", null)
     .where("occurred_on", ">=", start)
     .where("occurred_on", "<=", end)
+    .execute();
+  return new Set(rows.map((r) => r.recurring_id!));
+}
+
+/** Which repeating items were added today (in the user's timezone), so Today can show them as done until tomorrow. */
+export async function recurringAddedToday(userId: string, timezone: string, today: CalendarDate): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom("transactions")
+    .select("recurring_id")
+    .where("user_id", "=", userId)
+    .where("recurring_id", "is not", null)
+    .where(sql<string>`(created_at at time zone ${timezone})::date`, "=", today)
     .execute();
   return new Set(rows.map((r) => r.recurring_id!));
 }

@@ -91,11 +91,21 @@ test("each month, a repeating item is added with one tap, once", async ({ page, 
   await expect(list).toContainText(today === lastDay ? "2 to add" : "1 to add");
   if (today !== lastDay) await expect(pay).toContainText(`Coming ${shortDate(lastDay)}`);
 
-  // Add rent: it's recorded on its due date, not today.
-  await rent.getByRole("button", { name: "Add: Rent" }).click();
-  await expect(rent).toContainText("Added");
+  // Today shows what's due, with the same Add. Rent is added from there: it
+  // stays, marked added, until tomorrow.
+  await open(page, "/today");
+  const card = page.getByRole("region", { name: "Money to add" });
+  const rentToday = card.getByRole("listitem", { name: "Rent" });
+  await expect(rentToday).toContainText(today === `${month}-01` ? "Due today" : `Due ${shortDate(`${month}-01`)}`);
+  if (today !== lastDay) await expect(card.getByRole("listitem", { name: "Pay" })).toBeHidden(); // coming up: Money only
+  await rentToday.getByRole("button", { name: "Add: Rent" }).click();
+  await expect(rentToday).toContainText("Added");
+
+  // It's recorded on its due date, not today, and Money shows it added.
   const added = await db.selectFrom("transactions").select(["occurred_on", "amount_cents"]).where("user_id", "=", user.id).execute();
   expect(added).toEqual([{ occurred_on: `${month}-01`, amount_cents: 800_000 }]);
+  await open(page, "/money");
+  await expect(rent).toContainText("Added");
   await expect(page.getByRole("button", { name: "Edit Bills ₱8,000.00" })).toBeVisible();
 
   // Pay, added early (or on its day): dated today.

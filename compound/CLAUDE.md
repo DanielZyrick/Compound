@@ -92,7 +92,7 @@ Rules:
 
 ## Pages
 - /onboarding — step form: focus areas with a description, first habits, timezone
-- /today — habits, today's lessons, goal steps due, spent today, principle of the day
+- /today — habits, today's lessons, goal steps due, spent today, principle of the day. "Money to add" (app/(app)/today/money-due-card.tsx, own Suspense; `todayMoneyCard` in lib/money/recurring.ts): repeating items due and not added (3 at most, then See all), with the same Add as Money (`RepeatingRows`); ones added today stay, marked added, until tomorrow
 - /habits — manage habits, see streaks, fill in missed days from the last week. Archived habits show their record
   (streak when archived, best, days done; lib/habits/archived.ts); one a finished track retired says "Finished with …"
   and can't be restored (`finishedWith`; setArchived refuses it too).

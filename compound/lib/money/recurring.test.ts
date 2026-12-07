@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedOn, describeSchedule, dueDateIn, monthList, ordinal, recurringState } from "./recurring";
+import { addedOn, describeSchedule, dueDateIn, monthList, ordinal, recurringState, todayMoneyCard } from "./recurring";
 
 describe("dueDateIn", () => {
   it("uses the rule's day", () => {
@@ -89,5 +89,24 @@ describe("addedOn", () => {
     expect(addedOn("2026-12-05", "2026-12-10")).toBe("2026-12-05");
     expect(addedOn("2026-12-05", "2026-12-05")).toBe("2026-12-05");
     expect(addedOn("2026-12-20", "2026-12-10")).toBe("2026-12-10");
+  });
+});
+
+describe("todayMoneyCard", () => {
+  const item = (id: string, state: "due" | "upcoming" | "added") => ({ id, state });
+
+  it("lists what's due (up to the limit), then what was added today", () => {
+    const list = [item("a", "due"), item("b", "due"), item("c", "due"), item("d", "due"), item("e", "upcoming"), item("f", "added"), item("g", "added")];
+    const card = todayMoneyCard(list, new Set(["g"]));
+    expect(card).toEqual({ items: [item("a", "due"), item("b", "due"), item("c", "due"), item("g", "added")], due: 4 });
+  });
+
+  it("keeps the card for what was added today, so the result shows until tomorrow", () => {
+    expect(todayMoneyCard([item("a", "added"), item("b", "upcoming")], new Set(["a"]))).toEqual({ items: [item("a", "added")], due: 0 });
+  });
+
+  it("is hidden with nothing due and nothing added today", () => {
+    expect(todayMoneyCard([item("a", "upcoming"), item("b", "added")], new Set())).toBeNull();
+    expect(todayMoneyCard([], new Set())).toBeNull();
   });
 });

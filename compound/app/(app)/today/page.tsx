@@ -20,6 +20,7 @@ import { GoalsTable, type GoalRow } from "./goals-table";
 import { FollowUpsCard } from "./follow-ups-card";
 import { HabitChecklist } from "./habit-checklist";
 import { MistakesToReview } from "./mistakes-to-review";
+import { MoneyDueCard } from "./money-due-card";
 import { NotesCard } from "./notes-card";
 import { PrincipleCard } from "./principle-card";
 import { ScheduleCard } from "./schedule-card";
@@ -164,6 +165,10 @@ async function TodayContent() {
             {followUps.total > 0 && (
               <FollowUpsCard contacts={followUps.contacts} total={followUps.total} today={today} />
             )}
+            {/* Repeating bills and income that are due: streamed in on its own. */}
+            <Suspense fallback={null}>
+              <MoneyDueCard user={user} today={today} />
+            </Suspense>
             <PrincipleCard initial={principle} />
           </div>
         </div>

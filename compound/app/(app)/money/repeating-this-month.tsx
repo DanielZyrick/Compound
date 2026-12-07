@@ -15,16 +15,16 @@ import { addRecurring } from "./actions";
  * On Money, for the current month: each repeating item, due (Add), coming
  * up (Add now, dated today), or already added. Nothing is added on its own.
  */
-export function RepeatingThisMonth({ items, currency }: { items: MonthItem<RecurringItem>[]; currency: string }) {
-  const [errors, setErrors] = useState<string[]>([]);
-  const [budget, setBudget] = useState<{ text: string; over: boolean } | null>(null);
+export function RepeatingThisMonth({
+  items,
+  currency,
+  today,
+}: {
+  items: MonthItem<RecurringItem>[];
+  currency: string;
+  today: string;
+}) {
   const toAdd = items.filter((i) => i.state === "due").length;
-
-  function onAdded(result: Awaited<ReturnType<typeof addRecurring>>) {
-    setErrors(result.errors);
-    setBudget(result.budget ?? null);
-  }
-
   return (
     <section aria-labelledby="repeating-heading" className="rounded-2xl border p-5 shadow-card">
       <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -33,9 +33,37 @@ export function RepeatingThisMonth({ items, currency }: { items: MonthItem<Recur
         </h2>
         <span className="text-sm text-muted-foreground">{toAdd > 0 ? `${toAdd} to add` : "All caught up"}</span>
       </div>
+      <RepeatingRows items={items} currency={currency} today={today} />
+    </section>
+  );
+}
+
+/**
+ * Repeating items with their Add buttons, then what adding one said (an
+ * error, or what's left of a budget). Shared by Money and Today's card.
+ */
+export function RepeatingRows({
+  items,
+  currency,
+  today,
+}: {
+  items: MonthItem<RecurringItem>[];
+  currency: string;
+  today: string;
+}) {
+  const [errors, setErrors] = useState<string[]>([]);
+  const [budget, setBudget] = useState<{ text: string; over: boolean } | null>(null);
+
+  function onAdded(result: Awaited<ReturnType<typeof addRecurring>>) {
+    setErrors(result.errors);
+    setBudget(result.budget ?? null);
+  }
+
+  return (
+    <>
       <ul className="flex flex-col divide-y">
         {items.map((item) => (
-          <Row key={item.id} item={item} currency={currency} onAdded={onAdded} />
+          <Row key={item.id} item={item} currency={currency} today={today} onAdded={onAdded} />
         ))}
       </ul>
       {errors.length > 0 && (
@@ -48,17 +76,19 @@ export function RepeatingThisMonth({ items, currency }: { items: MonthItem<Recur
           {budget.text}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
 function Row({
   item,
   currency,
+  today,
   onAdded,
 }: {
   item: MonthItem<RecurringItem>;
   currency: string;
+  today: string;
   onAdded: (result: Awaited<ReturnType<typeof addRecurring>>) => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -76,7 +106,8 @@ function Row({
         <p className="truncate font-medium">{title}</p>
         <p className="text-sm text-muted-foreground">
           {item.kind === "income" ? "Income" : "Expense"} ·{" "}
-          {item.state === "upcoming" ? `Coming ${formatShortDate(item.dueOn)}` : `Due ${formatShortDate(item.dueOn)}`}
+          {item.state === "upcoming" ? "Coming " : "Due "}
+          {item.dueOn === today ? "today" : formatShortDate(item.dueOn)}
         </p>
       </div>
       <span className={cn("text-sm font-medium tabular-nums", item.kind === "income" && "text-success")}>

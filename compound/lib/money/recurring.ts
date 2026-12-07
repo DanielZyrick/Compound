@@ -70,3 +70,21 @@ export function monthList<T extends { id: string; dayOfMonth: number; startsOn: 
 export function addedOn(dueOn: CalendarDate, today: CalendarDate): CalendarDate {
   return dueOn <= today ? dueOn : today;
 }
+
+/** How many due items Today's card lists before "See all". */
+export const TODAY_CARD_LIMIT = 3;
+
+/**
+ * Today's "Money to add" card: what's due (most overdue first, up to the
+ * limit), then what was added today, shown as done until tomorrow. Null
+ * when there's neither, so the card stays hidden.
+ */
+export function todayMoneyCard<T extends { id: string; state: RecurringState }>(
+  list: T[],
+  addedToday: ReadonlySet<string>,
+): { items: T[]; due: number } | null {
+  const due = list.filter((i) => i.state === "due");
+  const done = list.filter((i) => i.state === "added" && addedToday.has(i.id));
+  if (due.length === 0 && done.length === 0) return null;
+  return { items: [...due.slice(0, TODAY_CARD_LIMIT), ...done], due: due.length };
+}
