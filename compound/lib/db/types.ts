@@ -44,6 +44,8 @@ export interface HabitsTable {
   user_id: string;
   name: string;
   schedule: ColumnType<Weekday[], Weekday[] | undefined, Weekday[]>;
+  // "N times a week, any days" (1 to 6; lib/habits/weekly.ts): schedule is then every day. Null: set days.
+  weekly_target: ColumnType<number | null, number | null | undefined, number | null>;
   created_at: CreatedAt;
   archived_at: Timestamp | null;
 }

@@ -72,6 +72,7 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
     habits: rows.habits.map((h) => ({
       name: h.name,
       days: h.schedule.map((d) => WEEKDAYS[d]),
+      timesPerWeek: h.weekly_target,
       createdAt: h.created_at,
       archivedAt: h.archived_at,
       checkins: checkinsOf(h.id).map((c) => c.date),

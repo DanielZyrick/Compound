@@ -38,7 +38,7 @@ describe("onboardingSchema", () => {
       customLabel: "Learn guitar",
       description: "Play three full songs by summer.",
     });
-    expect(data.habits[0]).toEqual({ name: "Pray", schedule: [1, 3, 5] });
+    expect(data.habits[0]).toEqual({ name: "Pray", schedule: [1, 3, 5], weeklyTarget: null });
   });
 
   describe("focus", () => {

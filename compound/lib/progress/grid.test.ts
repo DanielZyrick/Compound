@@ -42,6 +42,14 @@ describe("checkinGrid", () => {
   });
 });
 
+describe("checkinGrid with a weekly target", () => {
+  it("shows days without a check-in as off, never missed or pending", () => {
+    const today = "2026-10-29";
+    const grid = checkinGrid({ schedule: EVERY_DAY, weeklyTarget: 3, checkins: new Set(["2026-10-27"]), createdOn: "2026-10-01", today, days: 3 });
+    expect(grid.map((d) => d.status)).toEqual(["done", "off", "off"]);
+  });
+});
+
 describe("gridSummary", () => {
   it("counts done and missed scheduled days, ignoring off, before and pending", () => {
     const grid = checkinGrid({

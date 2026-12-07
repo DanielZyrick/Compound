@@ -53,7 +53,7 @@ export async function loadExportRows(userId: string) {
       .executeTakeFirst(),
     db
       .selectFrom("habits")
-      .select(["id", "name", "schedule", "created_at", "archived_at"])
+      .select(["id", "name", "schedule", "weekly_target", "created_at", "archived_at"])
       .where("user_id", "=", userId)
       .orderBy("created_at")
       .execute(),

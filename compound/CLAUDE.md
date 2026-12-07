@@ -33,7 +33,8 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
   — is_demo: a "Try the demo" account (see Pages: Try the demo)
 - focus_areas (id, user_id, goal, custom_label, description, created_at) — chosen during
   onboarding: career, business, faith, health, or custom
-- habits (id, user_id, name, schedule, created_at, archived_at)
+- habits (id, user_id, name, schedule, weekly_target nullable, created_at, archived_at) — weekly_target: "N times a week,
+  any days" (1-6); its schedule is then every day. Null: set days. Never on a track's habit (saveHabit refuses)
 - habit_checkins (id, habit_id, date, created_at) — unique (habit_id, date)
 - tracks (id, user_id, title, topic, type: skill | reading | thinking, level, reading_plan,
   total_days, start_date, habit_id nullable, status, plan_source, details nullable)
@@ -73,7 +74,10 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
 - calendar_connections (user_id PK, google_email, refresh_token and access_token encrypted with CALENDAR_TOKEN_KEY, access_expires_at, connected_at) — Google Calendar read-only; events are fetched live, never stored or sent to the AI
 
 Rules:
-- Streaks are calculated from habit_checkins, never stored.
+- Streaks are calculated from habit_checkins, never stored. All go through `habitStreaks` (lib/habits/streaks.ts): days for
+  set days, weeks (Monday to Sunday) for a weekly target (lib/habits/weekly.ts: `weekProgress`, `weeklyStreak`, `dueToday`).
+  A weekly habit is never missed on a single day: the week strip, the Progress grid and Week in review show its days without a
+  check-in as off; this week only breaks its streak once it's over. Step 2 (the habit form, Today, Habits) is still to come.
 - Goal schedules (status, adjusted dates, buffer used) are calculated by pure functions in
   `lib/goals/schedule.ts`, never stored. The pace comes from the ORIGINAL plan's last
   planned_due, so extending a deadline really helps.

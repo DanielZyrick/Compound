@@ -16,12 +16,15 @@ export type GridDay = { date: CalendarDate; status: DayStatus };
 /** The last `days` days, oldest first and ending today, for one habit. */
 export function checkinGrid({
   schedule,
+  weeklyTarget = null,
   checkins,
   createdOn,
   today,
   days = 30,
 }: {
   schedule: readonly Weekday[];
+  /** "N times a week" (lib/habits/weekly.ts): a day without it is off, never missed. */
+  weeklyTarget?: number | null;
   checkins: ReadonlySet<CalendarDate>;
   createdOn: CalendarDate;
   today: CalendarDate;
@@ -33,7 +36,7 @@ export function checkinGrid({
     let status: DayStatus;
     if (checkins.has(date)) status = "done";
     else if (date < createdOn) status = "before";
-    else if (!scheduled.has(weekdayOf(date))) status = "off";
+    else if (weeklyTarget !== null || !scheduled.has(weekdayOf(date))) status = "off";
     else if (date === today) status = "pending";
     else status = "missed";
     return { date, status };

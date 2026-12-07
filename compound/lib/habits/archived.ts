@@ -1,6 +1,6 @@
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { habitStillNeeded } from "@/lib/tracks/habit";
-import { bestStreak, currentStreak } from "./streaks";
+import { habitStreaks, type StreakUnit } from "./streaks";
 
 // An archived habit's record on the Habits page: the streak it had when it
 // was archived, its best streak, and how many days it was done. And whether a
@@ -11,25 +11,26 @@ export type ArchivedRecord = {
   /** The streak it had on the day it was archived. */
   streak: number;
   best: number;
+  /** Days, or weeks for a habit with a weekly target. */
+  unit: StreakUnit;
   /** Days it was done, in all. */
   total: number;
 };
 
 export function archivedRecord({
   schedule,
+  weeklyTarget = null,
   checkins,
   archivedOn,
 }: {
   schedule: readonly Weekday[];
+  weeklyTarget?: number | null;
   checkins: readonly CalendarDate[];
   archivedOn: CalendarDate;
 }): ArchivedRecord {
   const upToArchiving = checkins.filter((date) => date <= archivedOn);
-  return {
-    streak: currentStreak({ schedule, checkins: upToArchiving, today: archivedOn }),
-    best: bestStreak({ schedule, checkins: upToArchiving }),
-    total: new Set(upToArchiving).size,
-  };
+  const { current, best, unit } = habitStreaks({ schedule, weeklyTarget }, upToArchiving, archivedOn);
+  return { streak: current, best, unit, total: new Set(upToArchiving).size };
 }
 
 /**

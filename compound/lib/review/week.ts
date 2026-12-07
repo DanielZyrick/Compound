@@ -10,6 +10,8 @@ export type ReviewHabit = {
   id: string;
   name: string;
   schedule: Weekday[];
+  /** "N times a week, any days" (lib/habits/weekly.ts): never missed on a single day. Null or missing: set days. */
+  weeklyTarget?: number | null;
   createdOn: CalendarDate; // the user's local date
   archivedOn: CalendarDate | null; // the user's local date, or null while active
   checkins: ReadonlySet<CalendarDate>;
@@ -78,7 +80,15 @@ export type WeekReview = {
   /** This week so far, and the same days of the week before, for a fair comparison. */
   totals: Totals;
   previous: Totals;
-  habits: { id: string; name: string; days: { date: CalendarDate; status: HabitDayStatus }[]; done: number; due: number }[];
+  /** done of due: due days, or the weekly target for a habit that has one. */
+  habits: {
+    id: string;
+    name: string;
+    weeklyTarget: number | null;
+    days: { date: CalendarDate; status: HabitDayStatus }[];
+    done: number;
+    due: number;
+  }[];
   done: {
     steps: ReviewStep[];
     lessons: ReviewLesson[];
@@ -103,12 +113,18 @@ export function habitDayStatus(habit: ReviewHabit, date: CalendarDate, today: Ca
   if (habit.checkins.has(date)) return "done";
   if (date < habit.createdOn) return "before";
   if (habit.archivedOn && date >= habit.archivedOn) return "off";
+  // A weekly target can be met on any days, so a day without it isn't a miss.
+  if (habit.weeklyTarget) return "off";
   if (!habit.schedule.includes(weekdayOf(date))) return "off";
   return date === today ? "pending" : "missed";
 }
 
-/** Done and due check-ins for one habit between two dates. Today counts as due only once it's done. */
-function habitCounts(habit: ReviewHabit, from: CalendarDate, to: CalendarDate, today: CalendarDate) {
+/**
+ * Done and due check-ins for one habit between two dates. Today counts as due
+ * only once it's done. A weekly target is due only over a whole week (Monday
+ * to Sunday): part of a week can't fall short of it yet.
+ */
+export function habitCounts(habit: ReviewHabit, from: CalendarDate, to: CalendarDate, today: CalendarDate) {
   let done = 0;
   let missed = 0;
   for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -116,6 +132,7 @@ function habitCounts(habit: ReviewHabit, from: CalendarDate, to: CalendarDate, t
     if (status === "done") done += 1;
     if (status === "missed") missed += 1;
   }
+  if (habit.weeklyTarget && addDays(from, 6) === to) return { done, due: Math.max(done, habit.weeklyTarget) };
   return { done, due: done + missed };
 }
 
@@ -171,6 +188,7 @@ export function reviewWeek(input: ReviewInput): WeekReview {
     .map((h) => ({
       id: h.id,
       name: h.name,
+      weeklyTarget: h.weeklyTarget ?? null,
       days: days.map((d) => ({ date: d.date, status: habitDayStatus(h, d.date, today) })),
       ...habitCounts(h, monday, sunday, today),
     }));

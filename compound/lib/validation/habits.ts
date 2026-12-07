@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Weekday } from "@/lib/db/types";
+import { MAX_WEEKLY_TARGET, MIN_WEEKLY_TARGET } from "@/lib/habits/weekly";
 
 // Keeps the Today list short enough to actually do. Enforced by the server
 // when adding or restoring a habit.
@@ -19,6 +20,13 @@ export const habitSchema = z.object({
     .min(1, { error: "Every habit needs a name." })
     .max(60, { error: "Keep habit names under 60 characters." }),
   schedule: scheduleSchema,
+  /** "N times a week, any days"; null or missing: set days. With a target, the schedule saved is every day. */
+  weeklyTarget: z
+    .int()
+    .min(MIN_WEEKLY_TARGET, { error: `Pick between ${MIN_WEEKLY_TARGET} and ${MAX_WEEKLY_TARGET} times a week.` })
+    .max(MAX_WEEKLY_TARGET, { error: `Pick between ${MIN_WEEKLY_TARGET} and ${MAX_WEEKLY_TARGET} times a week.` })
+    .nullable()
+    .default(null),
 });
 
 /** Adding a habit (no id) or editing one (with its id). */

@@ -14,7 +14,8 @@ export type WeekDayStatus =
 
 export type WeekDay = { date: CalendarDate; status: WeekDayStatus; done: number; due: number };
 
-export type WeekHabit = { schedule: Weekday[]; createdOn: CalendarDate; checkins: Set<CalendarDate> };
+/** weeklyTarget: "N times a week" (lib/habits/weekly.ts); such a habit is never missed on a single day. */
+export type WeekHabit = { schedule: Weekday[]; weeklyTarget?: number | null; createdOn: CalendarDate; checkins: Set<CalendarDate> };
 
 /** The Monday of the week containing `date`. */
 export function weekStart(date: CalendarDate): CalendarDate {
@@ -28,7 +29,9 @@ export function habitWeek(habits: WeekHabit[], today: CalendarDate): WeekDay[] {
     if (date > today) return { date, status: "future", done: 0, due: 0 };
 
     const weekday = weekdayOf(date);
-    const dueHabits = habits.filter((h) => h.createdOn <= date && h.schedule.includes(weekday));
+    const dueHabits = habits.filter(
+      (h) => h.createdOn <= date && (h.weeklyTarget ? h.checkins.has(date) : h.schedule.includes(weekday)),
+    );
     const due = dueHabits.length;
     const done = dueHabits.filter((h) => h.checkins.has(date)).length;
 

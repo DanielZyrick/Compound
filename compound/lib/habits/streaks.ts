@@ -1,5 +1,6 @@
 import { addDays, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
+import { bestWeeklyStreak, weeklyStreak } from "./weekly";
 
 /**
  * A habit's current streak: how many of its scheduled days in a row, counting
@@ -62,4 +63,33 @@ export function bestStreak({
     best = Math.max(best, run);
   }
   return best;
+}
+
+/** Days for a set-days habit; weeks for one with a weekly target (lib/habits/weekly.ts). */
+export type StreakUnit = "day" | "week";
+
+export type StreakHabit = { schedule: readonly Weekday[]; weeklyTarget: number | null };
+
+/**
+ * A habit's current and best streak, in days or (with a weekly target) weeks.
+ * Every streak on the Habits, Today and Progress pages goes through here.
+ */
+export function habitStreaks(
+  habit: StreakHabit,
+  checkins: readonly CalendarDate[],
+  today: CalendarDate,
+): { current: number; best: number; unit: StreakUnit } {
+  if (habit.weeklyTarget !== null) {
+    const dates = new Set(checkins);
+    return {
+      current: weeklyStreak({ checkins: dates, target: habit.weeklyTarget, today }),
+      best: bestWeeklyStreak({ checkins: dates, target: habit.weeklyTarget }),
+      unit: "week",
+    };
+  }
+  return {
+    current: currentStreak({ schedule: habit.schedule, checkins, today }),
+    best: bestStreak({ schedule: habit.schedule, checkins }),
+    unit: "day",
+  };
 }

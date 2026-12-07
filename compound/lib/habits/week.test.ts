@@ -47,4 +47,16 @@ describe("habitWeek", () => {
     );
     expect(week.slice(0, 4).map((d) => d.status)).toEqual(["rest", "rest", "done", "pending"]);
   });
+
+  it("counts a weekly-target habit only on days it was ticked, so it's never missed", () => {
+    const week = habitWeek(
+      [
+        { schedule: EVERY_DAY, weeklyTarget: 3, createdOn: "2026-10-01", checkins: new Set(["2026-10-27"]) },
+        { schedule: EVERY_DAY, createdOn: "2026-10-01", checkins: new Set(["2026-10-26", "2026-10-27", "2026-10-28"]) },
+      ],
+      today,
+    );
+    expect(week.slice(0, 4).map((d) => d.status)).toEqual(["done", "done", "done", "pending"]);
+    expect(week[1]).toMatchObject({ done: 2, due: 2 });
+  });
 });

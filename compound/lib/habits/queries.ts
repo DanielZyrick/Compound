@@ -4,15 +4,24 @@ import { db } from "@/lib/db";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { FILL_IN_DAYS, pastDays, type PastDay } from "./fill-in";
 import { archivedRecord, finishedWith, type ArchivedRecord } from "./archived";
-import { currentStreak } from "./streaks";
+import { habitStreaks, type StreakUnit } from "./streaks";
 import { habitWeek, weekStart, type WeekDay } from "./week";
+import { dueToday, weekProgress, type WeekProgress } from "./weekly";
 
 export type HabitSummary = {
   id: string;
   name: string;
   schedule: Weekday[];
+  /** "N times a week, any days" (lib/habits/weekly.ts), or null for set days. */
+  weeklyTarget: number | null;
   doneToday: boolean;
   streak: number;
+  /** The streak counts days, or weeks for a weekly target. */
+  streakUnit: StreakUnit;
+  /** This week so far, for a weekly target; null for set days. */
+  week: WeekProgress | null;
+  /** Whether it counts toward Today's "N of M done" (lib/habits/weekly.ts `dueToday`). */
+  dueToday: boolean;
   totalCheckins: number;
 };
 
@@ -33,7 +42,7 @@ export type HabitOverview = HabitSummary & {
   pastDays: PastDay[];
 };
 
-type HabitRow = { id: string; name: string; schedule: Weekday[] };
+type HabitRow = { id: string; name: string; schedule: Weekday[]; weekly_target: number | null };
 
 /** Adds today's status, current streak and check-in count to each habit. */
 async function withStats(habits: HabitRow[], today: CalendarDate): Promise<HabitSummary[]> {
@@ -51,12 +60,18 @@ async function withStats(habits: HabitRow[], today: CalendarDate): Promise<Habit
     datesByHabit.set(habit_id, [...(datesByHabit.get(habit_id) ?? []), date]);
   }
 
-  return habits.map((habit) => {
+  return habits.map(({ weekly_target, ...habit }) => {
     const dates = datesByHabit.get(habit.id) ?? [];
+    const streaks = habitStreaks({ schedule: habit.schedule, weeklyTarget: weekly_target }, dates, today);
+    const dateSet = new Set(dates);
     return {
       ...habit,
-      doneToday: dates.includes(today),
-      streak: currentStreak({ schedule: habit.schedule, checkins: dates, today }),
+      weeklyTarget: weekly_target,
+      doneToday: dateSet.has(today),
+      streak: streaks.current,
+      streakUnit: streaks.unit,
+      week: weekly_target === null ? null : weekProgress(dateSet, weekly_target, today),
+      dueToday: weekly_target === null ? true : dueToday(dateSet, weekly_target, today),
       totalCheckins: dates.length,
     };
   });
@@ -65,7 +80,7 @@ async function withStats(habits: HabitRow[], today: CalendarDate): Promise<Habit
 function activeHabits(userId: string) {
   return db
     .selectFrom("habits")
-    .select(["id", "name", "schedule"])
+    .select(["id", "name", "schedule", "weekly_target"])
     .where("user_id", "=", userId)
     .where("archived_at", "is", null)
     .orderBy("created_at")
@@ -104,7 +119,7 @@ export async function getTodayHabits(userId: string, today: CalendarDate) {
 export async function getHabitWeek(user: { id: string; timezone: string }, today: CalendarDate): Promise<WeekDay[]> {
   const habits = await db
     .selectFrom("habits")
-    .select(["id", "schedule", "created_at"])
+    .select(["id", "schedule", "weekly_target", "created_at"])
     .where("user_id", "=", user.id)
     .where("archived_at", "is", null)
     .execute();
@@ -120,6 +135,7 @@ export async function getHabitWeek(user: { id: string; timezone: string }, today
   return habitWeek(
     habits.map((h) => ({
       schedule: h.schedule,
+      weeklyTarget: h.weekly_target,
       createdOn: todayIn(user.timezone, h.created_at), // the user's local date
       checkins: new Set(checkins.filter((c) => c.habit_id === h.id).map((c) => c.date)),
     })),
@@ -132,7 +148,7 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
   const [active, archived] = await Promise.all([
     db
       .selectFrom("habits")
-      .select(["id", "name", "schedule", "created_at"])
+      .select(["id", "name", "schedule", "weekly_target", "created_at"])
       .where("user_id", "=", user.id)
       .where("archived_at", "is", null)
       .orderBy("created_at")
@@ -143,7 +159,7 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
 
   const ids = active.map((h) => h.id);
   const [stats, lessonHabits, recent] = await Promise.all([
-    withStats(active.map(({ id, name, schedule }) => ({ id, name, schedule })), today),
+    withStats(active.map(({ id, name, schedule, weekly_target }) => ({ id, name, schedule, weekly_target })), today),
     db.selectFrom("tracks").select("habit_id").where("habit_id", "in", ids).execute(),
     db
       .selectFrom("habit_checkins")
@@ -178,7 +194,7 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
 async function getArchivedHabits(user: { id: string; timezone: string }): Promise<ArchivedHabit[]> {
   const habits = await db
     .selectFrom("habits")
-    .select(["id", "name", "schedule", "archived_at"])
+    .select(["id", "name", "schedule", "weekly_target", "archived_at"])
     .where("user_id", "=", user.id)
     .where("archived_at", "is not", null)
     .orderBy("archived_at", "desc")
@@ -199,6 +215,7 @@ async function getArchivedHabits(user: { id: string; timezone: string }): Promis
       archivedOn,
       ...archivedRecord({
         schedule: habit.schedule,
+        weeklyTarget: habit.weekly_target,
         checkins: checkins.filter((c) => c.habit_id === habit.id).map((c) => c.date),
         archivedOn,
       }),

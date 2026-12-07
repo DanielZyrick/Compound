@@ -2,7 +2,7 @@ import "server-only";
 import { addDays, todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
-import { bestStreak, currentStreak } from "@/lib/habits/streaks";
+import { habitStreaks, type StreakUnit } from "@/lib/habits/streaks";
 import { checkinGrid, type GridDay } from "./grid";
 
 const GRID_DAYS = 30;
@@ -11,8 +11,11 @@ export type HabitProgress = {
   id: string;
   name: string;
   schedule: Weekday[];
+  weeklyTarget: number | null;
   current: number;
   best: number;
+  /** Days, or weeks for a weekly target. */
+  unit: StreakUnit;
   grid: GridDay[];
 };
 
@@ -23,7 +26,7 @@ export async function getProgress(user: { id: string; timezone: string }) {
   const [habitRows, trackRows, attemptRows, reflectionCount, principleReflections] = await Promise.all([
     db
       .selectFrom("habits")
-      .select(["id", "name", "schedule", "created_at"])
+      .select(["id", "name", "schedule", "weekly_target", "created_at"])
       .where("user_id", "=", user.id)
       .where("archived_at", "is", null)
       .orderBy("created_at")
@@ -77,14 +80,18 @@ export async function getProgress(user: { id: string; timezone: string }) {
 
   const habits: HabitProgress[] = habitRows.map((h) => {
     const dates = datesByHabit.get(h.id) ?? [];
+    const streaks = habitStreaks({ schedule: h.schedule, weeklyTarget: h.weekly_target }, dates, today);
     return {
       id: h.id,
       name: h.name,
       schedule: h.schedule,
-      current: currentStreak({ schedule: h.schedule, checkins: dates, today }),
-      best: bestStreak({ schedule: h.schedule, checkins: dates }),
+      weeklyTarget: h.weekly_target,
+      current: streaks.current,
+      best: streaks.best,
+      unit: streaks.unit,
       grid: checkinGrid({
         schedule: h.schedule,
+        weeklyTarget: h.weekly_target,
         checkins: new Set(dates),
         createdOn: todayIn(user.timezone, h.created_at), // the user's local date
         today,

@@ -80,6 +80,30 @@ describe("habitDayStatus", () => {
   });
 });
 
+describe("a weekly-target habit in the review", () => {
+  const weekly = (checkins: string[]) => habit({ weeklyTarget: 3, checkins });
+
+  it("is never missed on a single day", () => {
+    expect(habitDayStatus(weekly([]), "2026-11-17", "2026-11-25")).toBe("off");
+    expect(habitDayStatus(weekly(["2026-11-17"]), "2026-11-17", "2026-11-25")).toBe("done");
+  });
+
+  it("shows done of its target for the week", () => {
+    const review = reviewWeek(input({ habits: [weekly(["2026-11-16", "2026-11-19"])] }));
+    expect(review.habits[0]).toMatchObject({ weeklyTarget: 3, done: 2, due: 3 });
+    // A finished week that fell short counts the shortfall as due.
+    expect(review.totals).toMatchObject({ checkinsDone: 2, checkinsDue: 3 });
+  });
+
+  it("counts past its target, and doesn't fall short while the week is going", () => {
+    expect(reviewWeek(input({ habits: [weekly(["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19"])] })).habits[0]).toMatchObject({ done: 4, due: 4 });
+    // Wednesday of this week: 1 done, nothing missed yet in the totals.
+    const review = reviewWeek(input({ today: "2026-11-18", habits: [weekly(["2026-11-16"])] }));
+    expect(review.totals).toMatchObject({ checkinsDone: 1, checkinsDue: 1 });
+    expect(review.habits[0]).toMatchObject({ done: 1, due: 3 });
+  });
+});
+
 describe("reviewWeek", () => {
   it("counts a finished week against the whole week before", () => {
     const review = reviewWeek(

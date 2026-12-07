@@ -12,6 +12,7 @@ import {
   setArchivedSchema,
   setPastCheckinSchema,
 } from "@/lib/validation/habits";
+import { EVERY_DAY } from "@/lib/habits/weekly";
 
 export type HabitActionResult = { errors: string[] };
 
@@ -39,7 +40,9 @@ export async function saveHabit(input: unknown): Promise<HabitActionResult> {
   if (!parsed.success) {
     return { errors: [...new Set(parsed.error.issues.map((issue) => issue.message))] };
   }
-  const { id, name, schedule } = parsed.data;
+  const { id, name, weeklyTarget } = parsed.data;
+  // A weekly target can be ticked any day (lib/habits/weekly.ts).
+  const schedule = weeklyTarget === null ? parsed.data.schedule : EVERY_DAY;
 
   const active = await activeHabits(user.id);
   if (id && !active.some((h) => h.id === id)) return { errors: ["That habit no longer exists."] };
@@ -48,16 +51,22 @@ export async function saveHabit(input: unknown): Promise<HabitActionResult> {
     return { errors: [DUPLICATE_MESSAGE] };
   }
 
+  if (id && weeklyTarget !== null) {
+    // A track's habit is ticked by its daily lessons, so it stays every day.
+    const fromLesson = await db.selectFrom("tracks").select("id").where("habit_id", "=", id).executeTakeFirst();
+    if (fromLesson) return { errors: ["A learning track's habit is every day, ticked by its lessons."] };
+  }
+
   if (id) {
     // Changing the schedule keeps all check-ins; streaks use the new schedule.
     await db
       .updateTable("habits")
-      .set({ name, schedule })
+      .set({ name, schedule, weekly_target: weeklyTarget })
       .where("id", "=", id)
       .where("user_id", "=", user.id)
       .execute();
   } else {
-    await db.insertInto("habits").values({ user_id: user.id, name, schedule }).execute();
+    await db.insertInto("habits").values({ user_id: user.id, name, schedule, weekly_target: weeklyTarget }).execute();
   }
 
   refresh();

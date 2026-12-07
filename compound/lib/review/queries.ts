@@ -31,7 +31,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
   // Every habit, archived ones too: a habit archived last week still belongs in last week.
   const habitRows = await db
     .selectFrom("habits")
-    .select(["id", "name", "schedule", "created_at", "archived_at"])
+    .select(["id", "name", "schedule", "weekly_target", "created_at", "archived_at"])
     .where("user_id", "=", user.id)
     .orderBy("created_at")
     .execute();
@@ -131,6 +131,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       id: h.id,
       name: h.name,
       schedule: h.schedule,
+      weeklyTarget: h.weekly_target,
       createdOn: local(h.created_at),
       archivedOn: h.archived_at ? local(h.archived_at) : null,
       checkins: new Set(checkins.filter((c) => c.habit_id === h.id).map((c) => c.date)),
