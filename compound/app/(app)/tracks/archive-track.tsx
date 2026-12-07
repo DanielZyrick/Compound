@@ -4,12 +4,14 @@ import { useState, useTransition } from "react";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { setTrackArchived } from "./archive-actions";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 /** "Archive track", with a confirmation, at the bottom of a track's page. */
 export function ArchiveTrack({ trackId, title }: { trackId: string; title: string }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const focus = useInlineConfirm("archive-track", confirming ? trackId : null);
 
   return (
     <div className="flex flex-col gap-2">
@@ -18,7 +20,7 @@ export function ArchiveTrack({ trackId, title }: { trackId: string; title: strin
           <p className="text-sm">
             Archive <span className="font-medium">{title}</span>? It leaves Learn and Today; your progress is kept.
           </p>
-          <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+          <Button id={focus.cancelId(trackId)} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
           <Button
@@ -37,7 +39,13 @@ export function ArchiveTrack({ trackId, title }: { trackId: string; title: strin
           </Button>
         </div>
       ) : (
-        <Button variant="ghost" size="sm" className="self-start text-muted-foreground" onClick={() => setConfirming(true)}>
+        <Button
+          id={focus.askId(trackId)}
+          variant="ghost"
+          size="sm"
+          className="self-start text-muted-foreground"
+          onClick={() => setConfirming(true)}
+        >
           <Archive />
           Archive track
         </Button>

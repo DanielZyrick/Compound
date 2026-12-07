@@ -199,6 +199,10 @@ Rules:
 - An `aria-label` must start with (or contain) the visible text, for voice control. Where the visible text is a short form
   ("Mon 7", "Mar"), put the full name in an `sr-only` span and mark the visible text `aria-hidden` instead. Don't fade
   text with opacity, and keep `text-subtle` for large text only.
+- A link inside a sentence uses `inlineLink` (lib/utils.ts: underlined, WCAG 1.4.1); a link that stands alone needn't.
+- There are no dialogs: "Are you sure?" is inline, replacing the button that asked. `useInlineConfirm`
+  (components/use-inline-confirm.ts) moves focus to Cancel when it opens and back to that button when it's cancelled; use
+  it for any new one. A second test opens menus and these questions from the keyboard, scans them open, and checks focus.
 
 ## Security headers
 - `lib/security/headers.ts` builds them; `next.config.ts` sends them on every response (`poweredByHeader: false` too).

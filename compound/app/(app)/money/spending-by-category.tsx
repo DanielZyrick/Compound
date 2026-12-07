@@ -3,7 +3,7 @@ import { CategoryIcon } from "@/components/money/category-icon";
 import { formatMoney } from "@/lib/money/amount";
 import { budgetStatus, PACE_LABELS, totalBudget, type BudgetStatus } from "@/lib/money/budget";
 import type { MoneyCategory } from "@/lib/money/queries";
-import { cn } from "@/lib/utils";
+import { cn, inlineLink } from "@/lib/utils";
 
 const BAR_TONE: Record<BudgetStatus["tone"], string> = {
   ok: "bg-primary",
@@ -93,7 +93,7 @@ export function SpendingByCategory({
       {budgeted.length === 0 && (
         <p className="mt-3 text-xs text-muted-foreground">
           Want a limit?{" "}
-          <Link href="/money/categories" className="text-primary hover:underline">
+          <Link href="/money/categories" className={inlineLink}>
             Set a monthly budget
           </Link>{" "}
           on any expense category.

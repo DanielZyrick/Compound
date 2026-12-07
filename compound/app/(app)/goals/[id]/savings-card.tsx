@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { centsToInput, formatMoney } from "@/lib/money/amount";
 import { setGoalTarget } from "../actions";
+import { inlineLink } from "@/lib/utils";
 
 type Props = {
   goalId: string;
@@ -115,7 +116,7 @@ export function SavingsCard({ goalId, targetCents, savedCents, currency }: Props
         ) : (
           <>
             {formatMoney(targetCents - savedCents, currency)} to go. Add income on the{" "}
-            <Link href="/money?add=income#quick-add" className="text-primary underline underline-offset-2 hover:no-underline">
+            <Link href="/money?add=income#quick-add" className={inlineLink}>
               Money page
             </Link>{" "}
             and put it toward this goal.

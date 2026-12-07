@@ -85,7 +85,7 @@
   --accent-foreground: #1b1a17;
 
   --success: #2b7449; /* done and streaks: a lighter leaf green than the primary */
-  --destructive: #c2412d;
+  --destructive: #b33a27; /* 4.5:1 or more as text, also on its own 10% tint (destructive buttons) */
   --border: #e6e1d6;
   --input: #ddd7ca;
   --ring: #1d5c41;

@@ -11,6 +11,7 @@ import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "@/lib/validation/notes";
 import { deleteNote, saveNote } from "./actions";
 import { Paper, StickyNote } from "./sticky-note";
 import { useNotes } from "./use-notes";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 const ICON_BUTTON = "text-foreground/60 hover:bg-black/5 hover:text-foreground";
 
@@ -19,6 +20,7 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
   const { shown, error, toggleDone, togglePinned } = useNotes(notes);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const focus = useInlineConfirm("delete-note", confirming);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -43,7 +45,7 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
                 <p className="font-hand text-2xl leading-tight font-semibold break-words">Delete this note?</p>
                 <p className="mt-1 line-clamp-2 text-sm text-foreground/75">{note.title}</p>
                 <div className="mt-auto flex justify-end gap-2 pt-3">
-                  <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                  <Button id={focus.cancelId(note.id)} variant="ghost" size="sm" onClick={() => setConfirming(null)}>
                     Cancel
                   </Button>
                   <Button variant="destructive" size="sm" disabled={pending} onClick={() => remove(note.id)}>
@@ -77,6 +79,7 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
                       <Pencil />
                     </Button>
                     <Button
+                      id={focus.askId(note.id)}
                       variant="ghost"
                       size="icon-sm"
                       className={ICON_BUTTON}

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { CONTACT_LIMITS } from "@/lib/validation/contacts";
 import { deleteContact, saveContact } from "../actions";
 import { Touchpoints } from "./touchpoints";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 type Goal = { id: string; title: string };
 
@@ -32,6 +33,7 @@ export function ContactDetails({
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const focus = useInlineConfirm("delete-contact", confirming ? contact.id : null);
 
   if (editing) return <ContactForm contact={contact} goals={goals} onDone={() => setEditing(false)} />;
 
@@ -119,7 +121,7 @@ export function ContactDetails({
         {confirming ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm">Delete {contact.name}? This can&apos;t be undone.</p>
-            <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+            <Button id={focus.cancelId(contact.id)} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <Button
@@ -137,7 +139,13 @@ export function ContactDetails({
             </Button>
           </div>
         ) : (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirming(true)}>
+          <Button
+            id={focus.askId(contact.id)}
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            onClick={() => setConfirming(true)}
+          >
             <Trash2 />
             Delete contact
           </Button>

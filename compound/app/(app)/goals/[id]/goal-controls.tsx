@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addDays } from "@/lib/dates/calendar";
 import { archiveGoal, extendDeadline } from "../actions";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 /** Move the deadline later: offered when the goal is at risk. */
 export function ExtendDeadline({ goalId, deadline }: { goalId: string; deadline: string }) {
@@ -56,10 +57,11 @@ export function ExtendDeadline({ goalId, deadline }: { goalId: string; deadline:
 export function ArchiveGoal({ goalId }: { goalId: string }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const focus = useInlineConfirm("archive-goal", confirming ? goalId : null);
 
   if (!confirming) {
     return (
-      <Button variant="ghost" className="text-muted-foreground" onClick={() => setConfirming(true)}>
+      <Button id={focus.askId(goalId)} variant="ghost" className="text-muted-foreground" onClick={() => setConfirming(true)}>
         <Archive />
         Archive goal
       </Button>
@@ -80,7 +82,7 @@ export function ArchiveGoal({ goalId }: { goalId: string }) {
       >
         {pending ? "Archiving…" : "Archive"}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+      <Button id={focus.cancelId(goalId)} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
         Cancel
       </Button>
     </div>

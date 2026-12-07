@@ -14,6 +14,7 @@ import { formatShortDate } from "@/lib/dates/calendar";
 import type { CalendarDate, TrackLevel, TrackType } from "@/lib/db/types";
 import { setTrackArchived } from "./archive-actions";
 import { TrackBadges } from "./track-badges";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 type Track = {
   id: string;
@@ -33,6 +34,7 @@ export function TrackCard({ track, currentYear }: { track: Track; currentYear: s
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const focus = useInlineConfirm("archive-card", confirming ? track.id : null);
 
   return (
     <div className="relative">
@@ -77,6 +79,7 @@ export function TrackCard({ track, currentYear }: { track: Track; currentYear: s
       {/* Outside the link: a button can't sit inside one. */}
       <DropdownMenu>
         <DropdownMenuTrigger
+          id={focus.askId(track.id)}
           aria-label={`More for ${track.title}`}
           className="absolute top-3 right-2 grid size-8 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
@@ -99,7 +102,7 @@ export function TrackCard({ track, currentYear }: { track: Track; currentYear: s
           <p className="min-w-0 flex-1">
             Archive <span className="font-medium">{track.title}</span>? Your progress is kept.
           </p>
-          <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+          <Button id={focus.cancelId(track.id)} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
           <Button

@@ -6,6 +6,7 @@ import { getSchedule } from "@/lib/calendar/queries";
 import { blocksForDay, formatMinutes } from "@/lib/calendar/week";
 import type { CalendarDate } from "@/lib/db/types";
 import { DayEvents } from "../schedule/event-list";
+import { cn, inlineLink } from "@/lib/utils";
 
 /** Today's first lesson that isn't done yet, to suggest for a free block. */
 type NextLesson = { href: string } | null;
@@ -85,7 +86,7 @@ function ScheduleBody({
             {lesson && (
               <>
                 {" "}
-                <Link href={lesson.href} className="font-medium text-primary hover:underline">
+                <Link href={lesson.href} className={cn(inlineLink, "font-medium")}>
                   Good time for today&apos;s lesson
                 </Link>
               </>
@@ -102,7 +103,7 @@ export function Reconnect() {
   return (
     <p className="text-sm">
       <span className="text-destructive">Compound can&apos;t reach your calendar anymore.</span>{" "}
-      <a href="/api/calendar/connect" className="font-medium text-primary hover:underline">
+      <a href="/api/calendar/connect" className={cn(inlineLink, "font-medium")}>
         Reconnect Google Calendar
       </a>
     </p>

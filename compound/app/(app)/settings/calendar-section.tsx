@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CalendarDays } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { disconnectCalendar } from "./actions";
+import { useInlineConfirm } from "@/components/use-inline-confirm";
 
 // The message after coming back from Google (?calendar=...).
 const STATUS: Record<string, { text: string; ok: boolean }> = {
@@ -25,6 +26,7 @@ export function CalendarSection({
 }) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
+  const focus = useInlineConfirm("disconnect-calendar", confirming ? "google" : null);
   const message = status ? STATUS[status] : undefined;
   const connected = email !== undefined;
 
@@ -43,7 +45,7 @@ export function CalendarSection({
           </p>
           {confirming ? (
             <span className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+              <Button id={focus.cancelId("google")} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
                 Cancel
               </Button>
               <Button
@@ -61,7 +63,7 @@ export function CalendarSection({
               </Button>
             </span>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            <Button id={focus.askId("google")} variant="outline" size="sm" onClick={() => setConfirming(true)}>
               Disconnect
             </Button>
           )}
