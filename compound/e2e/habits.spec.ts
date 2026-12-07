@@ -38,6 +38,31 @@ test("habits can be added, and duplicate names are rejected", async ({ page, con
   await expect(page.getByRole("heading", { name: /Active/ })).toContainText("2");
 });
 
+test("a habit can be set to a number of times a week, and Today counts the week", async ({ page, context }) => {
+  await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }] });
+  await open(page, "/habits");
+
+  await page.getByRole("button", { name: "New habit" }).click();
+  await page.getByLabel("New habit").fill("Go for a run");
+  await page.getByRole("button", { name: "Times a week" }).click();
+  await page.getByRole("button", { name: "2 times a week" }).click();
+  await page.getByRole("button", { name: "Add habit" }).click();
+  await expect(page.getByText(/^Twice a week/)).toBeVisible();
+
+  // Today: any day counts toward the week, not a set day.
+  await open(page, "/today");
+  const run = page.getByRole("checkbox", { name: /Go for a run/ });
+  await expect(run).toContainText("0 of 2 this week");
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/today"));
+  await run.click();
+  await expect(run).toContainText("1 of 2 this week");
+  await saved;
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("checkbox", { name: /Go for a run/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox", { name: /Go for a run/ })).toContainText("1 of 2 this week");
+});
+
 test("a missed day can be filled in on the Habits page, but not a lesson's habit", async ({ page, context }) => {
   const user = await signInFreshUser(context, {
     habits: [{ name: "Gym" }, { name: "Learn: Python Foundations" }],

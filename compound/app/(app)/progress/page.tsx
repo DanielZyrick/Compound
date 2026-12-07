@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Flame, Trophy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
-import { describeSchedule } from "@/lib/dates/schedule";
+import { describeHabitSchedule } from "@/lib/habits/weekly";
 import { getProgress, type Progress } from "@/lib/progress/queries";
 import { CheckinGrid, GridLegend } from "./checkin-grid";
 
@@ -56,16 +56,16 @@ async function ProgressContent() {
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                     <div className="min-w-0">
                       <p className="line-clamp-2 font-medium break-words">{habit.name}</p>
-                      <p className="text-xs text-muted-foreground">{describeSchedule(habit.schedule)}</p>
+                      <p className="text-xs text-muted-foreground">{describeHabitSchedule(habit)}</p>
                     </div>
                     <div className="flex shrink-0 gap-4 text-sm tabular-nums">
                       <span className="flex items-center gap-1" title="Current streak">
                         <Flame className="size-4 fill-orange-400 text-orange-500" aria-hidden />
-                        {habit.current} <span className="text-muted-foreground">now</span>
+                        {habit.current} <span className="text-muted-foreground">{habit.unit === "week" ? "wk now" : "now"}</span>
                       </span>
                       <span className="flex items-center gap-1" title="Best streak">
                         <Trophy className="size-4 text-chart-3" aria-hidden />
-                        {habit.best} <span className="text-muted-foreground">best</span>
+                        {habit.best} <span className="text-muted-foreground">{habit.unit === "week" ? "wk best" : "best"}</span>
                       </span>
                     </div>
                   </div>

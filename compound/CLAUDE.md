@@ -77,7 +77,11 @@ Rules:
 - Streaks are calculated from habit_checkins, never stored. All go through `habitStreaks` (lib/habits/streaks.ts): days for
   set days, weeks (Monday to Sunday) for a weekly target (lib/habits/weekly.ts: `weekProgress`, `weeklyStreak`, `dueToday`).
   A weekly habit is never missed on a single day: the week strip, the Progress grid and Week in review show its days without a
-  check-in as off; this week only breaks its streak once it's over. Step 2 (the habit form, Today, Habits) is still to come.
+  check-in as off; this week only breaks its streak once it's over. The habit form offers "On set days | Times a week" (1-6; not on a track's
+  habit). Today and Habits show "2 of 3 this week" or "Done for the week" (`describeWeek`); Today's "N of M done" counts a
+  weekly habit only while `dueToday`, and `applyTick` is its optimistic update. Streaks in weeks show "wk" (`StreakBadge`,
+  components/streak-badge.tsx; `streakLabel` for screen readers); Progress's longest-streak tile counts day streaks only.
+  The demo's gym habit is 3 times a week.
 - Goal schedules (status, adjusted dates, buffer used) are calculated by pure functions in
   `lib/goals/schedule.ts`, never stored. The pace comes from the ORIGINAL plan's last
   planned_due, so extending a deadline really helps.

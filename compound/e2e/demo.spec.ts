@@ -16,7 +16,7 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("status").filter({ hasText: "You're exploring a demo" })).toBeVisible();
-  // "Read 10 pages" is due every day (the gym habit isn't, so it may not be on Today).
+  // "Read 10 pages" is due every day (the gym habit is 3 times a week, so it may be done for the week).
   await expect(page.getByRole("checkbox", { name: /Read 10 pages .* 8-day streak/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Launch my portfolio website/ }).first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Follow up" }).getByRole("link", { name: /Ana Reyes/ })).toBeVisible();

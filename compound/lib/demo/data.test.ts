@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates/calendar";
-import { currentStreak } from "@/lib/habits/streaks";
+import { habitStreaks } from "@/lib/habits/streaks";
 import { goalPlanSchema } from "@/lib/goals/plan";
 import { scheduleGoal } from "@/lib/goals/schedule";
 import { lessonSchema } from "@/lib/lessons/schema";
@@ -27,7 +27,7 @@ describe.each(TODAYS)("demoData on %s", (today) => {
   it("gives the habits live streaks, so Today and Habits look used", () => {
     const streak = (name: string) => {
       const habit = data.habits.find((h) => h.name.startsWith(name))!;
-      return currentStreak({ schedule: habit.schedule, checkins: habit.checkins, today });
+      return habitStreaks(habit, habit.checkins, today).current;
     };
     expect(streak("Read 10 pages")).toBe(8);
     expect(streak("Go to the gym")).toBeGreaterThan(0);

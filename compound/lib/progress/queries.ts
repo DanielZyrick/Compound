@@ -103,7 +103,10 @@ export async function getProgress(user: { id: string; timezone: string }) {
   const windowStart = addDays(today, -(GRID_DAYS - 1));
   const tracks = trackRows.map((t) => ({ ...t, doneDays: Number(t.doneDays) }));
   const multipleChoice = attemptRows.filter((a) => a.source === "auto");
-  const longest = habits.reduce<HabitProgress | null>((top, h) => (!top || h.current > top.current ? h : top), null);
+  // The tile says "days", so weekly habits (streaks in weeks) are left out.
+  const longest = habits
+    .filter((h) => h.unit === "day")
+    .reduce<HabitProgress | null>((top, h) => (!top || h.current > top.current ? h : top), null);
 
   return {
     habits,

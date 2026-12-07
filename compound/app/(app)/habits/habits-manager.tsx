@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Archive, ArchiveRestore, CircleCheck, Flame, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, CircleCheck, Pencil, Plus } from "lucide-react";
+import { StreakBadge } from "@/components/streak-badge";
 import { Button } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/dates/calendar";
-import { describeSchedule } from "@/lib/dates/schedule";
 import { FILL_IN_DAYS } from "@/lib/habits/fill-in";
 import type { ArchivedHabit, HabitOverview } from "@/lib/habits/queries";
+import { streakLabel } from "@/lib/habits/streaks";
+import { describeHabitSchedule, describeWeek } from "@/lib/habits/weekly";
 import { MAX_ACTIVE_HABITS } from "@/lib/validation/habits";
 import { setArchived } from "./actions";
 import { HabitForm } from "./habit-form";
@@ -103,7 +105,7 @@ export function HabitsManager({ active, archived, currentYear }: Props) {
                 <div className="min-w-0">
                   <p className="line-clamp-2 break-words text-muted-foreground">{habit.name}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                    {habit.streak}-day streak · best {habit.best} · {habit.total} {habit.total === 1 ? "day" : "days"} done ·
+                    {streakLabel(habit.streak, habit.unit)} · best {habit.best} · {habit.total} {habit.total === 1 ? "day" : "days"} done ·
                     archived {formatShortDate(habit.archivedOn, currentYear)}
                   </p>
                   {habit.finishedWith && (
@@ -146,7 +148,7 @@ function HabitCard({
   onEdit: () => void;
   onArchive: () => void;
 }) {
-  const { name, schedule, streak, totalCheckins } = habit;
+  const { name, streak, streakUnit, totalCheckins } = habit;
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border p-4">
@@ -154,19 +156,12 @@ function HabitCard({
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 font-medium break-words">{name}</p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {describeSchedule(schedule)} · {totalCheckins} {totalCheckins === 1 ? "check-in" : "check-ins"}
+            {describeHabitSchedule(habit)} · {totalCheckins} {totalCheckins === 1 ? "check-in" : "check-ins"}
           </p>
+          {habit.week && <p className="text-sm font-medium tabular-nums">{describeWeek(habit.week)}</p>}
         </div>
 
-        <span
-          className="flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums"
-          aria-label={`${streak}-day streak`}
-        >
-          <Flame
-            className={streak > 0 ? "size-4 fill-orange-400 text-orange-500" : "size-4 text-subtle"}
-          />
-          {streak}
-        </span>
+        <StreakBadge count={streak} unit={streakUnit} showZero />
 
         <div className="flex shrink-0">
           <Button variant="ghost" size="icon" onClick={onEdit} disabled={disabled} aria-label={`Edit ${name}`}>

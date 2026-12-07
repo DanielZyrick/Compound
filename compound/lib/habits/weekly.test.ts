@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bestWeeklyStreak, dueToday, weekProgress, weeklyStreak } from "./weekly";
+import {
+  applyTick,
+  bestWeeklyStreak,
+  describeHabitSchedule,
+  describeTarget,
+  describeWeek,
+  dueToday,
+  weekProgress,
+  weeklyStreak,
+} from "./weekly";
 
 // 2026-12-07 is a Monday; 2026-12-10 a Thursday; 2026-12-13 a Sunday.
 const set = (...dates: string[]) => new Set(dates);
@@ -75,5 +84,47 @@ describe("dueToday", () => {
     expect(dueToday(set("2026-12-07"), 2, "2026-12-10")).toBe(true);
     expect(dueToday(set("2026-12-07", "2026-12-08"), 2, "2026-12-10")).toBe(false);
     expect(dueToday(set("2026-12-07", "2026-12-10"), 2, "2026-12-10")).toBe(true);
+  });
+});
+
+describe("describeTarget and describeWeek", () => {
+  it("names the target", () => {
+    expect([1, 2, 3, 6].map(describeTarget)).toEqual(["Once a week", "Twice a week", "3 times a week", "6 times a week"]);
+  });
+
+  it("describes either kind of habit", () => {
+    expect(describeHabitSchedule({ schedule: [1, 3, 5], weeklyTarget: null })).toBe("Mon, Wed, Fri");
+    expect(describeHabitSchedule({ schedule: [0, 1, 2, 3, 4, 5, 6], weeklyTarget: 3 })).toBe("3 times a week");
+  });
+
+  it("says how the week is going", () => {
+    expect(describeWeek({ done: 1, target: 3, met: false, reachable: true })).toBe("1 of 3 this week");
+    expect(describeWeek({ done: 3, target: 3, met: true, reachable: true })).toBe("Done for the week");
+  });
+});
+
+describe("applyTick", () => {
+  const daily = { doneToday: false, streak: 4, week: null, dueToday: true };
+  const weekly = (done: number, streak = 2) => ({
+    doneToday: false,
+    streak,
+    week: { done, target: 3, met: done >= 3, reachable: true },
+    dueToday: done < 3,
+  });
+
+  it("moves a set-days streak by a day", () => {
+    expect(applyTick(daily, true)).toEqual({ ...daily, doneToday: true, streak: 5 });
+    expect(applyTick({ ...daily, doneToday: true }, false)).toEqual({ ...daily, streak: 3 });
+  });
+
+  it("counts a weekly tick toward the week, and the streak only when the target is crossed", () => {
+    expect(applyTick(weekly(1), true)).toMatchObject({ doneToday: true, streak: 2, week: { done: 2, met: false }, dueToday: true });
+    expect(applyTick(weekly(2), true)).toMatchObject({ streak: 3, week: { done: 3, met: true }, dueToday: true });
+    // Unticking today's third: back below the target.
+    expect(applyTick({ ...weekly(3, 3), doneToday: true }, false)).toMatchObject({ streak: 2, week: { done: 2, met: false }, dueToday: true });
+  });
+
+  it("does nothing when nothing changes", () => {
+    expect(applyTick(daily, false)).toBe(daily);
   });
 });

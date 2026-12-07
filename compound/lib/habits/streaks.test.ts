@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
-import { bestStreak, currentStreak, habitStreaks } from "./streaks";
+import { bestStreak, currentStreak, habitStreaks, streakLabel } from "./streaks";
 
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const MON_WED_FRI: Weekday[] = [1, 3, 5];
@@ -99,5 +99,12 @@ describe("habitStreaks", () => {
     const everyDay = [0, 1, 2, 3, 4, 5, 6] as const;
     expect(habitStreaks({ schedule: everyDay, weeklyTarget: null }, checkins, "2026-12-08")).toEqual({ current: 2, best: 2, unit: "day" });
     expect(habitStreaks({ schedule: everyDay, weeklyTarget: 2 }, checkins, "2026-12-08")).toEqual({ current: 2, best: 2, unit: "week" });
+  });
+});
+
+describe("streakLabel", () => {
+  it("names the unit", () => {
+    expect(streakLabel(4, "day")).toBe("4-day streak");
+    expect(streakLabel(2, "week")).toBe("2-week streak");
   });
 });

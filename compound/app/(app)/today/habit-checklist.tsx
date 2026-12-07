@@ -2,9 +2,11 @@
 
 import { startTransition, useOptimistic, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Check, Flame } from "lucide-react";
+import { BookOpen, Check } from "lucide-react";
+import { StreakBadge } from "@/components/streak-badge";
 import { describeSchedule } from "@/lib/dates/schedule";
 import type { TodayHabit } from "@/lib/habits/queries";
+import { applyTick, describeWeek } from "@/lib/habits/weekly";
 import type { WeekDay } from "@/lib/habits/week";
 import { cn } from "@/lib/utils";
 import { setCheckin } from "./actions";
@@ -17,11 +19,7 @@ type Toggle = { id: string; done: boolean };
 // optimistic change and the row goes back to how it was.
 export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; week: WeekDay[]; today: string }) {
   const [shown, applyToggle] = useOptimistic(habits, (state, { id, done }: Toggle) =>
-    state.map((h) =>
-      h.id === id && h.doneToday !== done
-        ? { ...h, doneToday: done, streak: h.streak + (done ? 1 : -1) }
-        : h,
-    ),
+    state.map((h) => (h.id === id ? applyTick(h, done) : h)),
   );
   const [failed, setFailed] = useState(false);
 
@@ -35,11 +33,20 @@ export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; 
     });
   }
 
-  const doneCount = shown.filter((h) => h.doneToday).length;
+  // A weekly habit whose target is met counts only if it's ticked today
+  // (lib/habits/weekly.ts `dueToday`), so "N of M" can still reach M.
+  const counted = shown.filter((h) => h.dueToday);
+  const doneCount = counted.filter((h) => h.doneToday).length;
+  const total = counted.length;
   // Keep today's mark in the week strip in step with the optimistic ticks.
   const shownWeek = week.map((day) =>
     day.date === today
-      ? { ...day, done: doneCount, due: shown.length, status: doneCount === shown.length ? "done" : doneCount > 0 ? "partial" : "pending" }
+      ? {
+          ...day,
+          done: doneCount,
+          due: total,
+          status: total === 0 ? "rest" : doneCount === total ? "done" : doneCount > 0 ? "partial" : "pending",
+        }
       : day,
   ) as WeekDay[];
 
@@ -50,20 +57,20 @@ export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; 
           Habits
         </h2>
         <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-          {doneCount} of {shown.length} done
+          {total === 0 ? "Nothing left today" : `${doneCount} of ${total} done`}
         </p>
       </div>
       <div
         role="progressbar"
         aria-label="Habits done today"
         aria-valuemin={0}
-        aria-valuemax={shown.length}
+        aria-valuemax={total}
         aria-valuenow={doneCount}
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"
       >
         <div
           className="h-full rounded-full bg-primary transition-[width] duration-300"
-          style={{ width: `${(doneCount / shown.length) * 100}%` }}
+          style={{ width: `${total === 0 ? 100 : (doneCount / total) * 100}%` }}
         />
       </div>
 
@@ -96,7 +103,7 @@ const rowClass =
   "flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function HabitRow({ habit, onToggle }: { habit: TodayHabit; onToggle: () => void }) {
-  const { name, schedule, doneToday, streak } = habit;
+  const { name, schedule, doneToday, streak, streakUnit, week } = habit;
 
   return (
     <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={rowClass}>
@@ -111,9 +118,9 @@ function HabitRow({ habit, onToggle }: { habit: TodayHabit; onToggle: () => void
         >
           {name}
         </span>
-        <span className="block text-xs text-muted-foreground">{describeSchedule(schedule)}</span>
+        <span className="block text-xs text-muted-foreground">{week ? describeWeek(week) : describeSchedule(schedule)}</span>
       </span>
-      <Streak days={streak} />
+      <StreakBadge count={streak} unit={streakUnit} />
     </button>
   );
 }
@@ -123,7 +130,7 @@ function HabitRow({ habit, onToggle }: { habit: TodayHabit; onToggle: () => void
  * (lib/tracks/complete.ts), so it isn't a checkbox. It opens the track instead.
  */
 function LessonHabitRow({ habit, trackId }: { habit: TodayHabit; trackId: string }) {
-  const { name, doneToday, streak } = habit;
+  const { name, doneToday, streak, streakUnit } = habit;
   return (
     <Link href={`/tracks/${trackId}`} className={rowClass}>
       {doneToday ? (
@@ -141,7 +148,7 @@ function LessonHabitRow({ habit, trackId }: { habit: TodayHabit; trackId: string
           {doneToday ? "Done: today's lesson is finished" : "Ticked when you finish today's lesson"}
         </span>
       </span>
-      <Streak days={streak} />
+      <StreakBadge count={streak} unit={streakUnit} />
     </Link>
   );
 }
@@ -159,12 +166,3 @@ function Tick({ done }: { done: boolean }) {
   );
 }
 
-function Streak({ days }: { days: number }) {
-  if (days === 0) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums" aria-label={`${days}-day streak`}>
-      <Flame className="size-4 fill-orange-400 text-orange-500" />
-      {days}
-    </span>
-  );
-}

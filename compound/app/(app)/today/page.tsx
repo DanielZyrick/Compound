@@ -94,9 +94,9 @@ async function TodayContent() {
 
       <div className="mt-6">
         <StatsPill
-          streak={Math.max(0, ...habits.map((h) => h.streak))}
-          habitsDone={habits.filter((h) => h.doneToday).length}
-          habitsDue={habits.length}
+          streak={Math.max(0, ...habits.filter((h) => h.streakUnit === "day").map((h) => h.streak))}
+          habitsDone={habits.filter((h) => h.dueToday && h.doneToday).length}
+          habitsDue={habits.filter((h) => h.dueToday).length}
           stepsThisWeek={stepsThisWeek}
           spentCents={spentToday}
           currency={user.currency}

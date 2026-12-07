@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/dates/calendar";
+import { describeSchedule } from "@/lib/dates/schedule";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { weekStart } from "./week";
 
@@ -85,4 +86,38 @@ export function bestWeeklyStreak({ checkins, target }: { checkins: ReadonlySet<C
  */
 export function dueToday(checkins: ReadonlySet<CalendarDate>, target: number, today: CalendarDate): boolean {
   return checkins.has(today) || !weekProgress(checkins, target, today).met;
+}
+
+/** "Once a week", "Twice a week", "3 times a week". */
+export function describeTarget(target: number): string {
+  if (target === 1) return "Once a week";
+  if (target === 2) return "Twice a week";
+  return `${target} times a week`;
+}
+
+/** How often a habit is: "Mon, Wed, Fri", "Every day", or "3 times a week". */
+export function describeHabitSchedule(habit: { schedule: readonly Weekday[]; weeklyTarget: number | null }): string {
+  return habit.weeklyTarget === null ? describeSchedule(habit.schedule) : describeTarget(habit.weeklyTarget);
+}
+
+/** Under a weekly habit on Today and Habits: "2 of 3 this week", or "Done for the week". */
+export function describeWeek(week: WeekProgress): string {
+  return week.met ? "Done for the week" : `${week.done} of ${week.target} this week`;
+}
+
+/** What Today shows for a habit, as far as ticking it changes. */
+export type TickState = { doneToday: boolean; streak: number; week: WeekProgress | null; dueToday: boolean };
+
+/**
+ * A habit as it looks right after ticking (or unticking) today, before the
+ * server answers: Today's optimistic update. A set-days streak moves by a day;
+ * a weekly streak only when the week crosses its target.
+ */
+export function applyTick<T extends TickState>(habit: T, done: boolean): T {
+  if (habit.doneToday === done) return habit;
+  if (!habit.week) return { ...habit, doneToday: done, streak: habit.streak + (done ? 1 : -1) };
+  const count = habit.week.done + (done ? 1 : -1);
+  const met = count >= habit.week.target;
+  const streak = habit.streak + (met && !habit.week.met ? 1 : !met && habit.week.met ? -1 : 0);
+  return { ...habit, doneToday: done, streak, week: { ...habit.week, done: count, met }, dueToday: done || !met };
 }

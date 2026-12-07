@@ -1,6 +1,7 @@
 import { addDays, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate, DailyMinutes, MoneyKind, Weekday } from "@/lib/db/types";
 import type { GoalPlan } from "@/lib/goals/plan";
+import { EVERY_DAY } from "@/lib/habits/weekly";
 import { bufferDaysFor, DEFAULT_BUFFER_PERCENT, plannedDueDates, workEndFor } from "@/lib/goals/schedule";
 import { demoLesson } from "@/lib/lessons/demo";
 import type { LessonContent } from "@/lib/lessons/schema";
@@ -19,10 +20,16 @@ export const DEMO_LIFETIME_HOURS = 24;
 /** At most this many new demo accounts per hour, across everyone. */
 export const DEMO_HOURLY_CAP = 50;
 
-const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const peso = (amount: number) => Math.round(amount * 100); // amounts are stored in cents
 
-export type DemoHabit = { name: string; schedule: Weekday[]; checkins: CalendarDate[]; linkedToTrack: boolean };
+export type DemoHabit = {
+  name: string;
+  schedule: Weekday[];
+  /** "N times a week, any days"; null: set days. */
+  weeklyTarget: number | null;
+  checkins: CalendarDate[];
+  linkedToTrack: boolean;
+};
 
 export type DemoData = ReturnType<typeof demoData>;
 
@@ -77,9 +84,11 @@ export function demoData(today: CalendarDate) {
 
   const habits: DemoHabit[] = [
     {
-      // Mon, Wed and Fri for three weeks, with one missed day two weeks ago.
+      // 3 times a week, any days: done Mon, Wed and Fri for three weeks, with
+      // one missed day, so one week fell short.
       name: "Go to the gym",
-      schedule: [1, 3, 5],
+      schedule: EVERY_DAY,
+      weeklyTarget: 3,
       checkins: datesBack(today, 21).filter((d, i, all) => {
         if (![1, 3, 5].includes(weekdayOf(d))) return false;
         const gymDays = all.filter((x) => [1, 3, 5].includes(weekdayOf(x)));
@@ -91,12 +100,14 @@ export function demoData(today: CalendarDate) {
       // Every day: a current streak of 8, a miss before it, and a patchy start.
       name: "Read 10 pages",
       schedule: EVERY_DAY,
+      weeklyTarget: null,
       checkins: datesBack(today, 20).filter((d) => ![ago(9), ago(13), ago(17)].includes(d)),
       linkedToTrack: false,
     },
     {
       name: `Learn: ${skillTrack.title}`.slice(0, 60),
       schedule: EVERY_DAY,
+      weeklyTarget: null,
       checkins: lessonDates,
       linkedToTrack: true,
     },

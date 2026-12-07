@@ -28,7 +28,9 @@ export function WeekHabits({ habits }: { habits: WeekReview["habits"] }) {
               {habit.due > 0 ? `${habit.done} of ${habit.due}` : habit.done > 0 ? `${habit.done} done` : "—"}
             </span>
             <span className="sr-only">
-              {habit.name}: done on {habit.done} of {habit.due} due days this week.
+              {habit.weeklyTarget
+                ? `${habit.name}: done ${habit.done} times, target ${habit.weeklyTarget} a week.`
+                : `${habit.name}: done on ${habit.done} of ${habit.due} due days this week.`}
             </span>
           </div>
         </li>

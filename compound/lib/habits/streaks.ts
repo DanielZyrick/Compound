@@ -93,3 +93,8 @@ export function habitStreaks(
     unit: "day",
   };
 }
+
+/** "4-day streak", "2-week streak": also the streak's name for screen readers. */
+export function streakLabel(count: number, unit: StreakUnit): string {
+  return `${count}-${unit} streak`;
+}

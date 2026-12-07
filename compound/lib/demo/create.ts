@@ -81,7 +81,7 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
     // Habits, created three weeks ago so their history counts.
     const habitRows = await trx
       .insertInto("habits")
-      .values(data.habits.map((h) => ({ user_id: userId, name: h.name, schedule: h.schedule })))
+      .values(data.habits.map((h) => ({ user_id: userId, name: h.name, schedule: h.schedule, weekly_target: h.weeklyTarget })))
       .returning(["id", "name"])
       .execute();
     const habitId = (name: string) => habitRows.find((h) => h.name === name)!.id;
