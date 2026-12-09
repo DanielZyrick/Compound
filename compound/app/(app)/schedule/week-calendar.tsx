@@ -289,7 +289,7 @@ function DayColumn({
         >
           Free · {formatMinutes(free.endMin - free.startMin)}
           {free.bottom - free.top >= 45 && (
-            <span className="block font-normal opacity-80">
+            <span className="block font-normal">
               {clockLabel(free.startMin)} – {clockLabel(free.endMin)}
             </span>
           )}
