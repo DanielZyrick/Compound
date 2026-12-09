@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerLanguage, indentEdit, indentUnit, newlineEdit, type CodeEdit } from "./code-editing";
+import { answerLanguage, fileMarker, indentEdit, indentUnit, newlineEdit, type CodeEdit } from "./code-editing";
 
 /** The text after an edit, with the selection marked by | characters. */
 function apply(value: string, edit: CodeEdit | null): string {
@@ -21,6 +21,21 @@ describe("answerLanguage", () => {
   it("is null for a prose answer, even one that names code", () => {
     expect(answerLanguage("Because `len` counts the characters.")).toBeNull();
     expect(answerLanguage("I'd ask what result they want in a month.")).toBeNull();
+  });
+});
+
+describe("fileMarker", () => {
+  const fence = "```";
+
+  it("names a file in the sample's language when the sample is several files", () => {
+    const python = `temperature.py:\n${fence}python\ndef f(c):\n    return c\n${fence}\nmain.py:\n${fence}python\nprint(f(1))\n${fence}`;
+    expect(fileMarker(python)).toBe("# main.py");
+    expect(fileMarker(`${fence}js\nexport const a = 1;\n${fence}\n${fence}js\nimport { a } from './a.js';\n${fence}`)).toBe("// main.js");
+  });
+
+  it("is null for one block or prose, where one box is enough", () => {
+    expect(fileMarker(`${fence}python\nprint(1)\n${fence}\nIt prints 1.`)).toBeNull();
+    expect(fileMarker("Because `len` counts the characters.")).toBeNull();
   });
 });
 

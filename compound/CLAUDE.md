@@ -181,6 +181,10 @@ Rules:
   look the same once shown (spaces collapse, backticks drop), and at most one code block in a sampleAnswer (one
   code box). Saved lessons are read with `lessonSchema` only, so old ones still open; a pick that looks exactly like
   the right answer counts as right (`isCorrectChoice`, used when grading and when showing the result).
+- Feedback on a code answer: `feedbackPrompt` tells the reviewer "The learner answered in a single <language> code box"
+  whenever the sample answer holds code (`answerLanguage`, the same test the page uses for showing the box), so an old
+  sample with two files or a sentence about the output is never required in full. Under the box, `fileMarker` adds a
+  note on such old lessons: put every file in the box, each starting with a comment such as `# main.py`.
 - A per-user daily limit on AI calls (`lib/ai/config.ts`), logged in ai_calls.
 - Demo mode: with no ANTHROPIC_API_KEY, or AI_DEMO_MODE=1, or for a demo user (users.is_demo), use labelled example content
   instead of calling Claude. The e2e tests always run in demo mode.

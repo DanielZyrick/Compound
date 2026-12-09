@@ -15,7 +15,7 @@ import { isDemoMode } from "@/lib/ai/config";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatLongDate, todayIn } from "@/lib/dates/calendar";
 import { isCorrectChoice } from "@/lib/lessons/choices";
-import { answerLanguage } from "@/lib/lessons/code-editing";
+import { answerLanguage, fileMarker } from "@/lib/lessons/code-editing";
 import { getLessonPage, getReflection, type LessonAttempt } from "@/lib/lessons/queries";
 import { canComplete, finishedTrack, isDayOpen, MAX_FEEDBACK_PER_EXERCISE, unlockDate } from "@/lib/lessons/rules";
 import type { LessonContent } from "@/lib/lessons/schema";
@@ -236,6 +236,7 @@ function LessonBody({
               code={questionCode(exercise)}
               hint={exercise.hint}
               answerLanguage={language}
+              fileMarker={fileMarker(exercise.sampleAnswer)}
               // Feedback and answers can hold code blocks, which are coloured
               // on the server and handed to the exercise ready to show.
               attempts={mine.map((a) => ({

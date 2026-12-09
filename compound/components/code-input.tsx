@@ -10,6 +10,8 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   language: string;
+  /** On an older lesson whose sample is several files: a comment that names one, e.g. "# main.py" (fileMarker). */
+  fileMarker?: string | null;
   disabled?: boolean;
   maxLength?: number;
   className?: string;
@@ -23,10 +25,11 @@ type Props = {
  * Tab would trap keyboard users inside the box, so Escape lets the next Tab
  * leave it (the note under the box says so).
  */
-export function CodeInput({ id, value, onChange, language, disabled, maxLength, className }: Props) {
+export function CodeInput({ id, value, onChange, language, fileMarker = null, disabled, maxLength, className }: Props) {
   const escaped = useRef(false);
   const unit = indentUnit(language);
   const hintId = `${id}-keys`;
+  const filesId = `${id}-files`;
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     // Leave the keys alone while an input method (e.g. for Japanese) is composing.
@@ -70,7 +73,7 @@ export function CodeInput({ id, value, onChange, language, disabled, maxLength, 
           disabled={disabled}
           maxLength={maxLength}
           placeholder="Type your code…"
-          aria-describedby={hintId}
+          aria-describedby={fileMarker ? `${filesId} ${hintId}` : hintId}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -81,8 +84,14 @@ export function CodeInput({ id, value, onChange, language, disabled, maxLength, 
           className="block field-sizing-content max-h-96 min-h-32 w-full resize-y overflow-auto bg-[#1b1a17] p-4 font-mono text-[13px] leading-relaxed text-[#e6edf3] caret-white outline-none placeholder:text-white/35 disabled:opacity-60"
         />
       </div>
+      {fileMarker && (
+        <p id={filesId} className="mt-1.5 text-xs text-muted-foreground">
+          Several files? Put them all here, each starting with a comment that names it, like{" "}
+          <code className="rounded bg-muted px-1 py-0.5 font-mono">{fileMarker}</code>.
+        </p>
+      )}
       {/* Only useful with a keyboard, so it's hidden on touch screens. */}
-      <p id={hintId}className="mt-1.5 text-xs text-muted-foreground [@media(pointer:coarse)]:hidden">
+      <p id={hintId} className="mt-1.5 text-xs text-muted-foreground [@media(pointer:coarse)]:hidden">
         Tab indents. To leave the box with the keyboard, press Esc, then Tab.
       </p>
     </div>

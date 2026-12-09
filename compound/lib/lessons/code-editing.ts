@@ -17,6 +17,22 @@ export function answerLanguage(sampleAnswer: string): string | null {
   return block?.type === "code" ? block.language : null;
 }
 
+/**
+ * Older lessons may have a sample answer split into several files, while the
+ * learner gets one code box. Then this is the comment that names a file, such
+ * as `# main.py`, for a note under the box; null when the sample is one block.
+ */
+export function fileMarker(sampleAnswer: string): string | null {
+  const blocks = parseRich(sampleAnswer).filter((part) => part.type === "code");
+  if (blocks.length < 2 || blocks[0].type !== "code") return null;
+  const language = blocks[0].language.trim().toLowerCase();
+  if (/^(py|python)$/.test(language)) return "# main.py";
+  if (/^(ts|typescript)$/.test(language)) return "// main.ts";
+  if (/^(sql)$/.test(language)) return "-- query.sql";
+  if (/^(sh|bash|shell)$/.test(language)) return "# script.sh";
+  return "// main.js";
+}
+
 /** One level of indentation: four spaces in Python, two elsewhere. */
 export function indentUnit(language: string): string {
   return /^(py|python)$/i.test(language.trim()) ? "    " : "  ";

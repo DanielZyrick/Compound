@@ -62,6 +62,17 @@ const PYTHON_QUESTION = {
   reference: fenced("python", "long_words = []\nfor word in words:\n    if len(word) > 3:\n        long_words.append(word)"),
 } as const;
 
+// An older lesson's sample answer: two files and a sentence, though the learner
+// only gets one code box. A learner once was marked down for not writing two files.
+const TEMPERATURE_QUESTION = {
+  type: "skill",
+  level: "beginner",
+  question:
+    "In a file `temperature.py`, write `celsius_to_fahrenheit(c)`, which returns `c * 9 / 5 + 32`. Then, in `main.py`, import it and print the result for 100. What does it print?",
+  code: null,
+  reference: `temperature.py:\n${fenced("python", "def celsius_to_fahrenheit(c):\n    return c * 9 / 5 + 32")}\nmain.py:\n${fenced("python", "from temperature import celsius_to_fahrenheit\n\nprint(celsius_to_fahrenheit(100))")}\nIt prints 212.0, because / always gives a float in Python.`,
+} as const;
+
 const SQL_QUESTION = {
   type: "skill",
   level: "beginner",
@@ -112,6 +123,24 @@ export const FEEDBACK_CASES: FeedbackCase[] = [
   },
   // Python and SQL.
   { id: "py-comprehension", group: "correct", ...PYTHON_QUESTION, expected: true, answer: "long_words = [w for w in words if len(w) > 3]" },
+  // Two files in the one code box, and no sentence about what it prints: still correct.
+  {
+    id: "py-two-files-one-box",
+    group: "correct",
+    ...TEMPERATURE_QUESTION,
+    expected: true,
+    answer:
+      "# temperature.py\ndef celsius_to_fahrenheit(c):\n    return c * 9 / 5 + 32\n\n# main.py\nfrom temperature import celsius_to_fahrenheit\n\nprint(celsius_to_fahrenheit(100))",
+  },
+  // The same, with `add` where `import` belongs: a real mistake.
+  {
+    id: "py-import-typo",
+    group: "wrong",
+    ...TEMPERATURE_QUESTION,
+    expected: false,
+    answer:
+      "def celsius_to_fahrenheit(c):\n    return c * 9 / 5 + 32\n\nfrom temperature add celsius_to_fahrenheit\n\nprint(celsius_to_fahrenheit(100))",
+  },
   { id: "py-greater-or-equal", group: "wrong", ...PYTHON_QUESTION, expected: false, answer: "long_words = [w for w in words if len(w) >= 3]" },
   {
     id: "py-system-message",
@@ -198,9 +227,12 @@ export function checkFeedback(raw: unknown, testCase: FeedbackCase): FeedbackRes
       }
     }
   }
-  // A code answer's better version is code, written as a fenced block.
-  if (answerLanguage(testCase.reference) !== null && !parseRich(betterVersion).some((part) => part.type === "code")) {
-    formatNotes.push("better version of a code answer isn't a code block");
+  // A code answer's better version is code, written as one fenced block: the
+  // learner had one code box, so the better version should fit in it too.
+  if (answerLanguage(testCase.reference) !== null) {
+    const blocks = parseRich(betterVersion).filter((part) => part.type === "code").length;
+    if (blocks === 0) formatNotes.push("better version of a code answer isn't a code block");
+    if (blocks > 1) formatNotes.push(`better version is ${blocks} code blocks, more than one code box holds`);
   }
   const format: FeedbackResult = { check: "format", passed: formatNotes.length === 0, notes: formatNotes };
 

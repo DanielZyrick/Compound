@@ -155,6 +155,8 @@ export type OpenProps = {
   hint: string | null;
   /** Set when the answer is code: it is typed in a code box, in this language. */
   answerLanguage?: string | null;
+  /** An older lesson whose sample is several files: how to name a file in the one box (fileMarker). */
+  fileMarker?: string | null;
   attempts: OpenAttempt[];
   remaining: number;
   /** Revealed by the server after the first attempt, already rendered. */
@@ -172,6 +174,7 @@ export function OpenExercise({
   code,
   hint,
   answerLanguage = null,
+  fileMarker = null,
   attempts,
   remaining,
   sampleAnswer,
@@ -241,7 +244,7 @@ export function OpenExercise({
             Your answer
           </Label>
           {answerLanguage ? (
-            <CodeInput id={id} value={answer} onChange={setAnswer} language={answerLanguage} maxLength={2000} disabled={pending} />
+            <CodeInput id={id} value={answer} onChange={setAnswer} language={answerLanguage} fileMarker={fileMarker} maxLength={2000} disabled={pending} />
           ) : (
             <Textarea
               id={id}

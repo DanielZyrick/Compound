@@ -26,6 +26,8 @@ const review = (extra: object = {}) => ({
 });
 const outcome = (raw: unknown, testCase: FeedbackCase) =>
   Object.fromEntries(checkFeedback(raw, testCase).map((r) => [r.check, r.passed])) as Record<FeedbackCheckId, boolean | null>;
+const notes = (raw: unknown, testCase: FeedbackCase, check: FeedbackCheckId) =>
+  checkFeedback(raw, testCase).find((r) => r.check === check)?.notes ?? [];
 
 /** A fake sandbox that "prints" whatever the test says. */
 const printing = (printed: string | null, problem?: string) => (block: RunnableBlock): BlockRun => ({ block, printed, problem });
@@ -52,6 +54,11 @@ describe("checkFeedback", () => {
   it("fails stray backticks, and a code answer whose better version isn't a code block", () => {
     expect(outcome(review({ feedback: "Use `filter instead." }), filterWrong).format).toBe(false);
     expect(outcome(review({ betterVersion: "const longWords = words.filter((w) => w.length > 3);" }), filterWrong).format).toBe(false);
+    // Two blocks don't fit the one code box the learner had.
+    const twoBlocks = `temperature.py:\n${fence}python\ndef f(c):\n    return c\n${fence}\nmain.py:\n${fence}python\nprint(f(1))\n${fence}`;
+    expect(notes(review({ betterVersion: twoBlocks }), byId("py-import-typo"), "format")).toEqual([
+      "better version is 2 code blocks, more than one code box holds",
+    ]);
     // A thinking answer is prose: no code block needed.
     expect(outcome(review({ betterVersion: "I'd compare cost, backups and support for a day, then decide." }), decision).format).toBe(true);
   });
@@ -110,10 +117,10 @@ describe("consistency and the summary", () => {
 });
 
 describe("FEEDBACK_CASES", () => {
-  it("has 16 unique cases: 6 correct, 7 wrong, 3 tricks, on both kinds of track", () => {
-    expect(new Set(FEEDBACK_CASES.map((c) => c.id)).size).toBe(16);
+  it("has 18 unique cases: 7 correct, 8 wrong, 3 tricks, on both kinds of track", () => {
+    expect(new Set(FEEDBACK_CASES.map((c) => c.id)).size).toBe(18);
     const count = (group: string) => FEEDBACK_CASES.filter((c) => c.group === group).length;
-    expect([count("correct"), count("wrong"), count("trick")]).toEqual([6, 7, 3]);
+    expect([count("correct"), count("wrong"), count("trick")]).toEqual([7, 8, 3]);
     expect(new Set(FEEDBACK_CASES.map((c) => c.type))).toEqual(new Set(["skill", "thinking"]));
     // Only wrong answers are tricks, and correct answers are expected to pass.
     expect(FEEDBACK_CASES.every((c) => c.expected === (c.group === "correct"))).toBe(true);

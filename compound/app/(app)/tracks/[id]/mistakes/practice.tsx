@@ -1,7 +1,7 @@
 import { CodeBlock } from "@/components/code-block";
 import { RichText } from "@/components/rich-text";
 import { isCorrectChoice } from "@/lib/lessons/choices";
-import { answerLanguage } from "@/lib/lessons/code-editing";
+import { answerLanguage, fileMarker } from "@/lib/lessons/code-editing";
 import { formatShortDate } from "@/lib/dates/calendar";
 import { MAX_PRACTICE_PER_MISTAKE } from "@/lib/mistakes/practice";
 import type { PracticeRow, StagedMistake } from "@/lib/mistakes/queries";
@@ -98,6 +98,7 @@ function PracticeExercise({ row, label }: { row: PracticeRow; label: string }) {
       code={code}
       hint={exercise.hint}
       answerLanguage={language}
+      fileMarker={fileMarker(exercise.sampleAnswer)}
       attempts={
         row.answered && row.answer !== null
           ? [

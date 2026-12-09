@@ -70,6 +70,15 @@ describe("prompts", () => {
     expect(prompt).toContain("<reference>R</reference>");
   });
 
+  it("tells the reviewer when the learner had a code box, even for an older sample with two files", () => {
+    const fence = "```";
+    const twoFiles = `temperature.py:\n${fence}python\ndef f(c):\n    return c\n${fence}\nmain.py:\n${fence}python\nprint(f(1))\n${fence}\nIt prints 1.`;
+    const coded = feedbackPrompt({ type: "skill", level: "beginner", question: "Q?", reference: twoFiles, answer: "print(1)" });
+    expect(coded).toContain("The learner answered in a single python code box.");
+    const prose = feedbackPrompt({ type: "skill", level: "beginner", question: "Q?", reference: "A sentence.", answer: "A" });
+    expect(prose).not.toContain("code box");
+  });
+
   it("includes earlier days only when there are some", () => {
     const base = { trackTitle: "SQL", topic: "SQL", type: "skill" as const, level: "beginner" as const, dayNumber: 1, totalDays: 7, dayTitle: "SELECT", daySummary: "Read data." };
     expect(lessonPrompt({ ...base, earlierDays: [] })).not.toContain("<earlier_days>");
