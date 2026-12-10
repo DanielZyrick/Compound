@@ -146,6 +146,13 @@ Rules:
   transactions.category_id is `on delete restrict`; everything else cascades from users.
 - There is no /explore page: AI-recommended tracks are "Recommended for you" on Learn (see /profile above).
 
+## Installing (PWA)
+- Compound can be installed ("Add to Home Screen" / Install app) and opens full screen on Today. `app/manifest.ts`
+  (served at /manifest.webmanifest; public because the proxy skips paths with a dot), icons in `public/icon-192.png`,
+  `icon-512.png`, `icon-maskable-512.png` and `app/apple-icon.png` (the logo mark on the paper colour, drawn once with
+  sharp; redraw them if the logo changes), `appleWebApp` and `viewport.themeColor` in `app/layout.tsx`. No service
+  worker yet. `e2e/install.spec.ts` checks the manifest, icons and head tags.
+
 ## Track types
 - skill — lessons with exercises that have right or better answers
   (e.g., English, Python). AI feedback checks correctness and explains mistakes.

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Caveat, Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -29,6 +29,14 @@ export const metadata: Metadata = {
   // Pages set their own name, e.g. "Habits" becomes "Habits · Compound".
   title: { default: "Compound", template: "%s · Compound" },
   description: "Small daily steps, compounding growth: habits, daily lessons and goals in one place.",
+  // Added to an iPhone's home screen, it opens full screen under this name.
+  // The manifest (app/manifest.ts) and icon (app/apple-icon.png) are picked up by file name.
+  appleWebApp: { title: "Compound", statusBarStyle: "default" },
+};
+
+// The browser bar and, once installed, the status bar take the paper colour.
+export const viewport: Viewport = {
+  themeColor: "#fbfaf6",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -4,7 +4,7 @@
 
 Compound is a web app for getting 1% better every day. You track daily habits, follow short AI-generated learning tracks picked for you, break big goals into steps you can take today, keep in touch with the people in your network, see your Google Calendar next to it all, jot down quick notes, and write down every peso you spend.
 
-**Live:** [compound-nine-chi.vercel.app](https://compound-nine-chi.vercel.app). Press **Try the demo** to look around a sample account with three weeks of data, no sign-in needed.
+**Live:** [compound-nine-chi.vercel.app](https://compound-nine-chi.vercel.app). Press **Try the demo** to look around a sample account with three weeks of data, no sign-in needed. On a phone, **Add to Home Screen** installs it as an app that opens full screen on Today.
 
 > This is my portfolio project, built in small, deployable steps.
 
