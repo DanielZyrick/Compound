@@ -187,6 +187,11 @@ const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
  * Only what's visible is checked: closed menus and dialogs aren't.
  */
 export async function expectAccessible(page: Page, name: string) {
+  // Scan a still page: text in a menu that's fading in or out is briefly faint and
+  // fails contrast. Endless animations (loading pulses) are left out, or this would wait forever.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze();
   const describe = (v: (typeof violations)[number]) =>
     `${v.id} (${v.impact}): ${v.help}: ${v.nodes
