@@ -102,8 +102,7 @@ export function RemindersSection({
         <DeviceControls device={device} pending={pending} onTurnOn={turnOn} onTurnOff={turnOff} />
       </div>
 
-      {/* Keyed by the saved hour, so it shows the new one when turning on a device sets 8 PM. */}
-      <HourForm key={String(reminderHour)} initial={reminderHour} />
+      <HourForm initial={reminderHour} />
 
       {endpoints.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
@@ -191,6 +190,13 @@ function HourForm({ initial }: { initial: number | null }) {
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const current = initial === null ? "off" : String(initial);
+  // When the saved hour changes (this form saved it, or turning on a device set 8 PM),
+  // show it, keeping any "Saved" message. Adjusted during render, as React's docs suggest.
+  const [shown, setShown] = useState(current);
+  if (shown !== current) {
+    setShown(current);
+    setHour(current);
+  }
 
   return (
     <form
