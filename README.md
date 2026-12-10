@@ -25,9 +25,9 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 
 ## Screenshots
 
-| A lesson: code, its real output, and a diagram | Answering in the code box |
+| A lesson: code, its real output, and a diagram | Python running in the browser |
 | --- | --- |
-| ![A lesson on map and filter: a code example with its expected output, and a diagram comparing the two methods](docs/screenshots/lesson.png) | ![An exercise answered in the dark code box, with indented JavaScript](docs/screenshots/lesson-answer.png) |
+| ![A lesson on map and filter: a code example with its expected output, and a diagram comparing the two methods](docs/screenshots/lesson.png) | ![A Python example after pressing Run: it printed 16, and a tick says it matches the expected output](docs/screenshots/lesson-run.png) |
 | **A goal that's slipping** | **Money for the month** |
 | ![A goal page with its savings, progress and adjusted dates](docs/screenshots/goal.png) | ![The Money page with the add form and monthly totals](docs/screenshots/money.png) |
 | **Recommended for you** | **About you, with "fill in from your resume"** |
@@ -36,8 +36,10 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | ![A contact page: follow-up date, last contacted, where you met, notes and touchpoints](docs/screenshots/contact.png) | ![The Schedule page: a week grid of calendar events, with each day's load under its date](docs/screenshots/schedule.png) |
 | **Sticky notes** | **Habits, with the last week to fill in** |
 | ![The Notes page: a board of coloured sticky notes, one pinned](docs/screenshots/notes.png) | ![The Habits page: each habit with streaks and a row of the last seven days](docs/screenshots/habits.png) |
-| **Week in review** | **Landing page** |
-| ![Week in review: a sentence about the week, a dot for each day showed up, four numbers compared with last week, and each habit's week](docs/screenshots/review.png) | ![The landing page](docs/screenshots/landing.png) |
+| **Week in review** | **Answering in the code box** |
+| ![Week in review: a sentence about the week, a dot for each day showed up, four numbers compared with last week, and each habit's week](docs/screenshots/review.png) | ![An exercise answered in the dark code box, with indented JavaScript](docs/screenshots/lesson-answer.png) |
+| **Landing page** | |
+| ![The landing page](docs/screenshots/landing.png) | |
 
 <p>
   <img src="docs/screenshots/today-phone.png" alt="Today on a phone" width="260">
