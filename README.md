@@ -179,11 +179,12 @@ rm .env.migrate-main
 
 ### End-to-end tests
 
-The 55 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day and a times-a-week habit), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
+The 57 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day and a times-a-week habit), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, reminders, installing the app, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
 
 - **refuse to run** unless `DATABASE_URL` points at the host in `E2E_DB_HOST`, so they can't touch production;
 - force AI **demo mode** (`AI_DEMO_MODE=1`), so they never spend API credits;
 - use a **demo calendar** (`CALENDAR_DEMO_MODE=1`), so they never call Google;
+- never send a **notification** (`PUSH_DEMO_MODE=1`);
 - use your installed **Microsoft Edge**, so no browser download is needed.
 
 **A local test database (recommended).** Against Neon every query crosses the internet, so a full run takes 12 to 50 minutes and slow steps can miss their timeouts. With PostgreSQL on your machine it takes about 6 minutes, and Neon's dev branch is left alone. CI does the same with its own Postgres.
@@ -332,6 +333,8 @@ Migrations add to the schema before the code that uses it ships. A migration tha
 | `AI_DEMO_MODE` | Optional. `1` uses example content instead of calling Claude |
 | `CALENDAR_TOKEN_KEY` | Optional. Encrypts Google Calendar tokens (32 bytes, base64); without it, Calendar isn't offered |
 | `CALENDAR_DEMO_MODE` | End-to-end tests only. `1` uses a demo calendar instead of calling Google |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Turn on reminder notifications (Settings → Reminders). Generate a pair with `npx web-push generate-vapid-keys`; the subject is a `mailto:` address or the site's URL |
+| `PUSH_DEMO_MODE` | End-to-end tests only. `1` never sends a notification |
 | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Turns on error tracking with Sentry; without it nothing is sent |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Optional, on Vercel. Uploads source maps at build time, so errors show the real file and line |
 | `E2E_DB_HOST` | End-to-end tests only: the dev database host they're allowed to use |

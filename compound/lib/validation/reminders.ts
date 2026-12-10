@@ -1,0 +1,42 @@
+import { z } from "zod";
+
+// What the browser sends when a device turns on notifications (PushSubscription.toJSON()),
+// and the reminder hour from Settings.
+
+/**
+ * The push services browsers use: Chrome (Google), Firefox (Mozilla), Safari (Apple)
+ * and Edge on Windows (Microsoft). The server sends each reminder to the device's
+ * endpoint, so only these hosts are accepted: any other address would let someone
+ * make the server send requests wherever they like.
+ */
+export function isPushServiceUrl(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return false;
+  const host = url.hostname;
+  return (
+    host === "fcm.googleapis.com" ||
+    host === "updates.push.services.mozilla.com" ||
+    host === "web.push.apple.com" ||
+    host.endsWith(".notify.windows.com")
+  );
+}
+
+// Keys are base64url: p256dh is a 65-byte public key (87 characters), auth 16 bytes (22).
+const base64url = (max: number) => z.string().max(max).regex(/^[A-Za-z0-9_-]+={0,2}$/);
+
+const SUBSCRIPTION_ERROR = "This browser sent a notification address Compound can't use.";
+
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.string().max(2000).refine(isPushServiceUrl, { error: SUBSCRIPTION_ERROR }),
+  keys: z.object({ p256dh: base64url(200), auth: base64url(100) }, { error: SUBSCRIPTION_ERROR }),
+});
+
+/** The hour (0-23, the user's timezone) to remind them, or null for off. */
+export const reminderHourSchema = z.object({
+  hour: z.union([z.null(), z.int().min(0).max(23)], { error: "Choose a time." }),
+});

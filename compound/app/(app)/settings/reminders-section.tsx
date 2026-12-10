@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { Bell, BellOff, Check, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { hourLabel, REMINDER_HOURS } from "@/lib/reminders/due";
+import { sendTestReminder, setReminderHour, turnOffDevice, turnOnDevice } from "./actions";
+
+// Settings → Reminders: turn notifications on for this device (a service
+// worker, public/sw.js, plus a push subscription saved on the server), pick the
+// hour, and send a test. Each device is turned on separately.
+
+/** This device: still checking, can't do notifications, blocked in the browser, off, or on. */
+type DeviceState = "checking" | "unsupported" | "needs-home-screen" | "blocked" | "off" | "on";
+
+const SELECT =
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+export function RemindersSection({
+  publicKey,
+  reminderHour,
+  endpoints,
+}: {
+  /** The server's VAPID public key, which the browser needs to subscribe. */
+  publicKey: string;
+  reminderHour: number | null;
+  /** The push addresses of the devices this account turned on. */
+  endpoints: string[];
+}) {
+  const [device, setDevice] = useState<DeviceState>("checking");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  // What this browser can do, and whether it's one of the account's devices.
+  useEffect(() => {
+    let cancelled = false;
+    deviceState(endpoints).then((state) => !cancelled && setDevice(state));
+    return () => {
+      cancelled = true;
+    };
+  }, [endpoints]);
+
+  function run(action: () => Promise<string[] | void>, done?: string) {
+    setErrors([]);
+    setNotice(null);
+    startTransition(async () => {
+      try {
+        const problems = (await action()) ?? [];
+        setErrors(problems);
+        if (problems.length === 0 && done) setNotice(done);
+      } catch {
+        setErrors(["That didn't work on this device. Please try again."]);
+      }
+    });
+  }
+
+  const turnOn = () =>
+    run(async () => {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setDevice(permission === "denied" ? "blocked" : "off");
+        return;
+      }
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const subscription =
+        (await registration.pushManager.getSubscription()) ??
+        (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64Url(publicKey) }));
+      const result = await turnOnDevice(subscription.toJSON());
+      if (result.errors.length === 0) setDevice("on");
+      return result.errors;
+    }, "Notifications are on for this device.");
+
+  const turnOff = () =>
+    run(async () => {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const result = await turnOffDevice({ endpoint: subscription.endpoint });
+        if (result.errors.length) return result.errors;
+        await subscription.unsubscribe();
+      }
+      setDevice("off");
+    }, "Notifications are off for this device.");
+
+  const test = () =>
+    run(async () => {
+      const result = await sendTestReminder();
+      return result.errors;
+    }, "Test sent. It should appear in a few seconds.");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        A notification at the time you pick if habits are still left that day. Nothing is sent once you&apos;re done.
+      </p>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">This device</p>
+        <DeviceControls device={device} pending={pending} onTurnOn={turnOn} onTurnOff={turnOff} />
+      </div>
+
+      {/* Keyed by the saved hour, so it shows the new one when turning on a device sets 8 PM. */}
+      <HourForm key={String(reminderHour)} initial={reminderHour} />
+
+      {endpoints.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" disabled={pending} onClick={test}>
+            <Send />
+            Send a test
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            On for {endpoints.length === 1 ? "1 device" : `${endpoints.length} devices`}.
+          </p>
+        </div>
+      )}
+
+      {errors.length > 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.join(" ")}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="flex items-center gap-1 text-sm text-success">
+          <Check className="size-4" />
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DeviceControls({
+  device,
+  pending,
+  onTurnOn,
+  onTurnOff,
+}: {
+  device: DeviceState;
+  pending: boolean;
+  onTurnOn: () => void;
+  onTurnOff: () => void;
+}) {
+  switch (device) {
+    case "checking":
+      return <p className="text-sm text-muted-foreground">Checking this browser…</p>;
+    case "needs-home-screen":
+      return (
+        <p className="text-sm text-muted-foreground">
+          On iPhone and iPad, add Compound to your Home Screen first (Share, then Add to Home Screen), and open it from
+          there.
+        </p>
+      );
+    case "unsupported":
+      return <p className="text-sm text-muted-foreground">This browser can&apos;t show notifications.</p>;
+    case "blocked":
+      return (
+        <p className="text-sm text-muted-foreground">
+          Notifications are blocked for Compound in this browser. Allow them in the site settings (the icon next to the
+          address), then come back here.
+        </p>
+      );
+    case "on":
+      return (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex items-center gap-2 text-sm">
+            <Bell className="size-4 text-success" aria-hidden />
+            Notifications are on
+          </p>
+          <Button variant="outline" size="sm" disabled={pending} onClick={onTurnOff}>
+            <BellOff />
+            Turn off
+          </Button>
+        </div>
+      );
+    case "off":
+      return (
+        <Button variant="outline" className="self-start" disabled={pending} onClick={onTurnOn}>
+          <Bell />
+          {pending ? "Turning on…" : "Turn on notifications"}
+        </Button>
+      );
+  }
+}
+
+function HourForm({ initial }: { initial: number | null }) {
+  const [hour, setHour] = useState(initial === null ? "off" : String(initial));
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const current = initial === null ? "off" : String(initial);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setErrors([]);
+        setSaved(false);
+        startTransition(async () => {
+          const result = await setReminderHour({ hour: hour === "off" ? null : Number(hour) });
+          setErrors(result.errors);
+          setSaved(result.errors.length === 0);
+        });
+      }}
+      className="flex flex-col gap-2"
+    >
+      <Label htmlFor="reminder-hour">Remind me at</Label>
+      <div className="flex gap-2">
+        <select
+          id="reminder-hour"
+          value={hour}
+          onChange={(e) => {
+            setHour(e.target.value);
+            setSaved(false);
+          }}
+          className={SELECT}
+        >
+          <option value="off">Off, on every device</option>
+          {REMINDER_HOURS.map((h) => (
+            <option key={h} value={h}>
+              {hourLabel(h)}
+            </option>
+          ))}
+        </select>
+        <Button type="submit" variant="outline" disabled={pending || hour === current} className="h-10">
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">In your timezone. Turning on the first device sets 8 PM.</p>
+      {errors.length > 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.join(" ")}
+        </p>
+      )}
+      {saved && (
+        <p role="status" className="flex items-center gap-1 text-sm text-success">
+          <Check className="size-4" />
+          Saved
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Whether this browser can do notifications, and whether it's already on for this account. */
+async function deviceState(endpoints: string[]): Promise<DeviceState> {
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!supported) {
+    // iPhone and iPad only offer notifications to apps added to the Home Screen.
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    return apple && !window.matchMedia("(display-mode: standalone)").matches ? "needs-home-screen" : "unsupported";
+  }
+  if (Notification.permission === "denied") return "blocked";
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = await registration?.pushManager.getSubscription();
+  return subscription && endpoints.includes(subscription.endpoint) ? "on" : "off";
+}
+
+/** The VAPID public key (base64url text) as the bytes pushManager.subscribe wants. */
+function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
+  const base64 = (text + "=".repeat((4 - (text.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}

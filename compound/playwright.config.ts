@@ -49,6 +49,7 @@ export default defineConfig({
       AUTH_TRUST_HOST: "true", // next start is a production server on localhost
       AI_DEMO_MODE: "1", // never call the AI from tests
       CALENDAR_DEMO_MODE: "1", // never call Google Calendar from tests
+      PUSH_DEMO_MODE: "1", // never send real notifications from tests
     },
   },
 });

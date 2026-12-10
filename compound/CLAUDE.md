@@ -29,8 +29,11 @@ This is my portfolio project. I am the developer; you are my pair programmer.
 
 ## Database tables
 Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `index.ts`).
-- users (id, email, name, image, timezone, currency, created_at, onboarded_at, is_demo)
-  — is_demo: a "Try the demo" account (see Pages: Try the demo)
+- users (id, email, name, image, timezone, currency, created_at, onboarded_at, is_demo, reminder_hour, reminded_on)
+  — is_demo: a "Try the demo" account (see Pages: Try the demo). reminder_hour: 0-23 in the user's timezone, null = off;
+  reminded_on: the local date of the last reminder (see Reminders)
+- push_subscriptions (id, user_id, endpoint unique, p256dh, auth, created_at) — a device that turned notifications on;
+  one owner per endpoint, at most 10 per user (`MAX_DEVICES`), dropped when the push service says 404/410
 - focus_areas (id, user_id, goal, custom_label, description, created_at) — chosen during
   onboarding: career, business, faith, health, or custom
 - habits (id, user_id, name, schedule, weekly_target nullable, created_at, archived_at) — weekly_target: "N times a week,
@@ -137,7 +140,7 @@ Rules:
   the AI (runAiTask) or Google (lib/calendar); old demos (24 h) are deleted whenever a demo starts, at most 50 start
   per hour (?error=CredentialsSignin&code=demo_busy), and a banner on every page offers "Sign in to start your
   own", which deletes the demo account at once.
-- /settings — display name, About you link, Google Calendar connect/disconnect (/api/calendar/connect and /callback, state cookie, lib/calendar), timezone, currency, sign out. CALENDAR_DEMO_MODE=1 (e2e) never calls Google.
+- /settings — display name, About you link, Reminders after Google Calendar (see Reminders), Google Calendar connect/disconnect (/api/calendar/connect and /callback, state cookie, lib/calendar), timezone, currency, sign out. CALENDAR_DEMO_MODE=1 (e2e) never calls Google.
   "Your data" (hidden for demo users): "Download my data" (GET /api/account/export: one JSON file; rows from
   `loadExportRows` in lib/account/queries.ts with every column listed so tokens never leak, shaped by the pure
   `buildExport` in lib/account/export.ts: no internal ids, money as amount + cents) and "Delete my account" (type
@@ -151,7 +154,19 @@ Rules:
   (served at /manifest.webmanifest; public because the proxy skips paths with a dot), icons in `public/icon-192.png`,
   `icon-512.png`, `icon-maskable-512.png` and `app/apple-icon.png` (the logo mark on the paper colour, drawn once with
   sharp; redraw them if the logo changes), `appleWebApp` and `viewport.themeColor` in `app/layout.tsx`. No service
-  worker yet. `e2e/install.spec.ts` checks the manifest, icons and head tags.
+  worker for caching (public/sw.js only shows notifications). `e2e/install.spec.ts` checks the manifest, icons and head tags.
+
+## Reminders (notifications)
+- Settings → Reminders (app/(app)/settings/reminders-section.tsx, hidden for demo users): "Turn on notifications" registers
+  `public/sw.js` (shows the message, opens a same-site page on tap, nothing else) and saves the browser's push subscription
+  (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test".
+  iPhone/iPad need the app on the Home Screen first; the section says so.
+- Sending: `web-push` 4 (ESM, no types of its own: `types/web-push.d.ts`), keys VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /
+  VAPID_SUBJECT (`pushKeys`, lib/reminders/push.ts; without them Settings says "not set up"). PUSH_DEMO_MODE=1 (e2e, CI)
+  sends nothing. The endpoint must be a browser push service (`isPushServiceUrl`, lib/validation/reminders.ts), so the
+  server can't be made to send requests elsewhere. `sendToUser` (lib/reminders/queries.ts) forgets devices that are gone.
+- When and what: `reminderDue` and `reminderMessage` (lib/reminders/due.ts, pure and tested): once a day from the chosen
+  hour, up to 3 hours late (`REMINDER_WINDOW_HOURS`), only if habits due today aren't done.
 
 ## Track types
 - skill — lessons with exercises that have right or better answers

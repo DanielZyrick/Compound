@@ -7,8 +7,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { signOutAction } from "@/lib/auth/actions";
 import { getConnection } from "@/lib/calendar/google";
+import { isPushDemo, pushKeys } from "@/lib/reminders/push";
+import { listDeviceEndpoints } from "@/lib/reminders/queries";
 import { CalendarSection } from "./calendar-section";
 import { DataSection } from "./data-section";
+import { RemindersSection } from "./reminders-section";
 import { CurrencyForm, DisplayNameForm, TimezoneForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -27,8 +30,14 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
 
 async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   const user = await requireOnboardedUser();
-  const [calendar, params] = await Promise.all([getConnection(user), searchParams]);
+  const [calendar, params, endpoints] = await Promise.all([
+    getConnection(user),
+    searchParams,
+    user.is_demo ? [] : listDeviceEndpoints(user.id),
+  ]);
   const displayName = user.name ?? user.email;
+  // Demo mode (e2e) has no real keys; the page still shows, but a browser can't subscribe.
+  const pushPublicKey = pushKeys()?.publicKey ?? (isPushDemo() ? "" : null);
 
   return (
     <div className="mt-8 flex flex-col gap-6">
@@ -67,6 +76,17 @@ async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "s
           status={typeof params.calendar === "string" ? params.calendar : null}
         />
       </Section>
+
+      {/* Demo accounts last a day and never get notifications. */}
+      {!user.is_demo && (
+        <Section title="Reminders">
+          {pushPublicKey === null ? (
+            <p className="text-sm text-muted-foreground">Reminders aren&apos;t set up on this server yet.</p>
+          ) : (
+            <RemindersSection publicKey={pushPublicKey} reminderHour={user.reminder_hour} endpoints={endpoints} />
+          )}
+        </Section>
+      )}
 
       <Section title="Time">
         <TimezoneForm initial={user.timezone} />

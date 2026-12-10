@@ -1,0 +1,51 @@
+﻿import { expect, test } from "@playwright/test";
+import { alerts, changeUntilEnabled, db, open, signInFreshUser } from "./support";
+
+// Settings → Reminders. The test server runs with PUSH_DEMO_MODE=1, so nothing
+// is really sent. A real push subscription needs the browser's push service,
+// which a headless browser doesn't have, so the device is saved directly.
+
+test("reminders: pick the hour, see your devices, send a test", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  // Without permission a headless browser reports notifications as blocked.
+  await context.grantPermissions(["notifications"]);
+  await open(page, "/settings");
+
+  const section = page.getByRole("region", { name: "Reminders" });
+  await expect(section.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
+  // No device yet: no test button.
+  await expect(section.getByRole("button", { name: "Send a test" })).toHaveCount(0);
+
+  // Pick 7 PM, and it's kept.
+  const hour = section.getByLabel("Remind me at");
+  const save = section.getByRole("button", { name: "Save" });
+  await changeUntilEnabled(async () => void (await hour.selectOption({ label: "7 PM" })), save);
+  await save.click();
+  await expect(section.getByRole("status")).toHaveText("Saved");
+  await page.reload();
+  await expect(section.getByLabel("Remind me at")).toHaveValue("19");
+  const saved = await db.selectFrom("users").select("reminder_hour").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(saved.reminder_hour).toBe(19);
+
+  // A device this account turned on (as the browser would have saved it).
+  await db
+    .insertInto("push_subscriptions")
+    .values({ user_id: user.id, endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${user.id}`, p256dh: "B".repeat(87), auth: "A".repeat(22) })
+    .execute();
+  await open(page, "/settings");
+  await expect(section.getByText("On for 1 device.")).toBeVisible();
+  // This browser isn't that device, so it can still be turned on here.
+  await expect(section.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
+
+  await section.getByRole("button", { name: "Send a test" }).click();
+  await expect(section.getByRole("status")).toContainText("Test sent");
+  await expect(alerts(page)).toHaveCount(0);
+
+  // Off, on every device.
+  await changeUntilEnabled(async () => void (await section.getByLabel("Remind me at").selectOption({ label: "Off, on every device" })), save);
+  await save.click();
+  // "Test sent" is still showing too.
+  await expect(section.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  const off = await db.selectFrom("users").select("reminder_hour").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(off.reminder_hour).toBeNull();
+});

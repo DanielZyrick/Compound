@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { isPushServiceUrl, pushSubscriptionSchema, reminderHourSchema } from "./reminders";
+
+const keys = { p256dh: "B".repeat(87), auth: "a1_-".repeat(5) + "AA" };
+
+describe("isPushServiceUrl", () => {
+  it("accepts the browsers' push services", () => {
+    expect(isPushServiceUrl("https://fcm.googleapis.com/fcm/send/abc:def")).toBe(true);
+    expect(isPushServiceUrl("https://updates.push.services.mozilla.com/wpush/v2/abc")).toBe(true);
+    expect(isPushServiceUrl("https://web.push.apple.com/QGx3abc")).toBe(true);
+    expect(isPushServiceUrl("https://wns2-par02p.notify.windows.com/w/?token=abc")).toBe(true);
+  });
+
+  it("refuses anywhere else, so the server can't be pointed at other addresses", () => {
+    expect(isPushServiceUrl("https://example.com/push")).toBe(false);
+    expect(isPushServiceUrl("https://localhost/api/account/export")).toBe(false);
+    expect(isPushServiceUrl("https://169.254.169.254/latest/meta-data")).toBe(false);
+    expect(isPushServiceUrl("https://fcm.googleapis.com.evil.example/x")).toBe(false);
+    expect(isPushServiceUrl("https://evilnotify.windows.com/x")).toBe(false);
+  });
+
+  it("refuses plain http, other ports, passwords and non-URLs", () => {
+    expect(isPushServiceUrl("http://fcm.googleapis.com/fcm/send/abc")).toBe(false);
+    expect(isPushServiceUrl("https://fcm.googleapis.com:8443/fcm/send/abc")).toBe(false);
+    expect(isPushServiceUrl("https://user:pw@fcm.googleapis.com/fcm/send/abc")).toBe(false);
+    expect(isPushServiceUrl("not a url")).toBe(false);
+  });
+});
+
+describe("pushSubscriptionSchema", () => {
+  it("accepts what a browser sends", () => {
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", expirationTime: null, keys };
+    expect(pushSubscriptionSchema.parse(sub)).toEqual({ endpoint: sub.endpoint, keys });
+  });
+
+  it("refuses keys that aren't base64url, or are far too long", () => {
+    const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+    expect(pushSubscriptionSchema.safeParse({ endpoint, keys: { ...keys, auth: "not base64!" } }).success).toBe(false);
+    expect(pushSubscriptionSchema.safeParse({ endpoint, keys: { ...keys, p256dh: "A".repeat(500) } }).success).toBe(false);
+    expect(pushSubscriptionSchema.safeParse({ endpoint }).success).toBe(false);
+  });
+});
+
+describe("reminderHourSchema", () => {
+  it("takes an hour from 0 to 23, or null for off", () => {
+    expect(reminderHourSchema.parse({ hour: 20 })).toEqual({ hour: 20 });
+    expect(reminderHourSchema.parse({ hour: null })).toEqual({ hour: null });
+    expect(reminderHourSchema.safeParse({ hour: 24 }).success).toBe(false);
+    expect(reminderHourSchema.safeParse({ hour: 8.5 }).success).toBe(false);
+    expect(reminderHourSchema.safeParse({ hour: "20" }).success).toBe(false);
+  });
+});

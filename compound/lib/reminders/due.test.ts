@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { hourLabel, localHour, REMINDER_HOURS, reminderDue, reminderMessage } from "./due";
+
+// 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
+const at = (iso: string) => new Date(iso);
+const manila = (reminderHour: number | null, remindedOn: string | null = null) => ({
+  timezone: "Asia/Manila",
+  reminderHour,
+  remindedOn,
+});
+
+describe("localHour", () => {
+  it("reads the hour in the user's timezone, 0 to 23", () => {
+    expect(localHour("Asia/Manila", at("2026-12-10T12:30:00Z"))).toBe(20);
+    expect(localHour("Asia/Manila", at("2026-12-10T16:00:00Z"))).toBe(0); // midnight is 0, not 24
+    expect(localHour("America/New_York", at("2026-12-10T12:30:00Z"))).toBe(7);
+  });
+});
+
+describe("reminderDue", () => {
+  it("is due from the chosen hour, for today's local date", () => {
+    expect(reminderDue(manila(20), at("2026-12-10T12:00:00Z"))).toBe("2026-12-10");
+    expect(reminderDue(manila(20), at("2026-12-10T12:59:00Z"))).toBe("2026-12-10");
+  });
+
+  it("isn't due before the hour", () => {
+    expect(reminderDue(manila(20), at("2026-12-10T11:59:00Z"))).toBeNull();
+  });
+
+  it("still goes out if the check runs late, but not hours later", () => {
+    expect(reminderDue(manila(20), at("2026-12-10T14:30:00Z"))).toBe("2026-12-10"); // 10:30 PM
+    expect(reminderDue(manila(20), at("2026-12-10T15:00:00Z"))).toBeNull(); // 11 PM
+  });
+
+  it("is sent once a day", () => {
+    expect(reminderDue(manila(20, "2026-12-10"), at("2026-12-10T12:30:00Z"))).toBeNull();
+    expect(reminderDue(manila(20, "2026-12-09"), at("2026-12-10T12:30:00Z"))).toBe("2026-12-10");
+  });
+
+  it("uses the local date, not the server's: 6 AM in Manila is still the day before in UTC", () => {
+    expect(reminderDue(manila(6), at("2026-12-09T22:15:00Z"))).toBe("2026-12-10");
+  });
+
+  it("never runs past midnight into the next day", () => {
+    // 11 PM reminder; at 12:30 AM the hour (0) is before 23 on the new day.
+    expect(reminderDue(manila(23), at("2026-12-10T16:30:00Z"))).toBeNull();
+  });
+
+  it("is off when no hour is set", () => {
+    expect(reminderDue(manila(null), at("2026-12-10T12:30:00Z"))).toBeNull();
+  });
+});
+
+describe("reminderMessage", () => {
+  const habit = (name: string, doneToday = false, dueToday = true) => ({ name, doneToday, dueToday });
+
+  it("lists the habits still to do", () => {
+    expect(reminderMessage([habit("Read"), habit("Gym", true)])).toEqual({ title: "1 habit left today", body: "Read" });
+    expect(reminderMessage([habit("Read"), habit("Gym")])).toEqual({ title: "2 habits left today", body: "Read and Gym" });
+    expect(reminderMessage([habit("Read"), habit("Gym"), habit("Pray")])?.body).toBe("Read, Gym and Pray");
+  });
+
+  it("names three and counts the rest", () => {
+    const five = ["A", "B", "C", "D", "E"].map((n) => habit(n));
+    expect(reminderMessage(five)).toEqual({ title: "5 habits left today", body: "A, B, C and 2 more" });
+  });
+
+  it("leaves out a weekly habit whose week is done", () => {
+    expect(reminderMessage([habit("Gym", false, false), habit("Read")])?.body).toBe("Read");
+  });
+
+  it("sends nothing when everything is done", () => {
+    expect(reminderMessage([habit("Read", true)])).toBeNull();
+    expect(reminderMessage([])).toBeNull();
+  });
+});
+
+describe("hourLabel", () => {
+  it("reads like a clock", () => {
+    expect(hourLabel(5)).toBe("5 AM");
+    expect(hourLabel(12)).toBe("12 PM");
+    expect(hourLabel(20)).toBe("8 PM");
+    expect(hourLabel(0)).toBe("12 AM");
+  });
+
+  it("offers 5 AM to 11 PM", () => {
+    expect(REMINDER_HOURS[0]).toBe(5);
+    expect(REMINDER_HOURS.at(-1)).toBe(23);
+  });
+});

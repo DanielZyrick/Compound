@@ -71,6 +71,7 @@ jobs:
       MODEL_SMART: ci-dummy
       AI_DEMO_MODE: "1"
       CALENDAR_DEMO_MODE: "1"
+      PUSH_DEMO_MODE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

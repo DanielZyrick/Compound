@@ -6,6 +6,9 @@ import { deleteAccount } from "@/lib/account/queries";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { disconnect } from "@/lib/calendar/google";
 import { db } from "@/lib/db";
+import { isPushDemo, pushKeys } from "@/lib/reminders/push";
+import { removeDevice, saveDevice, sendToUser } from "@/lib/reminders/queries";
+import { pushSubscriptionSchema, reminderHourSchema } from "@/lib/validation/reminders";
 import {
   currencySettingSchema,
   deleteAccountSchema,
@@ -64,6 +67,64 @@ export async function disconnectCalendar(): Promise<SettingsResult> {
   await disconnect(user);
   refresh();
   return { errors: [] };
+}
+
+const DEMO_REMINDERS = "Reminders aren't available in the demo.";
+const NOT_SET_UP = "Reminders aren't set up on this server yet.";
+
+/**
+ * Turns notifications on for this device: saves the browser's push subscription
+ * (only a real browser push service is accepted, lib/validation/reminders.ts).
+ * The first device also turns reminders on, at 8 PM.
+ */
+export async function turnOnDevice(input: unknown): Promise<SettingsResult> {
+  const user = await requireOnboardedUser();
+  if (user.is_demo) return { errors: [DEMO_REMINDERS] };
+  if (!pushKeys() && !isPushDemo()) return { errors: [NOT_SET_UP] };
+  const parsed = pushSubscriptionSchema.safeParse(input);
+  if (!parsed.success) return { errors: messages(parsed.error.issues) };
+
+  const { endpoint, keys } = parsed.data;
+  await saveDevice(user.id, { endpoint, p256dh: keys.p256dh, auth: keys.auth });
+  refresh();
+  return { errors: [] };
+}
+
+/** Turns notifications off for this device (the browser has already unsubscribed). */
+export async function turnOffDevice(input: unknown): Promise<SettingsResult> {
+  const user = await requireOnboardedUser();
+  const parsed = pushSubscriptionSchema.pick({ endpoint: true }).safeParse(input);
+  if (!parsed.success) return { errors: messages(parsed.error.issues) };
+
+  await removeDevice(user.id, parsed.data.endpoint);
+  refresh();
+  return { errors: [] };
+}
+
+/** The hour to remind the user (their timezone), or null for off on every device. */
+export async function setReminderHour(input: unknown): Promise<SettingsResult> {
+  const user = await requireOnboardedUser();
+  if (user.is_demo) return { errors: [DEMO_REMINDERS] };
+  const parsed = reminderHourSchema.safeParse(input);
+  if (!parsed.success) return { errors: messages(parsed.error.issues) };
+
+  await db.updateTable("users").set({ reminder_hour: parsed.data.hour }).where("id", "=", user.id).execute();
+  refresh();
+  return { errors: [] };
+}
+
+/** "Send a test": a notification to every device the user turned on, right now. */
+export async function sendTestReminder(): Promise<SettingsResult & { sent?: number }> {
+  const user = await requireOnboardedUser();
+  if (user.is_demo) return { errors: [DEMO_REMINDERS] };
+  const { sent, devices } = await sendToUser(user.id, {
+    title: "Reminders are on",
+    body: "This is how Compound will remind you when habits are left.",
+    url: "/settings",
+  });
+  if (devices === 0) return { errors: ["Turn on notifications on a device first."] };
+  if (sent === 0) return { errors: ["The test didn't go through. Turn notifications off and on again on this device."] };
+  return { errors: [], sent };
 }
 
 /**

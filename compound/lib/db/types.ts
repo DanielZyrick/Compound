@@ -28,6 +28,10 @@ export interface UsersTable {
   currency: ColumnType<string, string | undefined, string>; // ISO code, e.g. "PHP"
   // A throwaway "Try the demo" account: never calls the AI or Google, deleted after 24 hours.
   is_demo: ColumnType<boolean, boolean | undefined, boolean>;
+  // Reminders (lib/reminders): the hour (0-23, user's timezone) to send one, or null for off,
+  // and the user's local date of the last one sent.
+  reminder_hour: ColumnType<number | null, number | null | undefined, number | null>;
+  reminded_on: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
 }
 
 export interface FocusAreasTable {
@@ -316,8 +320,19 @@ export interface CalendarConnectionsTable {
   connected_at: CreatedAt;
 }
 
+/** A device that turned on notifications (lib/reminders/push.ts). */
+export interface PushSubscriptionsTable {
+  id: Generated<string>;
+  user_id: string;
+  endpoint: string; // the push service's address for this device
+  p256dh: string; // the device's public key (base64url), to encrypt messages for it
+  auth: string; // the device's auth secret (base64url)
+  created_at: CreatedAt;
+}
+
 export interface Database {
   users: UsersTable;
+  push_subscriptions: PushSubscriptionsTable;
   focus_areas: FocusAreasTable;
   habits: HabitsTable;
   habit_checkins: HabitCheckinsTable;
