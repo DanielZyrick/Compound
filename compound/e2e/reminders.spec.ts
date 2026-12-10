@@ -1,5 +1,8 @@
 ﻿import { expect, test } from "@playwright/test";
-import { alerts, changeUntilEnabled, db, open, signInFreshUser } from "./support";
+import { alerts, changeUntilEnabled, db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
+
+/** The test server's CRON_SECRET (playwright.config.ts), a dummy. */
+const CRON_SECRET = "e2e-cron-secret";
 
 // Settings → Reminders. The test server runs with PUSH_DEMO_MODE=1, so nothing
 // is really sent. A real push subscription needs the browser's push service,
@@ -48,4 +51,39 @@ test("reminders: pick the hour, see your devices, send a test", async ({ page, c
   await expect(section.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   const off = await db.selectFrom("users").select("reminder_hour").where("id", "=", user.id).executeTakeFirstOrThrow();
   expect(off.reminder_hour).toBeNull();
+});
+
+test("the hourly check reminds you when your hour comes, once a day, and only when asked with the secret", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }, { name: "Walk" }] });
+  // Remind at the hour it is now where the test user lives, with a device turned on.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TEST_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  await db.updateTable("users").set({ reminder_hour: hour, reminded_on: null }).where("id", "=", user.id).execute();
+  await db
+    .insertInto("push_subscriptions")
+    .values({ user_id: user.id, endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${user.id}`, p256dh: "B".repeat(87), auth: "A".repeat(22) })
+    .execute();
+  // One habit is already done today.
+  const walk = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Walk").executeTakeFirstOrThrow();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
+  await db.insertInto("habit_checkins").values({ habit_id: walk.id, date: today }).execute();
+
+  const url = `/api/reminders/send?user=${user.id}`;
+  // Without the secret, or with a wrong one, nothing runs.
+  expect((await page.request.post(url)).status()).toBe(401);
+  expect((await page.request.post(url, { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
+
+  const check = async () => {
+    const response = await page.request.post(url, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  const first = await check();
+  expect(first).toMatchObject({ due: 1, sent: 1 });
+  expect(first.messages).toEqual([{ userId: user.id, title: "1 habit left today", body: "Read 10 pages" }]);
+
+  // The next check the same day sends nothing.
+  const second = await check();
+  expect(second).toMatchObject({ due: 0, sent: 0, messages: [] });
+  const after = await db.selectFrom("users").select("reminded_on").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(after.reminded_on).toBe(today);
 });

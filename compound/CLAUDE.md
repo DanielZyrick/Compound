@@ -167,6 +167,12 @@ Rules:
   server can't be made to send requests elsewhere. `sendToUser` (lib/reminders/queries.ts) forgets devices that are gone.
 - When and what: `reminderDue` and `reminderMessage` (lib/reminders/due.ts, pure and tested): once a day from the chosen
   hour, up to 3 hours late (`REMINDER_WINDOW_HOURS`), only if habits due today aren't done.
+- The hourly check: `.github/workflows/reminders.yml` (cron at :07, also "Run workflow" by hand) POSTs to
+  `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant time; no CRON_SECRET → 503).
+  Vercel's free plan only schedules once a day, hence GitHub. `sendDueReminders` (lib/reminders/send.ts) claims each
+  user's day (`reminded_on`, updated only if different) before sending, so overlapping runs can't send twice. Skips demo
+  and un-onboarded users and users with no device. The workflow never prints the response (public logs). In demo mode only,
+  `?user=<id>` limits the check to one account (the e2e tests run side by side).
 
 ## Track types
 - skill — lessons with exercises that have right or better answers

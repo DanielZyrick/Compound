@@ -50,6 +50,7 @@ export default defineConfig({
       AI_DEMO_MODE: "1", // never call the AI from tests
       CALENDAR_DEMO_MODE: "1", // never call Google Calendar from tests
       PUSH_DEMO_MODE: "1", // never send real notifications from tests
+      CRON_SECRET: "e2e-cron-secret", // a dummy, for calling the reminder check (e2e/reminders.spec.ts)
     },
   },
 });
