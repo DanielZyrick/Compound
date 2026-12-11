@@ -153,12 +153,18 @@ Rules:
 - Compound can be installed ("Add to Home Screen" / Install app) and opens full screen on Today. `app/manifest.ts`
   (served at /manifest.webmanifest; public because the proxy skips paths with a dot), icons in `public/icon-192.png`,
   `icon-512.png`, `icon-maskable-512.png` and `app/apple-icon.png` (the logo mark on the paper colour, drawn once with
-  sharp; redraw them if the logo changes), `appleWebApp` and `viewport.themeColor` in `app/layout.tsx`. No service
-  worker for caching (public/sw.js only shows notifications). `e2e/install.spec.ts` checks the manifest, icons and head tags.
+  sharp; redraw them if the logo changes), `appleWebApp` and `viewport.themeColor` in `app/layout.tsx`. `e2e/install.spec.ts` checks the manifest, icons and head tags.
+- Offline Today: `public/sw.js` is registered on every signed-in page in production (`ServiceWorkerSetup`,
+  components/offline/service-worker.tsx; never in dev). Each online load of /today saves a copy, plus the /_next/static/ files
+  its HTML names (older ones are dropped), in the cache `compound-offline-v1`. Network first always: the copy and
+  `public/offline.html` (any other page) are used only when a request fails. `OfflineNotice` (same file) shows a strip while
+  `navigator.onLine` is false. `ForgetSavedToday` (components/offline/forget-saved-today.tsx) deletes the saved Today on / and
+  /login, where every sign-out ends; keep its cache name in step with sw.js. The privacy page mentions it.
+  `e2e/offline.spec.ts`.
 
 ## Reminders (notifications)
 - Settings → Reminders (app/(app)/settings/reminders-section.tsx, hidden for demo users): "Turn on notifications" registers
-  `public/sw.js` (shows the message, opens a same-site page on tap, nothing else) and saves the browser's push subscription
+  `public/sw.js` (shows the message, opens a same-site page on tap; also Offline Today, see Installing) and saves the browser's push subscription
   (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test".
   iPhone/iPad need the app on the Home Screen first; the section says so.
 - Sending: `web-push` 4 (ESM, no types of its own: `types/web-push.d.ts`), keys VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /

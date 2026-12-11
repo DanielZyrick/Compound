@@ -7,7 +7,7 @@ import { inlineLink } from "@/lib/utils";
 export const metadata: Metadata = { title: "Privacy" };
 
 const CONTACT = "daniel.gayao7@gmail.com";
-const UPDATED = "October 29, 2026";
+const UPDATED = "December 11, 2026";
 
 // Fully static, and public in proxy.ts: Google's sign-in setup links here.
 export default function PrivacyPage() {
@@ -106,10 +106,14 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2>Cookies</h2>
+          <h2>Cookies and your device</h2>
           <p>
             One essential cookie keeps you signed in. It&apos;s encrypted and contains only your account ID, name and
             email.
+          </p>
+          <p className="mt-2">
+            So you can still see it without a connection, your browser keeps a copy of the last Today page you opened,
+            on your device only. It&apos;s deleted when you sign out.
           </p>
         </section>
 

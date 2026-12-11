@@ -4,7 +4,7 @@
 
 Compound is a web app for getting 1% better every day. You track daily habits, follow short AI-generated learning tracks picked for you, break big goals into steps you can take today, keep in touch with the people in your network, see your Google Calendar next to it all, jot down quick notes, and write down every peso you spend.
 
-**Live:** [compound-nine-chi.vercel.app](https://compound-nine-chi.vercel.app). Press **Try the demo** to look around a sample account with three weeks of data, no sign-in needed. On a phone, **Add to Home Screen** installs it as an app that opens full screen on Today.
+**Live:** [compound-nine-chi.vercel.app](https://compound-nine-chi.vercel.app). Press **Try the demo** to look around a sample account with three weeks of data, no sign-in needed. On a phone, **Add to Home Screen** installs it as an app that opens full screen on Today, and still shows the last Today you opened when there's no connection.
 
 > This is my portfolio project, built in small, deployable steps.
 
@@ -179,7 +179,7 @@ rm .env.migrate-main
 
 ### End-to-end tests
 
-The 58 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day and a times-a-week habit), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, reminders, installing the app, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
+The 59 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day and a times-a-week habit), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, reminders, installing the app, Today offline, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
 
 - **refuse to run** unless `DATABASE_URL` points at the host in `E2E_DB_HOST`, so they can't touch production;
 - force AI **demo mode** (`AI_DEMO_MODE=1`), so they never spend API credits;

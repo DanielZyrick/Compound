@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { SignInWithGitHub, SignInWithGoogle } from "@/components/auth-buttons";
 import { TryDemoButton } from "@/components/try-demo-button";
 import { LogoMark } from "@/components/logo";
+import { ForgetSavedToday } from "@/components/offline/forget-saved-today";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { loginErrorMessage } from "@/lib/auth/login-errors";
 
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex flex-1 items-center justify-center bg-muted bg-grid px-4 py-12">
+      <ForgetSavedToday />
       <div className="w-full max-w-sm">
         <div className="rounded-3xl border bg-card p-8 text-center shadow-card">
           <LogoMark className="mx-auto size-12" />
