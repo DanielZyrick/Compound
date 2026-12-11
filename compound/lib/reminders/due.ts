@@ -1,4 +1,4 @@
-import { todayIn } from "@/lib/dates/calendar";
+import { todayIn, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
 
 // Reminders: once a day, at the hour the user picked (in their timezone), a
@@ -71,6 +71,21 @@ export function reminderMessage({ habits, followUps, dueNotes }: ReminderInput):
   }
   if (counts.length === 0) return null;
   return { title: `${joinAnd(counts)} today`, body: details.join(" · ") };
+}
+
+/** Sundays get a look at the week instead of the usual reminder (still one notification that day). */
+export function isWeekDay(today: CalendarDate): boolean {
+  return weekdayOf(today) === 0;
+}
+
+/**
+ * Sunday's notification: the week's sentence from Week in review (written by
+ * code, lib/review/week.ts), plus what's still left today, if anything. It's
+ * sent even when nothing is left; tapping it opens the week.
+ */
+export function weekMessage(sentence: string, left: ReminderMessage | null): ReminderMessage & { url: string } {
+  const still = left ? ` Still today: ${left.title.replace(/ today$/, "")}.` : "";
+  return { title: "Your week so far", body: `${sentence}${still}`, url: "/review" };
 }
 
 /** "a", "a and b", "a, b and c". */

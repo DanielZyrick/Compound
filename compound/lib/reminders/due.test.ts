@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hourLabel, localHour, REMINDER_HOURS, reminderDue, reminderMessage } from "./due";
+import { hourLabel, isWeekDay, localHour, REMINDER_HOURS, reminderDue, reminderMessage, weekMessage } from "./due";
 
 // 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
 const at = (iso: string) => new Date(iso);
@@ -103,6 +103,27 @@ describe("reminderMessage", () => {
   it("sends nothing when everything is done", () => {
     expect(habitsOnly([habit("Read", true)])).toBeNull();
     expect(habitsOnly([])).toBeNull();
+  });
+});
+
+describe("isWeekDay", () => {
+  it("is Sunday only", () => {
+    expect(isWeekDay("2026-12-13")).toBe(true); // Sunday
+    expect(isWeekDay("2026-12-12")).toBe(false); // Saturday
+    expect(isWeekDay("2026-12-14")).toBe(false); // Monday
+  });
+});
+
+describe("weekMessage", () => {
+  const sentence = "You showed up 5 of 7 days, did 4 lessons.";
+
+  it("is the week's sentence, opening Week in review", () => {
+    expect(weekMessage(sentence, null)).toEqual({ title: "Your week so far", body: sentence, url: "/review" });
+  });
+
+  it("adds what's still left today", () => {
+    const left = { title: "2 habits left and 1 follow-up today", body: "Read and Gym · Follow up with Ana" };
+    expect(weekMessage(sentence, left).body).toBe(`${sentence} Still today: 2 habits left and 1 follow-up.`);
   });
 });
 

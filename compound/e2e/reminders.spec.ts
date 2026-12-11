@@ -88,12 +88,22 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   };
   const first = await check();
   expect(first).toMatchObject({ due: 1, sent: 1 });
+  // Sundays get the week so far (with what's still left); other days the usual reminder.
+  const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
   expect(first.messages).toEqual([
-    {
-      userId: user.id,
-      title: "1 habit left, 1 follow-up and 1 to-do due today",
-      body: "Read 10 pages · Follow up with Ana Cruz · To-do: Pay rent",
-    },
+    sunday
+      ? {
+          userId: user.id,
+          title: "Your week so far",
+          body: expect.stringMatching(/ Still today: 1 habit left, 1 follow-up and 1 to-do due\.$/),
+          url: "/review",
+        }
+      : {
+          userId: user.id,
+          title: "1 habit left, 1 follow-up and 1 to-do due today",
+          body: "Read 10 pages · Follow up with Ana Cruz · To-do: Pay rent",
+          url: "/today",
+        },
   ]);
 
   // The next check the same day sends nothing.

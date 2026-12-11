@@ -95,7 +95,7 @@ export function RemindersSection({
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         A notification at the time you pick if habits, follow-ups or to-dos are still left that day. Nothing is sent once
-        you&apos;re done.
+        you&apos;re done. On Sundays, a look at your week instead.
       </p>
 
       <div className="flex flex-col gap-2">

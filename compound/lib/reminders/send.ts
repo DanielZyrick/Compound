@@ -4,8 +4,9 @@ import { db } from "@/lib/db";
 import { getDueFollowUps } from "@/lib/contacts/queries";
 import { getTodayHabits } from "@/lib/habits/queries";
 import { getDueNotes } from "@/lib/notes/queries";
-import { reminderDue, reminderMessage } from "./due";
-import { isPushDemo } from "./push";
+import { getWeekReview } from "@/lib/review/queries";
+import { isWeekDay, reminderDue, reminderMessage, weekMessage } from "./due";
+import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
 
 // The hourly check (app/api/reminders/send): everyone whose reminder hour has
@@ -20,7 +21,7 @@ export type SendSummary = {
   /** Notifications that reached a device. */
   sent: number;
   /** In demo mode only (the e2e tests): who would have got what. */
-  messages?: { userId: string; title: string; body: string }[];
+  messages?: { userId: string; title: string; body: string; url: string }[];
 };
 
 /**
@@ -31,7 +32,7 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
   // Only users who could get one: reminders on, a device, a real (non-demo) account that finished onboarding.
   const users = await db
     .selectFrom("users")
-    .select(["id", "timezone", "reminder_hour", "reminded_on"])
+    .select(["id", "timezone", "reminder_hour", "reminded_on", "created_at"])
     .$if(onlyUserId !== undefined, (qb) => qb.where("id", "=", onlyUserId!))
     .where("reminder_hour", "is not", null)
     .where("is_demo", "=", false)
@@ -64,16 +65,27 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
       getDueFollowUps(user.id, today),
       getDueNotes(user.id, today),
     ]);
-    const message = reminderMessage({
+    const left = reminderMessage({
       habits,
       followUps: { names: followUps.contacts.map((c) => c.name), total: followUps.total },
       dueNotes,
     });
-    if (!message) continue; // everything's done: nothing to say
 
-    const { sent } = await sendToUser(user.id, { ...message, url: "/today" });
+    // Sundays: the week so far (Week in review's own sentence), always sent. Other days: only if something's left.
+    let message: PushMessage;
+    if (isWeekDay(today)) {
+      // Week in review counts up to the real today (the clock, not `now`); the route passes the clock, so they agree.
+      const { review } = await getWeekReview(user, today, { withUpcoming: false });
+      message = weekMessage(review.sentence, left);
+    } else if (left) {
+      message = { ...left, url: "/today" };
+    } else {
+      continue; // everything's done: nothing to say
+    }
+
+    const { sent } = await sendToUser(user.id, message);
     summary.sent += sent;
-    summary.messages?.push({ userId: user.id, ...message });
+    summary.messages?.push({ userId: user.id, title: message.title, body: message.body, url: message.url });
   }
   return summary;
 }
