@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +15,28 @@ function localDate(days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** One line and Enter: the fastest way to write something down. A due date is optional. */
-export function QuickAddNote({ placeholder = "Add a note or to-do…" }: { placeholder?: string }) {
+/**
+ * One line and Enter: the fastest way to write something down. A due date is optional.
+ * `focusFromUrl`: on /notes, `?new=1` (the "New note" home-screen shortcut, app/manifest.ts) puts the cursor here.
+ */
+export function QuickAddNote({
+  placeholder = "Add a note or to-do…",
+  focusFromUrl = false,
+}: {
+  placeholder?: string;
+  focusFromUrl?: boolean;
+}) {
   const [title, setTitle] = useState("");
   const [dueOn, setDueOn] = useState("");
   const [showDue, setShowDue] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+
+  // Read from the address in the browser, so the page around it can stay prerendered.
+  useEffect(() => {
+    if (focusFromUrl && new URLSearchParams(window.location.search).get("new") === "1") input.current?.focus();
+  }, [focusFromUrl]);
 
   return (
     <form

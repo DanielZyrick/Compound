@@ -23,7 +23,7 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
       <p className="mt-1 text-muted-foreground">Quick notes and to-dos. Pin what matters; tick off what&apos;s done.</p>
 
       <div className="mt-6 max-w-xl">
-        <QuickAddNote />
+        <QuickAddNote focusFromUrl />
       </div>
 
       <Suspense fallback={<div aria-hidden className="mt-6 h-64 animate-pulse rounded-2xl bg-muted" />}>

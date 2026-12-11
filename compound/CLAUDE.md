@@ -154,6 +154,8 @@ Rules:
   (served at /manifest.webmanifest; public because the proxy skips paths with a dot), icons in `public/icon-192.png`,
   `icon-512.png`, `icon-maskable-512.png` and `app/apple-icon.png` (the logo mark on the paper colour, drawn once with
   sharp; redraw them if the logo changes), `appleWebApp` and `viewport.themeColor` in `app/layout.tsx`. `e2e/install.spec.ts` checks the manifest, icons and head tags.
+- Shortcuts (long-press the icon; Android and desktop, not iPhone) in the manifest: Add expense (`/money?add=expense`), New note
+  (`/notes?new=1`: `QuickAddNote focusFromUrl` focuses the box from the browser, so /notes stays prerendered), Week in review.
 - Offline Today: `public/sw.js` is registered on every signed-in page in production (`ServiceWorkerSetup`,
   components/offline/service-worker.tsx; never in dev). Each online load of /today saves a copy, plus the /_next/static/ files
   its HTML names (older ones are dropped), in the cache `compound-offline-v1`. Network first always: the copy and

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { open, signInFreshUser } from "./support";
 
 // Installing Compound ("Add to Home Screen"): the manifest and its icons must be
 // reachable before sign-in, and every page must point to them.
@@ -24,4 +25,21 @@ test("the app can be installed: a public manifest, its icons, and the links on e
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /\/apple-icon\.png/);
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "Compound");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#fbfaf6");
+});
+
+test("the home-screen shortcuts open where you type: an expense, a note, and the week", async ({ page, context }) => {
+  await signInFreshUser(context);
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  const shortcuts: { name: string; url: string }[] = manifest.shortcuts;
+  expect(shortcuts.map((s) => s.name)).toEqual(["Add expense", "New note", "Week in review"]);
+  const urlOf = (name: string) => shortcuts.find((s) => s.name === name)!.url;
+
+  await open(page, urlOf("Add expense"));
+  await expect(page.getByLabel("Amount").first()).toBeFocused();
+
+  await open(page, urlOf("New note"));
+  await expect(page.getByRole("textbox", { name: "New note" })).toBeFocused();
+
+  await open(page, urlOf("Week in review"));
+  await expect(page.getByRole("heading", { level: 1, name: "Week in review" })).toBeVisible();
 });
