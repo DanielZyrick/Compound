@@ -87,6 +87,16 @@ test("menus and confirmations work from the keyboard and pass the scan", async (
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(account).toBeFocused();
 
+  // Search opens with Ctrl+K, is scanned with results showing, and closes with Escape.
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("combobox").fill("read");
+  await expect(search.getByRole("option").first()).toBeVisible();
+  await expect(search.getByRole("status")).toContainText("result");
+  await expectAccessible(page, "search, open");
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+
   // Learn: the ⋯ menu, then its "Archive?" question.
   await open(page, "/tracks");
   const more = page.getByRole("button", { name: /^More for Python for automating everyday tasks/ });

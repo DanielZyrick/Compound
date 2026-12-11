@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { NavLinksView } from "./nav-links";
 import { NavWithAttention } from "./nav-with-attention";
+import { MobileSearchButton } from "./search";
 import { UserMenu, UserMenuSkeleton } from "./user-menu";
 
 /** Phone top bar: logo and the account menu. Hidden from md up. */
@@ -12,9 +13,12 @@ export function MobileHeader() {
       <Link href="/today" aria-label="Compound, go to Today">
         <Logo />
       </Link>
-      <Suspense fallback={<UserMenuSkeleton compact />}>
-        <UserMenu compact />
-      </Suspense>
+      <div className="flex items-center gap-1">
+        <MobileSearchButton />
+        <Suspense fallback={<UserMenuSkeleton compact />}>
+          <UserMenu compact />
+        </Suspense>
+      </div>
     </header>
   );
 }

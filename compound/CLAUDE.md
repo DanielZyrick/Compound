@@ -147,6 +147,7 @@ Rules:
   "delete"; revokes Google Calendar, then `deleteUserData`, then signs out to /login?deleted=1).
   Deleting a user always goes through `deleteUserData` (or the same order): transactions first, because
   transactions.category_id is `on delete restrict`; everything else cascades from users.
+- Search (Ctrl+K / ⌘K anywhere, the sidebar's Search button, the phone header's icon): `SearchProvider` (components/app-shell/search.tsx, wraps the (app) layout) holds one native `<dialog>` (showModal: focus kept inside, Escape closes, focus returns). Pages and actions match on the device (`matchPages`, lib/search/pages.ts); from 2 characters GET /api/search returns the user's habits, goals, tracks, lesson titles (not archived tracks), notes (title and text) and contacts (name, role, company), 5 per kind, names starting with the search first (`searchUserData`, lib/search/queries.ts, every query by user_id). Links, second lines and group order are pure (`toResults`, `orderGroups`, lib/search/results.ts). The input is an ARIA combobox (aria-activedescendant). `e2e/search.spec.ts`.
 - There is no /explore page: AI-recommended tracks are "Recommended for you" on Learn (see /profile above).
 
 ## Installing (PWA)
@@ -256,7 +257,7 @@ Rules:
   ("Mon 7", "Mar"), put the full name in an `sr-only` span and mark the visible text `aria-hidden` instead. Don't fade
   text with opacity, and keep `text-subtle` for large text only.
 - A link inside a sentence uses `inlineLink` (lib/utils.ts: underlined, WCAG 1.4.1); a link that stands alone needn't.
-- There are no dialogs: "Are you sure?" is inline, replacing the button that asked. `useInlineConfirm`
+- The only dialog is Search (a native `<dialog>`, scanned open in the keyboard test). "Are you sure?" is inline, replacing the button that asked. `useInlineConfirm`
   (components/use-inline-confirm.ts) moves focus to Cancel when it opens and back to that button when it's cancelled; use
   it for any new one. A second test opens menus and these questions from the keyboard, scans them open, and checks focus.
 

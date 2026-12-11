@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { NavLinksView, SettingsLink, SettingsLinkView } from "./nav-links";
 import { NavWithAttention } from "./nav-with-attention";
+import { SidebarSearchButton } from "./search";
 import { SidebarGoals, SidebarGoalsHeading } from "./sidebar-goals";
 import { UserMenu, UserMenuSkeleton } from "./user-menu";
 
@@ -14,7 +15,11 @@ export function Sidebar() {
         <Logo />
       </Link>
 
-      <nav aria-label="Main" className="mt-6">
+      <div className="mt-4">
+        <SidebarSearchButton />
+      </div>
+
+      <nav aria-label="Main" className="mt-4">
         <Suspense fallback={<NavLinksView variant="sidebar" pathname={null} />}>
           <NavWithAttention variant="sidebar" />
         </Suspense>
