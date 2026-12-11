@@ -38,13 +38,15 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | ![The Notes page: a board of coloured sticky notes, one pinned](docs/screenshots/notes.png) | ![The Habits page: each habit with streaks and a row of the last seven days](docs/screenshots/habits.png) |
 | **Week in review** | **Answering in the code box** |
 | ![Week in review: a sentence about the week, a dot for each day showed up, four numbers compared with last week, and each habit's week](docs/screenshots/review.png) | ![An exercise answered in the dark code box, with indented JavaScript](docs/screenshots/lesson-answer.png) |
-| **Landing page** | |
-| ![The landing page](docs/screenshots/landing.png) | |
+| **Landing page** | **Today in dark mode** |
+| ![The landing page](docs/screenshots/landing.png) | ![Today in dark mode: the same dashboard on warm near-black paper, with light text and a brighter green](docs/screenshots/today-dark.png) |
 
 <p>
   <img src="docs/screenshots/today-phone.png" alt="Today on a phone" width="260">
   &nbsp;
   <img src="docs/screenshots/money-phone.png" alt="Money on a phone" width="260">
+  &nbsp;
+  <img src="docs/screenshots/today-phone-dark.png" alt="Today on a phone in dark mode" width="260">
 </p>
 
 ## Tech stack
