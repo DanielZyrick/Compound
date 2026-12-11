@@ -1,13 +1,16 @@
 import "server-only";
 import { sql } from "kysely";
 import { db } from "@/lib/db";
+import { getDueFollowUps } from "@/lib/contacts/queries";
 import { getTodayHabits } from "@/lib/habits/queries";
+import { getDueNotes } from "@/lib/notes/queries";
 import { reminderDue, reminderMessage } from "./due";
 import { isPushDemo } from "./push";
 import { sendToUser } from "./queries";
 
 // The hourly check (app/api/reminders/send): everyone whose reminder hour has
-// come, who hasn't had today's reminder, gets one if habits are left.
+// come, who hasn't had today's reminder, gets one if habits, follow-ups or
+// to-dos are left for today.
 
 export type SendSummary = {
   /** Users with reminders on and at least one device. */
@@ -56,8 +59,16 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
     if (!claimed) continue;
     summary.due++;
 
-    const { habits } = await getTodayHabits(user.id, today);
-    const message = reminderMessage(habits);
+    const [{ habits }, followUps, dueNotes] = await Promise.all([
+      getTodayHabits(user.id, today),
+      getDueFollowUps(user.id, today),
+      getDueNotes(user.id, today),
+    ]);
+    const message = reminderMessage({
+      habits,
+      followUps: { names: followUps.contacts.map((c) => c.name), total: followUps.total },
+      dueNotes,
+    });
     if (!message) continue; // everything's done: nothing to say
 
     const { sent } = await sendToUser(user.id, { ...message, url: "/today" });

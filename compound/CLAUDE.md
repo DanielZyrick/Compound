@@ -166,7 +166,9 @@ Rules:
   sends nothing. The endpoint must be a browser push service (`isPushServiceUrl`, lib/validation/reminders.ts), so the
   server can't be made to send requests elsewhere. `sendToUser` (lib/reminders/queries.ts) forgets devices that are gone.
 - When and what: `reminderDue` and `reminderMessage` (lib/reminders/due.ts, pure and tested): once a day from the chosen
-  hour, up to 3 hours late (`REMINDER_WINDOW_HOURS`), only if habits due today aren't done.
+  hour, up to 3 hours late (`REMINDER_WINDOW_HOURS`), only if something is left: habits due today and not done, follow-ups
+  due (`getDueFollowUps`) or to-dos due (`getDueNotes`, lib/notes/queries.ts). Title counts ("2 habits left and 1 follow-up
+  today"), body names up to 3 of each ("Read and Gym · Follow up with Ana · To-do: Pay rent").
 - The hourly check: `.github/workflows/reminders.yml` (cron at :07, also "Run workflow" by hand) POSTs to
   `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant time; no CRON_SECRET → 503).
   Vercel's free plan only schedules once a day, hence GitHub. `sendDueReminders` (lib/reminders/send.ts) claims each

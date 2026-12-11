@@ -35,23 +35,53 @@ export function reminderDue(
 
 export type ReminderMessage = { title: string; body: string };
 
+/** Up to 3 names (the first ones, as Today lists them) and how many there are in all. */
+export type NamedCount = { names: string[]; total: number };
+
+export type ReminderInput = {
+  /** Today's habits (lib/habits/queries.ts getTodayHabits). */
+  habits: { name: string; dueToday: boolean; doneToday: boolean }[];
+  /** Contacts to follow up with today or earlier. */
+  followUps: NamedCount;
+  /** Open to-dos due today or overdue, by title. */
+  dueNotes: NamedCount;
+};
+
 /**
- * What the notification says, from Today's habits: the ones still due and not
- * done ("2 habits left today": "Read and Gym"). Null when nothing is left, so
- * nothing is sent.
+ * What the notification says: habits still due and not done, follow-ups due,
+ * and to-dos due. The title counts them ("2 habits left and 1 follow-up
+ * today"), the body names them ("Read and Gym · Follow up with Ana"). Null when
+ * nothing is left, so nothing is sent.
  */
-export function reminderMessage(habits: { name: string; dueToday: boolean; doneToday: boolean }[]): ReminderMessage | null {
+export function reminderMessage({ habits, followUps, dueNotes }: ReminderInput): ReminderMessage | null {
   const left = habits.filter((h) => h.dueToday && !h.doneToday).map((h) => h.name);
-  if (left.length === 0) return null;
-  const title = left.length === 1 ? "1 habit left today" : `${left.length} habits left today`;
-  return { title, body: listNames(left) };
+  const counts: string[] = [];
+  const details: string[] = [];
+  if (left.length > 0) {
+    counts.push(left.length === 1 ? "1 habit left" : `${left.length} habits left`);
+    details.push(listNames(left.slice(0, 3), left.length));
+  }
+  if (followUps.total > 0) {
+    counts.push(followUps.total === 1 ? "1 follow-up" : `${followUps.total} follow-ups`);
+    details.push(`Follow up with ${listNames(followUps.names, followUps.total)}`);
+  }
+  if (dueNotes.total > 0) {
+    counts.push(dueNotes.total === 1 ? "1 to-do due" : `${dueNotes.total} to-dos due`);
+    details.push(`To-do: ${listNames(dueNotes.names, dueNotes.total)}`);
+  }
+  if (counts.length === 0) return null;
+  return { title: `${joinAnd(counts)} today`, body: details.join(" · ") };
 }
 
-/** "Read", "Read and Gym", "Read, Gym and Pray", "Read, Gym, Pray and 2 more". */
-function listNames(names: string[]): string {
-  if (names.length === 1) return names[0];
-  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+/** "a", "a and b", "a, b and c". */
+function joinAnd(parts: string[]): string {
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/** "Read", "Read and Gym", "Read, Gym and Pray", "Read, Gym, Pray and 2 more" (from up to 3 names and the total). */
+function listNames(names: string[], total: number): string {
+  const shown = names.slice(0, 3);
+  return total > shown.length ? `${shown.join(", ")} and ${total - shown.length} more` : joinAnd(shown);
 }
 
 /** The hours offered in Settings: 5 AM to 11 PM. */

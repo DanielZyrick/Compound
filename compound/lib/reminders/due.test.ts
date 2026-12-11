@@ -53,25 +53,56 @@ describe("reminderDue", () => {
 
 describe("reminderMessage", () => {
   const habit = (name: string, doneToday = false, dueToday = true) => ({ name, doneToday, dueToday });
+  const none = { names: [], total: 0 };
+  const habitsOnly = (habits: ReturnType<typeof habit>[]) => reminderMessage({ habits, followUps: none, dueNotes: none });
 
   it("lists the habits still to do", () => {
-    expect(reminderMessage([habit("Read"), habit("Gym", true)])).toEqual({ title: "1 habit left today", body: "Read" });
-    expect(reminderMessage([habit("Read"), habit("Gym")])).toEqual({ title: "2 habits left today", body: "Read and Gym" });
-    expect(reminderMessage([habit("Read"), habit("Gym"), habit("Pray")])?.body).toBe("Read, Gym and Pray");
+    expect(habitsOnly([habit("Read"), habit("Gym", true)])).toEqual({ title: "1 habit left today", body: "Read" });
+    expect(habitsOnly([habit("Read"), habit("Gym")])).toEqual({ title: "2 habits left today", body: "Read and Gym" });
+    expect(habitsOnly([habit("Read"), habit("Gym"), habit("Pray")])?.body).toBe("Read, Gym and Pray");
   });
 
   it("names three and counts the rest", () => {
     const five = ["A", "B", "C", "D", "E"].map((n) => habit(n));
-    expect(reminderMessage(five)).toEqual({ title: "5 habits left today", body: "A, B, C and 2 more" });
+    expect(habitsOnly(five)).toEqual({ title: "5 habits left today", body: "A, B, C and 2 more" });
   });
 
   it("leaves out a weekly habit whose week is done", () => {
-    expect(reminderMessage([habit("Gym", false, false), habit("Read")])?.body).toBe("Read");
+    expect(habitsOnly([habit("Gym", false, false), habit("Read")])?.body).toBe("Read");
+  });
+
+  it("adds follow-ups and to-dos due, counted in the title and named in the body", () => {
+    expect(
+      reminderMessage({
+        habits: [habit("Read"), habit("Gym")],
+        followUps: { names: ["Ana"], total: 1 },
+        dueNotes: { names: ["Pay rent", "Call the bank"], total: 2 },
+      }),
+    ).toEqual({
+      title: "2 habits left, 1 follow-up and 2 to-dos due today",
+      body: "Read and Gym · Follow up with Ana · To-do: Pay rent and Call the bank",
+    });
+  });
+
+  it("still reminds when habits are done but a follow-up or to-do is due", () => {
+    expect(reminderMessage({ habits: [habit("Read", true)], followUps: { names: ["Ana", "Ben"], total: 2 }, dueNotes: none })).toEqual({
+      title: "2 follow-ups today",
+      body: "Follow up with Ana and Ben",
+    });
+    expect(reminderMessage({ habits: [], followUps: none, dueNotes: { names: ["Pay rent"], total: 1 } })).toEqual({
+      title: "1 to-do due today",
+      body: "To-do: Pay rent",
+    });
+  });
+
+  it("counts follow-ups beyond the names it was given", () => {
+    const message = reminderMessage({ habits: [], followUps: { names: ["Ana", "Ben", "Cy"], total: 5 }, dueNotes: none });
+    expect(message?.body).toBe("Follow up with Ana, Ben, Cy and 2 more");
   });
 
   it("sends nothing when everything is done", () => {
-    expect(reminderMessage([habit("Read", true)])).toBeNull();
-    expect(reminderMessage([])).toBeNull();
+    expect(habitsOnly([habit("Read", true)])).toBeNull();
+    expect(habitsOnly([])).toBeNull();
   });
 });
 

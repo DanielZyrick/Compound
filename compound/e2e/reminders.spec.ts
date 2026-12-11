@@ -66,6 +66,15 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   const walk = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Walk").executeTakeFirstOrThrow();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
   await db.insertInto("habit_checkins").values({ habit_id: walk.id, date: today }).execute();
+  // A follow-up due today and a to-do due today; a to-do for tomorrow isn't mentioned.
+  await db.insertInto("contacts").values({ user_id: user.id, name: "Ana Cruz", follow_up_on: today }).execute();
+  await db
+    .insertInto("notes")
+    .values([
+      { user_id: user.id, title: "Pay rent", due_on: today },
+      { user_id: user.id, title: "Plan the trip", due_on: "2999-01-01" },
+    ])
+    .execute();
 
   const url = `/api/reminders/send?user=${user.id}`;
   // Without the secret, or with a wrong one, nothing runs.
@@ -79,7 +88,13 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   };
   const first = await check();
   expect(first).toMatchObject({ due: 1, sent: 1 });
-  expect(first.messages).toEqual([{ userId: user.id, title: "1 habit left today", body: "Read 10 pages" }]);
+  expect(first.messages).toEqual([
+    {
+      userId: user.id,
+      title: "1 habit left, 1 follow-up and 1 to-do due today",
+      body: "Read 10 pages · Follow up with Ana Cruz · To-do: Pay rent",
+    },
+  ]);
 
   // The next check the same day sends nothing.
   const second = await check();

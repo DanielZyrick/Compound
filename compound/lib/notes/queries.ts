@@ -93,6 +93,20 @@ export async function getTodayNotes(user: { id: string; timezone: string }, toda
   };
 }
 
+/** Open notes due today or overdue, for a reminder: up to `limit` titles (oldest due first) and how many in all. */
+export async function getDueNotes(userId: string, today: CalendarDate, limit = 3) {
+  const due = db
+    .selectFrom("notes")
+    .where("user_id", "=", userId)
+    .where("done_at", "is", null)
+    .where("due_on", "<=", today);
+  const [rows, { count }] = await Promise.all([
+    due.select("title").orderBy("due_on").orderBy("updated_at", "desc").limit(limit).execute(),
+    due.select((eb) => eb.fn.countAll<string>().as("count")).executeTakeFirstOrThrow(),
+  ]);
+  return { names: rows.map((r) => r.title), total: Number(count) };
+}
+
 /** Whether any open note is overdue or due today: the sidebar's attention dot on Notes. */
 export async function notesNeedAttention(userId: string, today: CalendarDate): Promise<boolean> {
   const row = await db
