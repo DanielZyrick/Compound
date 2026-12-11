@@ -45,6 +45,23 @@
         outline: 2px solid #1b1a17;
         outline-offset: 2px;
       }
+      /* The app's dark colours (app/globals.css). */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #141311;
+          color: #ece8df;
+        }
+        p {
+          color: #a8a294;
+        }
+        a {
+          background: #4fa97c;
+          color: #0f1a14;
+        }
+        a:focus-visible {
+          outline-color: #ece8df;
+        }
+      }
     </style>
   </head>
   <body>

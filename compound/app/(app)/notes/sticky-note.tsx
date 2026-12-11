@@ -23,7 +23,7 @@ export function Paper({
     <article
       data-color={note.color}
       className={cn(
-        "relative flex flex-col rounded-[3px] border shadow-[0_1px_1px_rgba(0,0,0,0.05),0_10px_18px_-8px_rgba(0,0,0,0.25)] transition-transform duration-200 hover:rotate-0",
+        "theme-light relative flex flex-col rounded-[3px] border shadow-[0_1px_1px_rgba(0,0,0,0.05),0_10px_18px_-8px_rgba(0,0,0,0.25)] transition-transform duration-200 hover:rotate-0",
         NOTE_PAPER[note.color].paper,
         tiltFor(note.id),
         small ? "min-h-32 p-3 pt-4" : "min-h-40 p-3 pt-4 sm:min-h-48 sm:p-4 sm:pt-5",

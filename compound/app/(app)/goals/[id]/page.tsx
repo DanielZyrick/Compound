@@ -118,7 +118,7 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
                   <span
                     className={cn(
                       "grid size-7 shrink-0 place-items-center rounded-full text-sm font-medium",
-                      s.done ? "bg-success text-white" : "bg-secondary text-muted-foreground",
+                      s.done ? "bg-success text-success-foreground" : "bg-secondary text-muted-foreground",
                     )}
                   >
                     {s.done ? <Check className="size-4" aria-label="Done" /> : milestone.position}

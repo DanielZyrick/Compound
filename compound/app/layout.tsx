@@ -34,9 +34,12 @@ export const metadata: Metadata = {
   appleWebApp: { title: "Compound", statusBarStyle: "default" },
 };
 
-// The browser bar and, once installed, the status bar take the paper colour.
+// The browser bar and, once installed, the status bar take the paper colour, light or dark.
 export const viewport: Viewport = {
-  themeColor: "#fbfaf6",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbfaf6" },
+    { media: "(prefers-color-scheme: dark)", color: "#141311" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -5,7 +5,7 @@ import { expectAccessible, open } from "./support";
 // the pages are full of real-looking data. Serious and critical issues fail.
 
 test("public pages and every main page pass an accessibility scan", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
 
   for (const path of ["/", "/privacy", "/login"]) {
     await open(page, path);
@@ -66,7 +66,7 @@ test("public pages and every main page pass an accessibility scan", async ({ pag
 // opened from the keyboard and scanned while open. A question replaces the
 // button that asked it, so focus must move to Cancel and come back after.
 test("menus and confirmations work from the keyboard and pass the scan", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await open(page, "/login");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });

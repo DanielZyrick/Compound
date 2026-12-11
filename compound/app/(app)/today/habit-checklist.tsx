@@ -158,7 +158,7 @@ function Tick({ done }: { done: boolean }) {
     <span
       className={cn(
         "grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors",
-        done ? "border-success bg-success text-white" : "border-border",
+        done ? "border-success bg-success text-success-foreground" : "border-border",
       )}
     >
       {done && <Check className="size-4" strokeWidth={3} />}

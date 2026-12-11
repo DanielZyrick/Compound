@@ -120,7 +120,7 @@ function NextStep({ step, done, onDone }: { step: { id: string; title: string };
         onClick={onDone}
         className={cn(
           "mt-px grid size-5 shrink-0 place-items-center rounded-md border-2 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-          done ? "border-success bg-success text-white" : "border-border hover:border-primary",
+          done ? "border-success bg-success text-success-foreground" : "border-border hover:border-primary",
         )}
       >
         {done && <Check className="size-3.5" strokeWidth={3} />}

@@ -184,9 +184,19 @@ const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 /**
  * Scans what's on screen with axe. Serious and critical issues fail the test
  * (softly, so one run lists every page); minor and moderate ones are printed.
- * Only what's visible is checked: closed menus and dialogs aren't.
+ * Only what's visible is checked: closed menus and dialogs aren't. Each page is scanned
+ * in the light theme and again in the dark one (the device setting, emulated), then
+ * left light.
  */
 export async function expectAccessible(page: Page, name: string) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await scan(page, colorScheme === "dark" ? `${name} (dark)` : name);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+async function scan(page: Page, name: string) {
   // Scan a still page: text in a menu that's fading in or out is briefly faint and
   // fails contrast. Endless animations (loading pulses) are left out, or this would wait forever.
   await page.waitForFunction(() =>

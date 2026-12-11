@@ -44,7 +44,7 @@ export function PastDays({ habitId, habitName, days }: { habitId: string; habitN
               className={cn(
                 "flex w-full flex-col items-center gap-0.5 rounded-xl border py-1.5 text-center outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                 day.done
-                  ? "border-success bg-success text-white"
+                  ? "border-success bg-success text-success-foreground"
                   : day.open
                     ? "border-dashed border-muted-foreground/40 hover:border-foreground/60 hover:bg-muted"
                     : "border-transparent text-subtle",

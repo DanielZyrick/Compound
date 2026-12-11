@@ -122,7 +122,7 @@ async function TrackPlan({ params }: Pick<PageProps<"/tracks/[id]">, "params">) 
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full text-sm font-medium tabular-nums",
-                  done && "bg-success text-white",
+                  done && "bg-success text-success-foreground",
                   !done && isNext && "bg-primary text-primary-foreground",
                   !done && !isNext && "bg-secondary text-muted-foreground",
                 )}

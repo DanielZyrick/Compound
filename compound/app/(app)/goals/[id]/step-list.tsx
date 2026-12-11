@@ -64,7 +64,7 @@ export function StepList({ milestoneId, steps, editable }: { milestoneId: string
                 <span
                   className={cn(
                     "grid size-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-                    step.doneOn !== null ? "border-success bg-success text-white" : "border-border",
+                    step.doneOn !== null ? "border-success bg-success text-success-foreground" : "border-border",
                   )}
                 >
                   {step.doneOn !== null && <Check className="size-3.5" strokeWidth={3} />}

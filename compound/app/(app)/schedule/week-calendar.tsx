@@ -13,15 +13,15 @@ export type WeekDay = { date: CalendarDate; allDay: Pick<CalendarEvent, "id" | "
 const HOUR_PX = 64;
 const PX_PER_MIN = HOUR_PX / 60;
 
-// Muted inks, like coloured pens on paper. Each event is a white card with a
+// Muted inks, like coloured pens on paper (globals.css, lighter in dark mode). Each event is a card with a
 // faint wash of its ink and a dot before the title.
 const INK: Record<EventColor, string> = {
-  blue: "#4a6a9c",
-  violet: "#7b5a9b",
-  green: "#2b7449",
-  amber: "#b7801d",
-  cyan: "#2f8291",
-  rose: "#b0544a",
+  blue: "var(--ink-blue)",
+  violet: "var(--ink-violet)",
+  green: "var(--ink-green)",
+  amber: "var(--ink-amber)",
+  cyan: "var(--ink-cyan)",
+  rose: "var(--ink-rose)",
 };
 
 const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
@@ -310,7 +310,7 @@ function DayColumn({
           </>
         );
         const className =
-          "absolute overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--ink)_28%,transparent)] bg-[color-mix(in_srgb,var(--ink)_7%,white)] px-1.5 py-1 text-[11px] leading-tight text-foreground shadow-card transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_14%,white)]";
+          "absolute overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--ink)_28%,transparent)] bg-[color-mix(in_srgb,var(--ink)_7%,var(--card))] px-1.5 py-1 text-[11px] leading-tight text-foreground shadow-card transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_14%,var(--card))]";
         const style = {
           "--ink": INK[b.color],
           top: top + 1,

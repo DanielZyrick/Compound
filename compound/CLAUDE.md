@@ -233,6 +233,10 @@ Rules:
   plan and link to or fetch a real translation.
 
 ## Code conventions
+- Light and dark follow the device (`prefers-color-scheme`, app/globals.css: no switch, no script). Use the theme colours
+  (text-foreground, bg-card, text-success-foreground on bg-success...), never white, black or a hex; `dark:` is the media query.
+  A part that stays light (sticky notes) gets `theme-light`. Schedule inks are `--ink-*`. Code boxes are dark in both themes.
+  The browser bar colour (`viewport.themeColor`) has a light and a dark value.
 - Read the Next.js docs in `node_modules/next/dist/docs/` before using an API (see AGENTS.md).
 - Anything that reads the session goes inside `<Suspense>`; pages call
   `requireUser()` / `requireOnboardedUser()` from `lib/auth/dal.ts`, and so does every
@@ -246,7 +250,7 @@ Rules:
 
 ## Accessibility
 - `e2e/accessibility.spec.ts` scans every main page with axe (`@axe-core/playwright`, a pinned dev dependency) in a
-  demo account, on desktop and phone: WCAG 2.1 A and AA; serious and critical issues fail (`expectAccessible` in
+  demo account, on desktop and phone, in light and dark mode (`expectAccessible` emulates each): WCAG 2.1 A and AA; serious and critical issues fail (`expectAccessible` in
   e2e/support.ts), minor ones are printed. Only what's on screen is checked (not closed menus or dialogs).
 - An `aria-label` must start with (or contain) the visible text, for voice control. Where the visible text is a short form
   ("Mon 7", "Mar"), put the full name in an `sr-only` span and mark the visible text `aria-hidden` instead. Don't fade

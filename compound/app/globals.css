@@ -3,10 +3,12 @@
 @import "./shadcn.css";
 
 /*
- * Light theme only for now. Keeping `dark:` tied to a `.dark` class (which we
- * never set) stops shadcn's dark styles from switching on with the OS setting.
+ * Light or dark follows the device's setting (no switch in the app and no script,
+ * so there's no flash of the wrong colours). `dark:` is that media query, but
+ * prefer the colour variables below, which change by themselves. `.theme-light`
+ * keeps the light colours inside it: sticky notes are paper in both themes.
  */
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   --font-sans: var(--font-instrument);
@@ -29,6 +31,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -57,14 +60,19 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 
   /* Faint lift for cards; soft layered shadow for floating "3D" tiles. */
-  --shadow-card: 0 1px 2px rgb(27 26 23 / 0.04), 0 1px 1px rgb(27 26 23 / 0.02);
+  --shadow-card: 0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 1px 1px rgb(var(--shadow-rgb) / 0.02);
   --shadow-tile:
-    0 1px 1px rgb(27 26 23 / 0.04), 0 4px 8px -2px rgb(27 26 23 / 0.06),
-    0 16px 32px -12px rgb(27 26 23 / 0.18);
+    0 1px 1px rgb(var(--shadow-rgb) / 0.04), 0 4px 8px -2px rgb(var(--shadow-rgb) / 0.06),
+    0 16px 32px -12px rgb(var(--shadow-rgb) / 0.18);
 }
 
 :root {
   --radius: 0.5rem;
+}
+
+:root,
+.theme-light {
+  color-scheme: light;
 
   /* Paper and ink: a warm notebook page, not a white screen. */
   --background: #fbfaf6;
@@ -85,6 +93,7 @@
   --accent-foreground: #1b1a17;
 
   --success: #2b7449; /* done and streaks: a lighter leaf green than the primary */
+  --success-foreground: #ffffff;
   --destructive: #b33a27; /* 4.5:1 or more as text, also on its own 10% tint (destructive buttons) */
   --border: #e6e1d6;
   --input: #ddd7ca;
@@ -105,13 +114,90 @@
   --sidebar-accent-foreground: #1b1a17;
   --sidebar-border: #e6e1d6;
   --sidebar-ring: #1d5c41;
+
+  /* Graph-paper lines (bg-grid) and shadows. */
+  --grid-line: rgb(27 26 23 / 0.05);
+  --shadow-rgb: 27 26 23;
+
+  /* Calendar event inks (Schedule): muted, like coloured pens on paper. */
+  --ink-blue: #4a6a9c;
+  --ink-violet: #7b5a9b;
+  --ink-green: #2b7449;
+  --ink-amber: #b7801d;
+  --ink-cyan: #2f8291;
+  --ink-rose: #b0544a;
+}
+
+/*
+ * The same notebook at night: warm near-black paper, light ink, and a brighter
+ * green so text and buttons keep WCAG AA contrast (the accessibility e2e scans
+ * every page in both themes).
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --background: #141311;
+    --foreground: #ece8df;
+    --card: #1c1b18;
+    --card-foreground: #ece8df;
+    --popover: #1f1e1b;
+    --popover-foreground: #ece8df;
+
+    --primary: #4fa97c;
+    --primary-foreground: #0f1a14;
+    --secondary: #26241f;
+    --secondary-foreground: #ece8df;
+    --muted: #201f1b;
+    --muted-foreground: #a8a294;
+    --subtle: #7d786c;
+    --accent: #2a2823;
+    --accent-foreground: #ece8df;
+
+    --success: #5cb886;
+    --success-foreground: #0f1a14;
+    --destructive: #e8806d; /* 4.5:1 or more on its 10% and 20% tints (button, hover) */
+    --border: #2e2c27;
+    --input: #3d3a34;
+    --ring: #4fa97c;
+
+    --chart-1: #4fa97c;
+    --chart-2: #5fb0bd;
+    --chart-3: #e0a93f;
+    --chart-4: #5cb886;
+    --chart-5: #e8806d;
+
+    --sidebar: #181714;
+    --sidebar-foreground: #ece8df;
+    --sidebar-primary: #4fa97c;
+    --sidebar-primary-foreground: #0f1a14;
+    --sidebar-accent: #2a2823;
+    --sidebar-accent-foreground: #ece8df;
+    --sidebar-border: #2e2c27;
+    --sidebar-ring: #4fa97c;
+
+    --grid-line: rgb(236 232 223 / 0.04);
+    --shadow-rgb: 0 0 0;
+
+    --ink-blue: #8aa6d6;
+    --ink-violet: #b496d2;
+    --ink-green: #5cb886;
+    --ink-amber: #e0a93f;
+    --ink-cyan: #5fb0bd;
+    --ink-rose: #e08a7e;
+  }
+}
+
+/* Text inside a light island starts in its dark ink, not the page's light one. */
+.theme-light {
+  color: var(--foreground);
 }
 
 /* Graph-paper lines for panels, like a page in a notebook. */
 @utility bg-grid {
   background-image:
-    linear-gradient(to right, rgb(27 26 23 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(27 26 23 / 0.05) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 

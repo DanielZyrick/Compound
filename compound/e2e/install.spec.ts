@@ -24,7 +24,9 @@ test("the app can be installed: a public manifest, its icons, and the links on e
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /\/manifest\.webmanifest/);
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /\/apple-icon\.png/);
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "Compound");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#fbfaf6");
+  // The browser bar takes the paper colour in each theme.
+  await expect(page.locator('meta[name="theme-color"][media*="light"]')).toHaveAttribute("content", "#fbfaf6");
+  await expect(page.locator('meta[name="theme-color"][media*="dark"]')).toHaveAttribute("content", "#141311");
 });
 
 test("the home-screen shortcuts open where you type: an expense, a note, and the week", async ({ page, context }) => {
