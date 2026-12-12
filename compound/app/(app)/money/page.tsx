@@ -12,6 +12,7 @@ import { monthElapsed } from "@/lib/money/budget";
 import { monthList } from "@/lib/money/recurring";
 import { formatMonth, monthOf, shiftMonth } from "@/lib/money/summary";
 import { cn } from "@/lib/utils";
+import { CsvLink } from "./csv-link";
 import { RepeatingThisMonth } from "./repeating-this-month";
 import { SpendingByCategory } from "./spending-by-category";
 import { TransactionForm } from "./transaction-form";
@@ -142,7 +143,12 @@ async function MoneyContent({ searchParams }: Pick<PageProps<"/money">, "searchP
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Transactions</h2>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">Transactions</h2>
+          {items.length > 0 && (
+            <CsvLink href={`/api/money/export?month=${month}`} period={formatMonth(month)} />
+          )}
+        </div>
         <TransactionList
           items={items}
           categories={categories}

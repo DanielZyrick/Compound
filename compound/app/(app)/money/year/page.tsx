@@ -11,6 +11,7 @@ import { firstMoneyYear, getYear } from "@/lib/money/queries";
 import { formatMonth } from "@/lib/money/summary";
 import { pickYear, yearComparison, yearSummary, type Change, type YearMonth, type YearSummary } from "@/lib/money/year";
 import { cn } from "@/lib/utils";
+import { CsvLink } from "../csv-link";
 
 export const metadata: Metadata = { title: "Money this year" };
 
@@ -96,6 +97,9 @@ async function YearContent({ searchParams }: Pick<PageProps<"/money/year">, "sea
                 Your biggest month was {formatMonth(summary.biggest.month).split(" ")[0]} ({money(summary.biggest.spent)} spent).
               </p>
             )}
+            <p className="mt-3">
+              <CsvLink href={`/api/money/export?year=${year}`} period={String(year)} />
+            </p>
           </section>
 
           <section aria-labelledby="by-month">

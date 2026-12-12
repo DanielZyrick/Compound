@@ -6,6 +6,7 @@ import { DEFAULT_CATEGORIES } from "./categories";
 import { monthElapsed, totalBudget } from "./budget";
 import { monthOf, monthRange, summarize, type Month } from "./summary";
 import type { YearRow } from "./year";
+import type { CsvRow } from "./csv";
 
 export type MoneyCategory = { id: string; kind: MoneyKind; name: string; icon: string; budgetCents: number | null };
 
@@ -91,6 +92,28 @@ export async function getMonth(userId: string, month: Month) {
     goalTitle: r.goal_title,
   }));
   return { items, summary: summarize(items) };
+}
+
+/** Transactions between two dates (inclusive), oldest first, for "Download CSV". */
+export function exportTransactions(userId: string, start: CalendarDate, end: CalendarDate): Promise<CsvRow[]> {
+  return db
+    .selectFrom("transactions")
+    .innerJoin("money_categories", "money_categories.id", "transactions.category_id")
+    .leftJoin("goals", "goals.id", "transactions.goal_id")
+    .select([
+      "transactions.occurred_on as occurredOn",
+      "transactions.kind",
+      "money_categories.name as category",
+      "transactions.amount_cents as amountCents",
+      "transactions.note",
+      "goals.title as goal",
+    ])
+    .where("transactions.user_id", "=", userId)
+    .where("transactions.occurred_on", ">=", start)
+    .where("transactions.occurred_on", "<=", end)
+    .orderBy("transactions.occurred_on")
+    .orderBy("transactions.created_at")
+    .execute();
 }
 
 /** What the user spent on one day (for the Today card). */

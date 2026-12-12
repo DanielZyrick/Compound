@@ -124,6 +124,11 @@ Rules:
   and the top 5 categories. One grouped query (`getYear`); pure `yearSummary` and `pickYear` in lib/money/year.ts.
   Compared with the year before (`yearComparison`): whole months only (January to last month this year, all 12 for a past
   year), a "₱X more/less than Jan–Nov 2025" line per tile, and a tick on each month's spent bar at last year's spending.
+- Download CSV (`CsvLink`, app/(app)/money/csv-link.tsx: by the month's Transactions heading when it has any, under the year's
+  totals): GET /api/money/export?month=YYYY-MM or ?year=YYYY (400 otherwise, 401 signed out; `exportTransactions` by user_id,
+  oldest first). Pure `toCsv` in lib/money/csv.ts: Date, Type, Category, Amount (cents written as 1250.50, no floats),
+  Currency, Note, Goal; RFC 4180 quoting, CRLF, a UTF-8 byte-order mark for Excel, and text starting with = + - @ tab or CR
+  gets a leading apostrophe so it can't run as a spreadsheet formula. `e2e/money-export.spec.ts`.
 - /money/recurring — repeating items (set up with "Repeats every month" on quick add): change amount, day, category, note; stop
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
 - /notes — quick notes and to-dos (`?filter=open|done|all`), with an optional due date; open notes sort pinned first, then by due date. Today's Notes card puts overdue and due-today notes first with a "2 due" count, and the sidebar shows an attention dot on Notes.
