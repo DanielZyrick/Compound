@@ -178,6 +178,7 @@ Rules:
   hour, up to 3 hours late (`REMINDER_WINDOW_HOURS`), only if something is left: habits due today and not done, follow-ups
   due (`getDueFollowUps`) or to-dos due (`getDueNotes`, lib/notes/queries.ts). Title counts ("2 habits left and 1 follow-up
   today"), body names up to 3 of each ("Read and Gym · Follow up with Ana · To-do: Pay rent").
+- "Mark done" (`markDoneFor`, lib/reminders/due.ts): only when exactly one habit is left and it isn't a track's habit, the message carries `markDone` { habitId, name, date, then } and sw.js adds a "Mark Gym done" action. Tapping it POSTs { habitId, date } as JSON to `/api/reminders/done` with the session cookie (Origin must be this site, JSON only, onboarded user, date must be the user's today: 409 otherwise), which ticks it through `setHabitDoneToday` (lib/habits/checkin.ts, shared with Today's `setCheckin`). Then sw.js re-shows the reminder quietly with `then` (what's still left), or nothing; on any failure it opens Today. In sw.js, `openPage` is the page loader (offline); the notification's helper is `showPage`.
 - Sundays (`isWeekDay`): the day's one notification is "Your week so far" instead (`weekMessage`): Week in review's sentence
   (`getWeekReview`) plus "Still today: …" if anything's left, opening /review. Sent even when nothing is left.
 - The hourly check: `.github/workflows/reminders.yml` (cron at :07, also "Run workflow" by hand) POSTs to

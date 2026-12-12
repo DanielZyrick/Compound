@@ -40,3 +40,12 @@ export const pushSubscriptionSchema = z.object({
 export const reminderHourSchema = z.object({
   hour: z.union([z.null(), z.int().min(0).max(23)], { error: "Choose a time." }),
 });
+
+/**
+ * The notification's "Mark done" button (public/sw.js): which habit, and the day the
+ * reminder was for, so a tap after midnight can't tick the wrong day.
+ */
+export const markDoneSchema = z.object({
+  habitId: z.uuid(),
+  date: z.iso.date(),
+});

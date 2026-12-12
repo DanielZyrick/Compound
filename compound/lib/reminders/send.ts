@@ -5,7 +5,7 @@ import { getDueFollowUps } from "@/lib/contacts/queries";
 import { getTodayHabits } from "@/lib/habits/queries";
 import { getDueNotes } from "@/lib/notes/queries";
 import { getWeekReview } from "@/lib/review/queries";
-import { isWeekDay, reminderDue, reminderMessage, weekMessage } from "./due";
+import { isWeekDay, markDoneFor, reminderDue, reminderMessage, weekMessage } from "./due";
 import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
 
@@ -21,7 +21,7 @@ export type SendSummary = {
   /** Notifications that reached a device. */
   sent: number;
   /** In demo mode only (the e2e tests): who would have got what. */
-  messages?: { userId: string; title: string; body: string; url: string }[];
+  messages?: ({ userId: string } & PushMessage)[];
 };
 
 /**
@@ -65,11 +65,12 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
       getDueFollowUps(user.id, today),
       getDueNotes(user.id, today),
     ]);
-    const left = reminderMessage({
+    const input = {
       habits,
       followUps: { names: followUps.contacts.map((c) => c.name), total: followUps.total },
       dueNotes,
-    });
+    };
+    const left = reminderMessage(input);
 
     // Sundays: the week so far (Week in review's own sentence), always sent. Other days: only if something's left.
     let message: PushMessage;
@@ -83,9 +84,13 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
       continue; // everything's done: nothing to say
     }
 
+    // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
+    const markDone = markDoneFor(input, today);
+    if (markDone) message = { ...message, markDone };
+
     const { sent } = await sendToUser(user.id, message);
     summary.sent += sent;
-    summary.messages?.push({ userId: user.id, title: message.title, body: message.body, url: message.url });
+    summary.messages?.push({ userId: user.id, ...message });
   }
   return summary;
 }

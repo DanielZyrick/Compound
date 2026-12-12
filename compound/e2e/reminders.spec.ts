@@ -64,8 +64,16 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
     .execute();
   // One habit is already done today.
   const walk = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Walk").executeTakeFirstOrThrow();
+  const read = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Read 10 pages").executeTakeFirstOrThrow();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
   await db.insertInto("habit_checkins").values({ habit_id: walk.id, date: today }).execute();
+  // One habit left that can be ticked by hand: the notification offers "Mark done", then says what's still left.
+  const markDone = {
+    habitId: read.id,
+    name: "Read 10 pages",
+    date: today,
+    then: { title: "1 follow-up and 1 to-do due today", body: "Follow up with Ana Cruz · To-do: Pay rent" },
+  };
   // A follow-up due today and a to-do due today; a to-do for tomorrow isn't mentioned.
   await db.insertInto("contacts").values({ user_id: user.id, name: "Ana Cruz", follow_up_on: today }).execute();
   await db
@@ -97,12 +105,14 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
           title: "Your week so far",
           body: expect.stringMatching(/ Still today: 1 habit left, 1 follow-up and 1 to-do due\.$/),
           url: "/review",
+          markDone,
         }
       : {
           userId: user.id,
           title: "1 habit left, 1 follow-up and 1 to-do due today",
           body: "Read 10 pages · Follow up with Ana Cruz · To-do: Pay rent",
           url: "/today",
+          markDone,
         },
   ]);
 
@@ -111,4 +121,38 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   expect(second).toMatchObject({ due: 0, sent: 0, messages: [] });
   const after = await db.selectFrom("users").select("reminded_on").where("id", "=", user.id).executeTakeFirstOrThrow();
   expect(after.reminded_on).toBe(today);
+});
+
+test("a reminder's Mark done button ticks the habit for that day, and nothing else", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Stretch" }, { name: "Learn: Python" }] });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
+  const habits = await db.selectFrom("habits").select(["id", "name"]).where("user_id", "=", user.id).execute();
+  const stretch = habits.find((h) => h.name === "Stretch")!.id;
+  const trackHabit = habits.find((h) => h.name === "Learn: Python")!.id;
+  await db
+    .insertInto("tracks")
+    .values({ user_id: user.id, title: "Python", topic: "Python", type: "skill", level: "beginner", total_days: 7, start_date: today, habit_id: trackHabit, plan_source: "demo" })
+    .execute();
+
+  // What the service worker sends (public/sw.js): JSON, with the session cookie.
+  const done = (body: unknown, headers: Record<string, string> = {}) =>
+    page.request.post("/api/reminders/done", { data: body, headers: { "content-type": "application/json", ...headers } });
+  const checkins = () => db.selectFrom("habit_checkins").select(["habit_id", "date"]).where("habit_id", "=", stretch).execute();
+
+  expect((await done({ habitId: stretch, date: today })).status()).toBe(200);
+  expect(await checkins()).toEqual([{ habit_id: stretch, date: today }]);
+  // A second tap (or the app and the notification both) changes nothing.
+  expect((await done({ habitId: stretch, date: today })).status()).toBe(200);
+  expect(await checkins()).toHaveLength(1);
+
+  // Refused: a reminder from another day, a track's habit (only its lesson ticks it), nonsense,
+  // another site, a form post instead of JSON, and no session.
+  expect((await done({ habitId: stretch, date: "2020-01-01" })).status()).toBe(409);
+  expect((await done({ habitId: trackHabit, date: today })).status()).toBe(404);
+  expect((await done({ habitId: "not-a-habit", date: today })).status()).toBe(400);
+  expect((await done({ habitId: stretch, date: today }, { origin: "https://evil.example" })).status()).toBe(403);
+  expect((await page.request.post("/api/reminders/done", { form: { habitId: stretch, date: today } })).status()).toBe(415);
+  await context.clearCookies();
+  expect((await done({ habitId: stretch, date: today })).status()).toBe(401);
+  expect(await checkins()).toHaveLength(1);
 });

@@ -7,6 +7,8 @@
 //    Other pages offline get /offline.html. The copy is deleted on / and /login
 //    (components/offline/forget-saved-today.tsx), where every sign-out ends.
 // 2. Reminders: shows a notification when one is pushed, and opens the app on tap.
+//    With one habit left, a "Mark Gym done" button ticks it without opening the app
+//    (POST /api/reminders/done); if that fails, Today opens instead.
 
 const CACHE = "compound-offline-v1";
 const TODAY = "/today";
@@ -94,46 +96,80 @@ async function saveToday(response) {
 }
 
 self.addEventListener("push", (event) => {
-  // The server (lib/reminders/push.ts) sends { title, body, url }, encrypted for
-  // this device. A push must always show a notification, so there's a fallback.
+  // The server (lib/reminders/push.ts) sends { title, body, url, markDone? }, encrypted
+  // for this device. A push must always show a notification, so there's a fallback.
   let message = { title: "Compound", body: "Open Compound to see today.", url: "/today" };
   try {
     message = { ...message, ...event.data.json() };
   } catch {
     // An empty or unreadable message: show the fallback.
   }
+  const markDone = message.markDone ?? null;
   event.waitUntil(
     self.registration.showNotification(message.title, {
       body: message.body,
       icon: "/icon-192.png",
       // A newer reminder replaces an older one instead of stacking up.
       tag: "compound-reminder",
-      data: { url: message.url },
+      data: { url: message.url, markDone },
+      actions: markDone ? [{ action: "done", title: `Mark ${markDone.name} done` }] : [],
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  // Only pages on this site: anything else (a full address, or "//other.site") opens Today.
+  const { url, markDone } = event.notification.data ?? {};
+  if (event.action === "done" && markDone) {
+    event.waitUntil(markHabitDone(markDone));
+    return;
+  }
+  event.waitUntil(showPage(url));
+});
+
+/** Ticks the habit (same rules as Today's checkbox), then says what's left, if anything. */
+async function markHabitDone(markDone) {
+  try {
+    const response = await fetch("/api/reminders/done", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ habitId: markDone.habitId, date: markDone.date }),
+    });
+    if (response.ok) {
+      // Something else left today (a follow-up, a to-do): the reminder comes back without the habit, quietly.
+      if (markDone.then) {
+        await self.registration.showNotification(markDone.then.title, {
+          body: markDone.then.body,
+          icon: "/icon-192.png",
+          tag: "compound-reminder",
+          silent: true,
+          data: { url: "/today", markDone: null },
+        });
+      }
+      return;
+    }
+  } catch {
+    // Offline or the server didn't answer: fall through.
+  }
+  // Signed out, another day, or no connection: open Today to tick it there.
+  await showPage("/today");
+}
+
+/** Opens a page of this site in an open Compound window, or a new one. Anything else (a full address, "//other.site") opens Today. */
+async function showPage(url) {
   let target = new URL("/today", self.location.origin);
   try {
-    const wanted = new URL(String(event.notification.data?.url ?? ""), self.location.origin);
+    const wanted = new URL(String(url ?? ""), self.location.origin);
     if (wanted.origin === self.location.origin) target = wanted;
   } catch {
     // Not an address: keep Today.
   }
-  event.waitUntil(
-    (async () => {
-      // Bring an open Compound window forward if there is one; otherwise open one.
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const open = windows.find((client) => new URL(client.url).origin === target.origin);
-      if (open) {
-        await open.focus();
-        if ("navigate" in open) await open.navigate(target.href);
-        return;
-      }
-      await self.clients.openWindow(target.href);
-    })(),
-  );
-});
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find((client) => new URL(client.url).origin === target.origin);
+  if (open) {
+    await open.focus();
+    if ("navigate" in open) await open.navigate(target.href);
+    return;
+  }
+  await self.clients.openWindow(target.href);
+}

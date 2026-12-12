@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hourLabel, isWeekDay, localHour, REMINDER_HOURS, reminderDue, reminderMessage, weekMessage } from "./due";
+import { hourLabel, isWeekDay, localHour, markDoneFor, REMINDER_HOURS, reminderDue, reminderMessage, weekMessage } from "./due";
 
 // 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
 const at = (iso: string) => new Date(iso);
@@ -138,5 +138,44 @@ describe("hourLabel", () => {
   it("offers 5 AM to 11 PM", () => {
     expect(REMINDER_HOURS[0]).toBe(5);
     expect(REMINDER_HOURS.at(-1)).toBe(23);
+  });
+});
+
+describe("markDoneFor", () => {
+  const habit = (id: string, name: string, { done = false, due = true, trackId = null as string | null } = {}) => ({
+    id,
+    name,
+    doneToday: done,
+    dueToday: due,
+    trackId,
+  });
+  const none = { names: [], total: 0 };
+  const day = "2026-12-12" as const;
+
+  it("offers the button when exactly one habit is left", () => {
+    expect(markDoneFor({ habits: [habit("h1", "Gym"), habit("h2", "Read", { done: true })], followUps: none, dueNotes: none }, day)).toEqual({
+      habitId: "h1",
+      name: "Gym",
+      date: day,
+      then: null,
+    });
+  });
+
+  it("says what's still left once it's ticked", () => {
+    const markDone = markDoneFor(
+      { habits: [habit("h1", "Gym")], followUps: { names: ["Ana"], total: 1 }, dueNotes: { names: ["Pay rent"], total: 1 } },
+      day,
+    );
+    expect(markDone?.then).toEqual({ title: "1 follow-up and 1 to-do due today", body: "Follow up with Ana · To-do: Pay rent" });
+  });
+
+  it("doesn't offer it with two habits left, none left, or for a track's habit", () => {
+    expect(markDoneFor({ habits: [habit("h1", "Gym"), habit("h2", "Read")], followUps: none, dueNotes: none }, day)).toBeNull();
+    expect(markDoneFor({ habits: [habit("h1", "Gym", { done: true })], followUps: { names: ["Ana"], total: 1 }, dueNotes: none }, day)).toBeNull();
+    expect(markDoneFor({ habits: [habit("h1", "Learn: Python", { trackId: "t1" })], followUps: none, dueNotes: none }, day)).toBeNull();
+  });
+
+  it("ignores habits that aren't due today", () => {
+    expect(markDoneFor({ habits: [habit("h1", "Gym"), habit("h2", "Swim", { due: false })], followUps: none, dueNotes: none }, day)?.name).toBe("Gym");
   });
 });

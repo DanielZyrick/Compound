@@ -88,6 +88,29 @@ export function weekMessage(sentence: string, left: ReminderMessage | null): Rem
   return { title: "Your week so far", body: `${sentence}${still}`, url: "/review" };
 }
 
+/**
+ * The notification's "Mark done" button (public/sw.js → /api/reminders/done).
+ * `then` is what the notification says once it's ticked, or null if nothing
+ * else is left.
+ */
+export type MarkDone = { habitId: string; name: string; date: CalendarDate; then: ReminderMessage | null };
+
+/**
+ * "Mark done" is offered only when exactly one habit is left and it can be
+ * ticked by hand: with two, a button wouldn't say which, and a learning track's
+ * habit is ticked only by finishing its lesson.
+ */
+export function markDoneFor(
+  input: Omit<ReminderInput, "habits"> & { habits: (ReminderInput["habits"][number] & { id: string; trackId: string | null })[] },
+  date: CalendarDate,
+): MarkDone | null {
+  const left = input.habits.filter((h) => h.dueToday && !h.doneToday);
+  if (left.length !== 1 || left[0].trackId !== null) return null;
+  const habit = left[0];
+  const then = reminderMessage({ ...input, habits: input.habits.map((h) => (h === habit ? { ...h, doneToday: true } : h)) });
+  return { habitId: habit.id, name: habit.name, date, then };
+}
+
 /** "a", "a and b", "a, b and c". */
 function joinAnd(parts: string[]): string {
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
