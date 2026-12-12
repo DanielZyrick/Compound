@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible, open } from "./support";
+import { expectAccessible, open, openSearchWithKeyboard } from "./support";
 
 // Every main page, scanned with axe (WCAG 2.1 A and AA) in a demo account, so
 // the pages are full of real-looking data. Serious and critical issues fail.
@@ -88,8 +88,7 @@ test("menus and confirmations work from the keyboard and pass the scan", async (
   await expect(account).toBeFocused();
 
   // Search opens with Ctrl+K, is scanned with results showing, and closes with Escape.
-  await page.keyboard.press("Control+k");
-  const search = page.getByRole("dialog", { name: "Search" });
+  const search = await openSearchWithKeyboard(page);
   await search.getByRole("combobox").fill("read");
   await expect(search.getByRole("option").first()).toBeVisible();
   await expect(search.getByRole("status")).toContainText("result");

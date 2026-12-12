@@ -1,11 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { db, open, seedGoal, signInFreshUser } from "./support";
+import { db, open, openSearchWithKeyboard, seedGoal, signInFreshUser } from "./support";
 
 /** Opens search with the visible Search button (sidebar on desktop, header icon on phones). */
 async function openWithButton(page: Page) {
-  await page.getByRole("button", { name: /^Search/ }).filter({ visible: true }).first().click();
   const box = page.getByRole("dialog", { name: "Search" });
-  await expect(box).toBeVisible();
+  // A click before React has hydrated the button does nothing: click again.
+  await expect(async () => {
+    if (!(await box.isVisible())) await page.getByRole("button", { name: /^Search/ }).filter({ visible: true }).first().click();
+    await expect(box).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   return box;
 }
 
@@ -30,8 +33,7 @@ test("search finds your things and pages, from the keyboard or the Search button
   await open(page, "/today");
 
   // Ctrl+K opens it with the cursor in the box; suggestions show before typing.
-  await page.keyboard.press("Control+k");
-  const box = page.getByRole("dialog", { name: "Search" });
+  const box = await openSearchWithKeyboard(page);
   const input = box.getByRole("combobox", { name: "Search Compound" });
   await expect(input).toBeFocused();
   await expect(box.getByRole("option", { name: "Add expense" })).toBeVisible();
@@ -51,7 +53,7 @@ test("search finds your things and pages, from the keyboard or the Search button
   await expect(page.getByRole("heading", { name: "Ana Reyes" })).toBeVisible();
 
   // The first result is highlighted; arrow keys move through them (goals before notes).
-  await page.keyboard.press("Control+k");
+  await openSearchWithKeyboard(page);
   await input.fill("morning");
   await expect(box.getByRole("option", { name: "Morning run" })).toHaveAttribute("aria-selected", "true");
   await input.fill("portfolio");
@@ -67,7 +69,7 @@ test("search finds your things and pages, from the keyboard or the Search button
   await expect(page).toHaveURL(new RegExp(`/goals/${goal.id}$`));
 
   // Pages and actions: "sett" opens Settings.
-  await page.keyboard.press("Control+k");
+  await openSearchWithKeyboard(page);
   await input.fill("sett");
   await input.press("Enter");
   await expect(page).toHaveURL(/\/settings$/);

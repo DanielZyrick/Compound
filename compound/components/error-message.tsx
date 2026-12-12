@@ -39,7 +39,7 @@ export function ErrorMessage({ error, retry, homeHref }: { error: unknown; retry
       }
     >
       <p>Your data is safe. Try again in a moment.</p>
-      {digest && <p className="mt-3 font-mono text-xs text-subtle">Reference: {digest}</p>}
+      {digest && <p className="mt-3 font-mono text-xs text-muted-foreground">Reference: {digest}</p>}
     </StatusMessage>
   );
 }

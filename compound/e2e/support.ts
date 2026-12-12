@@ -64,6 +64,21 @@ export async function changeUntilEnabled(change: () => Promise<void>, button: Lo
 }
 
 /**
+ * Opens Search with Ctrl+K and returns the dialog. The shortcut listener is
+ * attached when React hydrates, which `open` doesn't wait for, so a press that
+ * early does nothing: press again until the dialog shows. Ctrl+K also closes
+ * it, so never press while it's open.
+ */
+export async function openSearchWithKeyboard(page: Page) {
+  const box = page.getByRole("dialog", { name: "Search" });
+  await expect(async () => {
+    if (!(await box.isVisible())) await page.keyboard.press("Control+k");
+    await expect(box).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return box;
+}
+
+/**
  * The app's own alert messages. Next.js also adds an empty, hidden
  * role="alert" element that announces route changes to screen readers.
  */
