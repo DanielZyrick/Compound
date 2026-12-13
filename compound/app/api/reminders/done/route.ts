@@ -6,8 +6,10 @@ import { markDoneSchema } from "@/lib/validation/reminders";
 /**
  * A reminder's "Mark done" button: the service worker (public/sw.js) posts
  * { habitId, date } with the session cookie, and the habit is ticked for today
- * by the same rules as Today's checkbox (lib/habits/checkin.ts). Refused if the
- * reminder was for another day; the worker then opens Today instead.
+ * by the same rules as Today's checkbox (lib/habits/checkin.ts). The Undo
+ * button on the notification that follows posts { habitId, date, done: false }
+ * and unticks it by the same rules. Refused if the reminder was for another
+ * day; the worker then opens Today instead.
  *
  * Cross-site requests can't get here signed in: the session cookie is SameSite=Lax,
  * a JSON body needs a CORS preflight this route never allows, and the Origin, when
@@ -29,8 +31,8 @@ export async function POST(request: Request) {
   if (parsed.data.date !== todayIn(user.timezone)) {
     return Response.json({ error: "That reminder was for another day." }, { status: 409 });
   }
-  if (!(await setHabitDoneToday(user, parsed.data.habitId, true))) {
-    return Response.json({ error: "That habit can't be ticked from here." }, { status: 404 });
+  if (!(await setHabitDoneToday(user, parsed.data.habitId, parsed.data.done))) {
+    return Response.json({ error: "That habit can't be changed from here." }, { status: 404 });
   }
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

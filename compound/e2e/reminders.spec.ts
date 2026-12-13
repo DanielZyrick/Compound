@@ -123,7 +123,7 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   expect(after.reminded_on).toBe(today);
 });
 
-test("a reminder's Mark done button ticks the habit for that day, and nothing else", async ({ page, context }) => {
+test("a reminder's Mark done button ticks the habit for that day, Undo unticks it, and nothing else", async ({ page, context }) => {
   const user = await signInFreshUser(context, { habits: [{ name: "Stretch" }, { name: "Learn: Python" }] });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
   const habits = await db.selectFrom("habits").select(["id", "name"]).where("user_id", "=", user.id).execute();
@@ -138,12 +138,32 @@ test("a reminder's Mark done button ticks the habit for that day, and nothing el
   const done = (body: unknown, headers: Record<string, string> = {}) =>
     page.request.post("/api/reminders/done", { data: body, headers: { "content-type": "application/json", ...headers } });
   const checkins = () => db.selectFrom("habit_checkins").select(["habit_id", "date"]).where("habit_id", "=", stretch).execute();
+  // The track's habit, ticked by its lesson: Undo must never take that away.
+  await db.insertInto("habit_checkins").values({ habit_id: trackHabit, date: today }).execute();
+  const trackCheckins = () => db.selectFrom("habit_checkins").select("date").where("habit_id", "=", trackHabit).execute();
 
   expect((await done({ habitId: stretch, date: today })).status()).toBe(200);
   expect(await checkins()).toEqual([{ habit_id: stretch, date: today }]);
   // A second tap (or the app and the notification both) changes nothing.
   expect((await done({ habitId: stretch, date: today })).status()).toBe(200);
   expect(await checkins()).toHaveLength(1);
+
+  // Undo, on the notification that follows, unticks it; a second Undo changes nothing.
+  expect((await done({ habitId: stretch, date: today, done: false })).status()).toBe(200);
+  expect(await checkins()).toEqual([]);
+  expect((await done({ habitId: stretch, date: today, done: false })).status()).toBe(200);
+  expect(await checkins()).toEqual([]);
+  // Ticked again, for the refusals below.
+  expect((await done({ habitId: stretch, date: today, done: true })).status()).toBe(200);
+  expect(await checkins()).toHaveLength(1);
+
+  // Undo is refused the same way: another day, a track's habit, not true or false, another site.
+  expect((await done({ habitId: stretch, date: "2020-01-01", done: false })).status()).toBe(409);
+  expect((await done({ habitId: trackHabit, date: today, done: false })).status()).toBe(404);
+  expect((await done({ habitId: stretch, date: today, done: "no" })).status()).toBe(400);
+  expect((await done({ habitId: stretch, date: today, done: false }, { origin: "https://evil.example" })).status()).toBe(403);
+  expect(await checkins()).toHaveLength(1);
+  expect(await trackCheckins()).toEqual([{ date: today }]);
 
   // Refused: a reminder from another day, a track's habit (only its lesson ticks it), nonsense,
   // another site, a form post instead of JSON, and no session.
@@ -154,5 +174,6 @@ test("a reminder's Mark done button ticks the habit for that day, and nothing el
   expect((await page.request.post("/api/reminders/done", { form: { habitId: stretch, date: today } })).status()).toBe(415);
   await context.clearCookies();
   expect((await done({ habitId: stretch, date: today })).status()).toBe(401);
+  expect((await done({ habitId: stretch, date: today, done: false })).status()).toBe(401);
   expect(await checkins()).toHaveLength(1);
 });

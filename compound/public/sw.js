@@ -8,7 +8,9 @@
 //    (components/offline/forget-saved-today.tsx), where every sign-out ends.
 // 2. Reminders: shows a notification when one is pushed, and opens the app on tap.
 //    With one habit left, a "Mark Gym done" button ticks it without opening the app
-//    (POST /api/reminders/done); if that fails, Today opens instead.
+//    (POST /api/reminders/done); a quiet notification follows, saying what's left,
+//    with an Undo button that unticks it and brings the reminder back. If either
+//    request fails, Today opens instead.
 
 const CACHE = "compound-offline-v1";
 const TODAY = "/today";
@@ -95,6 +97,8 @@ async function saveToday(response) {
   }
 }
 
+const REMINDER_TAG = "compound-reminder";
+
 self.addEventListener("push", (event) => {
   // The server (lib/reminders/push.ts) sends { title, body, url, markDone? }, encrypted
   // for this device. A push must always show a notification, so there's a fallback.
@@ -104,55 +108,72 @@ self.addEventListener("push", (event) => {
   } catch {
     // An empty or unreadable message: show the fallback.
   }
-  const markDone = message.markDone ?? null;
-  event.waitUntil(
-    self.registration.showNotification(message.title, {
-      body: message.body,
-      icon: "/icon-192.png",
-      // A newer reminder replaces an older one instead of stacking up.
-      tag: "compound-reminder",
-      data: { url: message.url, markDone },
-      actions: markDone ? [{ action: "done", title: `Mark ${markDone.name} done` }] : [],
-    }),
-  );
+  const reminder = { title: message.title, body: message.body, url: message.url };
+  event.waitUntil(showReminder(reminder, message.markDone ?? null, false));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { url, markDone } = event.notification.data ?? {};
+  const { url, markDone, undo, reminder } = event.notification.data ?? {};
   if (event.action === "done" && markDone) {
-    event.waitUntil(markHabitDone(markDone));
+    event.waitUntil(markHabitDone(markDone, reminder));
+    return;
+  }
+  if (event.action === "undo" && undo) {
+    event.waitUntil(undoHabitDone(undo, reminder));
     return;
   }
   event.waitUntil(showPage(url));
 });
 
-/** Ticks the habit (same rules as Today's checkbox), then says what's left, if anything. */
-async function markHabitDone(markDone) {
+/**
+ * The reminder: a newer one replaces an older one (same tag) instead of stacking
+ * up. With one habit left it has a "Mark Gym done" button. It keeps its own title
+ * and body in data, so Undo can bring it back exactly as it was.
+ */
+function showReminder(reminder, markDone, silent) {
+  return self.registration.showNotification(reminder.title, {
+    body: reminder.body,
+    icon: "/icon-192.png",
+    tag: REMINDER_TAG,
+    silent,
+    data: { url: reminder.url, markDone, reminder },
+    actions: markDone ? [{ action: "done", title: `Mark ${markDone.name} done` }] : [],
+  });
+}
+
+/** Ticks the habit (same rules as Today's checkbox), then says quietly what's left, with Undo. */
+async function markHabitDone(markDone, reminder) {
+  if (!(await setHabitDone(markDone, true))) return showPage("/today");
+  const then = markDone.then;
+  await self.registration.showNotification(then ? then.title : `${markDone.name} done for today`, {
+    body: then ? then.body : "Nothing else left today.",
+    icon: "/icon-192.png",
+    tag: REMINDER_TAG,
+    silent: true,
+    data: { url: "/today", undo: markDone, reminder },
+    actions: [{ action: "undo", title: "Undo" }],
+  });
+}
+
+/** Unticks it again and brings the reminder back, quietly, with its Mark done button. */
+async function undoHabitDone(markDone, reminder) {
+  if (!(await setHabitDone(markDone, false))) return showPage("/today");
+  if (reminder) await showReminder(reminder, markDone, true);
+}
+
+/** Posts the tick (done: true) or the undo (done: false) for the reminder's day. True if the server took it. */
+async function setHabitDone(markDone, done) {
   try {
     const response = await fetch("/api/reminders/done", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ habitId: markDone.habitId, date: markDone.date }),
+      body: JSON.stringify({ habitId: markDone.habitId, date: markDone.date, done }),
     });
-    if (response.ok) {
-      // Something else left today (a follow-up, a to-do): the reminder comes back without the habit, quietly.
-      if (markDone.then) {
-        await self.registration.showNotification(markDone.then.title, {
-          body: markDone.then.body,
-          icon: "/icon-192.png",
-          tag: "compound-reminder",
-          silent: true,
-          data: { url: "/today", markDone: null },
-        });
-      }
-      return;
-    }
+    return response.ok;
   } catch {
-    // Offline or the server didn't answer: fall through.
+    return false; // offline, or the server didn't answer
   }
-  // Signed out, another day, or no connection: open Today to tick it there.
-  await showPage("/today");
 }
 
 /** Opens a page of this site in an open Compound window, or a new one. Anything else (a full address, "//other.site") opens Today. */

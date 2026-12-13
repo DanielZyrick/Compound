@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPushServiceUrl, pushSubscriptionSchema, reminderHourSchema } from "./reminders";
+import { isPushServiceUrl, markDoneSchema, pushSubscriptionSchema, reminderHourSchema } from "./reminders";
 
 const keys = { p256dh: "B".repeat(87), auth: "a1_-".repeat(5) + "AA" };
 
@@ -48,5 +48,21 @@ describe("reminderHourSchema", () => {
     expect(reminderHourSchema.safeParse({ hour: 24 }).success).toBe(false);
     expect(reminderHourSchema.safeParse({ hour: 8.5 }).success).toBe(false);
     expect(reminderHourSchema.safeParse({ hour: "20" }).success).toBe(false);
+  });
+});
+
+describe("markDoneSchema", () => {
+  const habitId = "0b6c1f1e-8d6a-4c55-9a3f-2f4f7c1d9e10";
+
+  it("ticks by default, and unticks with done: false (the Undo button)", () => {
+    expect(markDoneSchema.parse({ habitId, date: "2026-12-13" })).toEqual({ habitId, date: "2026-12-13", done: true });
+    expect(markDoneSchema.parse({ habitId, date: "2026-12-13", done: false })).toEqual({ habitId, date: "2026-12-13", done: false });
+  });
+
+  it("refuses anything that isn't a habit id, a date and true or false", () => {
+    expect(markDoneSchema.safeParse({ habitId, date: "2026-12-13", done: "false" }).success).toBe(false);
+    expect(markDoneSchema.safeParse({ habitId, date: "2026-12-13", done: 0 }).success).toBe(false);
+    expect(markDoneSchema.safeParse({ habitId: "gym", date: "2026-12-13" }).success).toBe(false);
+    expect(markDoneSchema.safeParse({ habitId, date: "13/12/2026" }).success).toBe(false);
   });
 });

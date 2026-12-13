@@ -43,9 +43,11 @@ export const reminderHourSchema = z.object({
 
 /**
  * The notification's "Mark done" button (public/sw.js): which habit, and the day the
- * reminder was for, so a tap after midnight can't tick the wrong day.
+ * reminder was for, so a tap after midnight can't tick the wrong day. `done: false` is
+ * the Undo button on the notification that follows: it unticks the same habit.
  */
 export const markDoneSchema = z.object({
   habitId: z.uuid(),
   date: z.iso.date(),
+  done: z.boolean().default(true),
 });
