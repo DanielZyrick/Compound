@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { FILL_IN_DAYS, pastDays, type PastDay } from "./fill-in";
 import { archivedRecord, finishedWith, type ArchivedRecord } from "./archived";
+import { restDaysLeft } from "./rest";
 import { habitStreaks, type StreakUnit } from "./streaks";
 import { habitWeek, weekStart, type WeekDay } from "./week";
 import { dueToday, weekProgress, type WeekProgress } from "./weekly";
@@ -20,9 +21,13 @@ export type HabitSummary = {
   streakUnit: StreakUnit;
   /** This week so far, for a weekly target; null for set days. */
   week: WeekProgress | null;
-  /** Whether it counts toward Today's "N of M done" (lib/habits/weekly.ts `dueToday`). */
+  /** Whether it counts toward Today's "N of M done" (lib/habits/weekly.ts `dueToday`). False on a rest day. */
   dueToday: boolean;
   totalCheckins: number;
+  /** Today is a rest day for it (lib/habits/rest.ts): not left, and its streak holds. */
+  restingToday: boolean;
+  /** Rest days it has left this month. */
+  restDaysLeft: number;
 };
 
 /** A habit on Today. trackId: the learning track whose lessons tick it (it can't be ticked by hand), or null. */
@@ -59,11 +64,16 @@ async function withStats(habits: HabitRow[], today: CalendarDate): Promise<Habit
   for (const { habit_id, date } of checkins) {
     datesByHabit.set(habit_id, [...(datesByHabit.get(habit_id) ?? []), date]);
   }
+  // A month past today: rest days are counted per whole month, the same as
+  // setHabitRestDay does. Streaks ignore anything after today.
+  const restsByHabit = await restDatesFor(habits.map((h) => h.id), addDays(today, 31));
 
   return habits.map(({ weekly_target, ...habit }) => {
     const dates = datesByHabit.get(habit.id) ?? [];
-    const streaks = habitStreaks({ schedule: habit.schedule, weeklyTarget: weekly_target }, dates, today);
+    const rests = restsByHabit.get(habit.id) ?? [];
+    const streaks = habitStreaks({ schedule: habit.schedule, weeklyTarget: weekly_target }, dates, today, rests);
     const dateSet = new Set(dates);
+    const restingToday = weekly_target === null && rests.includes(today) && !dateSet.has(today);
     return {
       ...habit,
       weeklyTarget: weekly_target,
@@ -71,10 +81,26 @@ async function withStats(habits: HabitRow[], today: CalendarDate): Promise<Habit
       streak: streaks.current,
       streakUnit: streaks.unit,
       week: weekly_target === null ? null : weekProgress(dateSet, weekly_target, today),
-      dueToday: weekly_target === null ? true : dueToday(dateSet, weekly_target, today),
+      dueToday: weekly_target === null ? !restingToday : dueToday(dateSet, weekly_target, today),
       totalCheckins: dates.length,
+      restingToday,
+      restDaysLeft: restDaysLeft(rests, today),
     };
   });
+}
+
+/** Each habit's rest days up to `upTo` (lib/habits/rest.ts), by habit id. */
+export async function restDatesFor(habitIds: string[], upTo: CalendarDate): Promise<Map<string, CalendarDate[]>> {
+  const byHabit = new Map<string, CalendarDate[]>();
+  if (habitIds.length === 0) return byHabit;
+  const rows = await db
+    .selectFrom("habit_rest_days")
+    .select(["habit_id", "date"])
+    .where("habit_id", "in", habitIds)
+    .where("date", "<=", upTo)
+    .execute();
+  for (const { habit_id, date } of rows) byHabit.set(habit_id, [...(byHabit.get(habit_id) ?? []), date]);
+  return byHabit;
 }
 
 function activeHabits(userId: string) {
@@ -202,9 +228,10 @@ async function getArchivedHabits(user: { id: string; timezone: string }): Promis
   if (habits.length === 0) return [];
 
   const ids = habits.map((h) => h.id);
-  const [checkins, tracks] = await Promise.all([
+  const [checkins, tracks, restsByHabit] = await Promise.all([
     db.selectFrom("habit_checkins").select(["habit_id", "date"]).where("habit_id", "in", ids).execute(),
     db.selectFrom("tracks").select(["habit_id", "title", "status"]).where("habit_id", "in", ids).execute(),
+    restDatesFor(ids, "9999-12-31"),
   ]);
 
   return habits.map((habit) => {
@@ -217,6 +244,7 @@ async function getArchivedHabits(user: { id: string; timezone: string }): Promis
         schedule: habit.schedule,
         weeklyTarget: habit.weekly_target,
         checkins: checkins.filter((c) => c.habit_id === habit.id).map((c) => c.date),
+        rests: restsByHabit.get(habit.id) ?? [],
         archivedOn,
       }),
       finishedWith: finishedWith(tracks.filter((t) => t.habit_id === habit.id)),

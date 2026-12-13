@@ -60,6 +60,31 @@ describe("currentStreak", () => {
     const checkins = ["2026-10-27", "2026-10-25", "2026-10-26", "2026-10-26"];
     expect(currentStreak({ schedule: EVERY_DAY, checkins, today: "2026-10-27" })).toBe(3);
   });
+
+  it("keeps the streak through a rest day, without counting it", () => {
+    // Rested on the 26th: 24, 25, 27 count; the 26th neither adds nor breaks.
+    const checkins = ["2026-10-24", "2026-10-25", "2026-10-27"];
+    expect(currentStreak({ schedule: EVERY_DAY, checkins, today: "2026-10-27", rests: ["2026-10-26"] })).toBe(3);
+    // Without the rest day it breaks.
+    expect(currentStreak({ schedule: EVERY_DAY, checkins, today: "2026-10-27" })).toBe(1);
+  });
+
+  it("keeps the streak when resting today, and through rest days in a row", () => {
+    const checkins = ["2026-10-23", "2026-10-24"];
+    expect(currentStreak({ schedule: EVERY_DAY, checkins, today: "2026-10-27", rests: ["2026-10-25", "2026-10-26", "2026-10-27"] })).toBe(2);
+  });
+
+  it("still breaks on a missed day that wasn't a rest day", () => {
+    // Rested on the 26th, but the 25th was simply missed.
+    const checkins = ["2026-10-24", "2026-10-27"];
+    expect(currentStreak({ schedule: EVERY_DAY, checkins, today: "2026-10-27", rests: ["2026-10-26"] })).toBe(1);
+  });
+
+  it("only rests on scheduled days: a Mon/Wed/Fri habit resting on Wednesday", () => {
+    // Mon 19, (rest Wed 21), Fri 23, Mon 26.
+    const checkins = ["2026-10-19", "2026-10-23", "2026-10-26"];
+    expect(currentStreak({ schedule: MON_WED_FRI, checkins, today: "2026-10-27", rests: ["2026-10-21"] })).toBe(3);
+  });
 });
 
 describe("bestStreak", () => {
@@ -84,6 +109,13 @@ describe("bestStreak", () => {
     expect(bestStreak({ schedule: MON_WED_FRI, checkins })).toBe(2);
   });
 
+  it("carries a run across a rest day without counting it", () => {
+    // 19, 20, (rest 21), 22, 23: a run of 4.
+    const checkins = ["2026-10-19", "2026-10-20", "2026-10-22", "2026-10-23"];
+    expect(bestStreak({ schedule: EVERY_DAY, checkins, rests: ["2026-10-21"] })).toBe(4);
+    expect(bestStreak({ schedule: EVERY_DAY, checkins })).toBe(2);
+  });
+
   it("is never smaller than the current streak", () => {
     const checkins = ["2026-10-25", "2026-10-26", "2026-10-27"];
     const today = "2026-10-27";
@@ -99,6 +131,14 @@ describe("habitStreaks", () => {
     const everyDay = [0, 1, 2, 3, 4, 5, 6] as const;
     expect(habitStreaks({ schedule: everyDay, weeklyTarget: null }, checkins, "2026-12-08")).toEqual({ current: 2, best: 2, unit: "day" });
     expect(habitStreaks({ schedule: everyDay, weeklyTarget: 2 }, checkins, "2026-12-08")).toEqual({ current: 2, best: 2, unit: "week" });
+  });
+
+  it("uses rest days for set days only", () => {
+    const everyDay = [0, 1, 2, 3, 4, 5, 6] as const;
+    const checkins = ["2026-12-06", "2026-12-08"];
+    expect(habitStreaks({ schedule: everyDay, weeklyTarget: null }, checkins, "2026-12-08", ["2026-12-07"])).toEqual({ current: 2, best: 2, unit: "day" });
+    // A weekly target ignores them: the week is what counts.
+    expect(habitStreaks({ schedule: everyDay, weeklyTarget: 2 }, checkins, "2026-12-08", ["2026-12-07"]).unit).toBe("week");
   });
 });
 

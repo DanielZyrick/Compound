@@ -3,6 +3,7 @@ import { addDays, todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { habitStreaks, type StreakUnit } from "@/lib/habits/streaks";
+import { restDatesFor } from "@/lib/habits/queries";
 import { checkinGrid, type GridDay } from "./grid";
 
 const GRID_DAYS = 30;
@@ -77,10 +78,12 @@ export async function getProgress(user: { id: string; timezone: string }) {
   for (const { habit_id, date } of checkins) {
     datesByHabit.set(habit_id, [...(datesByHabit.get(habit_id) ?? []), date]);
   }
+  const restsByHabit = await restDatesFor(habitRows.map((h) => h.id), today);
 
   const habits: HabitProgress[] = habitRows.map((h) => {
     const dates = datesByHabit.get(h.id) ?? [];
-    const streaks = habitStreaks({ schedule: h.schedule, weeklyTarget: h.weekly_target }, dates, today);
+    const rests = restsByHabit.get(h.id) ?? [];
+    const streaks = habitStreaks({ schedule: h.schedule, weeklyTarget: h.weekly_target }, dates, today, rests);
     return {
       id: h.id,
       name: h.name,

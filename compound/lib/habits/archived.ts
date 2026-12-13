@@ -21,15 +21,19 @@ export function archivedRecord({
   schedule,
   weeklyTarget = null,
   checkins,
+  rests = [],
   archivedOn,
 }: {
   schedule: readonly Weekday[];
   weeklyTarget?: number | null;
   checkins: readonly CalendarDate[];
+  /** Its rest days (lib/habits/rest.ts): they hold the streak. */
+  rests?: readonly CalendarDate[];
   archivedOn: CalendarDate;
 }): ArchivedRecord {
   const upToArchiving = checkins.filter((date) => date <= archivedOn);
-  const { current, best, unit } = habitStreaks({ schedule, weeklyTarget }, upToArchiving, archivedOn);
+  const restsUpToArchiving = rests.filter((date) => date <= archivedOn);
+  const { current, best, unit } = habitStreaks({ schedule, weeklyTarget }, upToArchiving, archivedOn, restsUpToArchiving);
   return { streak: current, best, unit, total: new Set(upToArchiving).size };
 }
 

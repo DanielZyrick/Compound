@@ -61,6 +61,14 @@ export interface HabitCheckinsTable {
   created_at: CreatedAt;
 }
 
+/** A planned day off for a set-days habit (lib/habits/rest.ts): neither breaks nor adds to the streak. */
+export interface HabitRestDaysTable {
+  id: Generated<string>;
+  habit_id: string;
+  date: CalendarDate;
+  created_at: CreatedAt;
+}
+
 export const TRACK_TYPES = ["skill", "reading", "thinking"] as const;
 export type TrackType = (typeof TRACK_TYPES)[number];
 export const TRACK_LEVELS = ["beginner", "intermediate", "advanced"] as const;
@@ -336,6 +344,7 @@ export interface Database {
   focus_areas: FocusAreasTable;
   habits: HabitsTable;
   habit_checkins: HabitCheckinsTable;
+  habit_rest_days: HabitRestDaysTable;
   tracks: TracksTable;
   track_days: TrackDaysTable;
   ai_calls: AiCallsTable;

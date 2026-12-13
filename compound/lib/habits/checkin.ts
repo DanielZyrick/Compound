@@ -1,6 +1,8 @@
 import "server-only";
 import { todayIn, weekdayOf } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
+import type { CalendarDate } from "@/lib/db/types";
+import { restRefusal } from "./rest";
 
 /**
  * Ticks a habit off for today, or unticks it, by hand: Today's checkbox
@@ -36,8 +38,74 @@ export async function setHabitDoneToday(
       .values({ habit_id: habitId, date: today })
       .onConflict((oc) => oc.columns(["habit_id", "date"]).doNothing())
       .execute();
+    // Done after all: it's no longer a rest day (lib/habits/rest.ts).
+    await db.deleteFrom("habit_rest_days").where("habit_id", "=", habitId).where("date", "=", today).execute();
   } else {
     await db.deleteFrom("habit_checkins").where("habit_id", "=", habitId).where("date", "=", today).execute();
   }
   return true;
+}
+
+/**
+ * Takes a rest day for a habit on `date` (rest: true), or gives it back. The
+ * caller decides which dates are allowed (Today: today only). Returns why it
+ * can't, in words for the user, or null when done (lib/habits/rest.ts has the
+ * rules). The habit's row is locked while the month's rest days are counted,
+ * so two taps at once can't take a third.
+ */
+export async function setHabitRestDay(
+  user: { id: string },
+  habitId: string,
+  date: CalendarDate,
+  rest: boolean,
+): Promise<string | null> {
+  return db.transaction().execute(async (trx) => {
+    const habit = await trx
+      .selectFrom("habits")
+      .select(["schedule", "weekly_target"])
+      .where("id", "=", habitId)
+      .where("user_id", "=", user.id)
+      .where("archived_at", "is", null)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!habit) return "That habit isn't there any more.";
+
+    if (!rest) {
+      await trx.deleteFrom("habit_rest_days").where("habit_id", "=", habitId).where("date", "=", date).execute();
+      return null;
+    }
+
+    const fromLesson = await trx.selectFrom("tracks").select("id").where("habit_id", "=", habitId).executeTakeFirst();
+    const done = await trx
+      .selectFrom("habit_checkins")
+      .select("id")
+      .where("habit_id", "=", habitId)
+      .where("date", "=", date)
+      .executeTakeFirst();
+    const rests = await trx
+      .selectFrom("habit_rest_days")
+      .select("date")
+      .where("habit_id", "=", habitId)
+      .where("date", ">=", `${date.slice(0, 7)}-01`)
+      .execute();
+    const restDates = rests.map((r) => r.date);
+
+    const refusal = restRefusal({
+      weeklyTarget: habit.weekly_target,
+      fromLesson: Boolean(fromLesson),
+      due: habit.schedule.includes(weekdayOf(date)),
+      done: Boolean(done),
+      resting: restDates.includes(date),
+      rests: restDates,
+      date,
+    });
+    if (refusal) return refusal;
+
+    await trx
+      .insertInto("habit_rest_days")
+      .values({ habit_id: habitId, date })
+      .onConflict((oc) => oc.columns(["habit_id", "date"]).doNothing())
+      .execute();
+    return null;
+  });
 }

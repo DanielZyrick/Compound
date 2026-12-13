@@ -39,6 +39,7 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
 - habits (id, user_id, name, schedule, weekly_target nullable, created_at, archived_at) — weekly_target: "N times a week,
   any days" (1-6); its schedule is then every day. Null: set days. Never on a track's habit (saveHabit refuses)
 - habit_checkins (id, habit_id, date, created_at) — unique (habit_id, date)
+- habit_rest_days (id, habit_id, date, created_at) — unique (habit_id, date); a planned day off for a set-days habit (see Rules)
 - tracks (id, user_id, title, topic, type: skill | reading | thinking, level, reading_plan,
   total_days, start_date, habit_id nullable, status, plan_source, details nullable)
   — details: the learner's optional specifics (≤ 500 chars, from "Anything specific?"),
@@ -93,6 +94,13 @@ Rules:
 - Completing a lesson in a track with a habit_id auto-checks that habit for the day. Finishing the last day (or
   archiving the track) archives that habit, unless an active track still uses it (`retireTrackHabit`, lib/tracks/complete.ts;
   restoring a finished track doesn't bring it back). Check-ins are kept, so streaks and Week in review keep the history.
+- Rest days (lib/habits/rest.ts, pure and tested: `restRefusal`, `restDaysLeft`): a set-days habit due that day can take one, at most
+  2 a calendar month (`MAX_REST_DAYS_PER_MONTH`). Never a weekly-target habit or a track's habit. Streaks skip them like unscheduled
+  days (neither add nor break), and a habit resting today isn't `dueToday`, so Today's count, reminders and Mark done leave it out.
+  Rest and done exclude each other: ticking it done deletes the rest (`setHabitDoneToday`), and a done day can't be rested.
+  `setHabitRestDay` (lib/habits/checkin.ts) locks the habit's row while it counts the month, so two taps can't take a third.
+  On Today (`setRestToday`): a Rest button beside a set-days habit not done yet, then "Resting today" with Undo (today only).
+  Today loads the whole month's rest days (`restDatesFor`) so its "left" count matches the server's. `e2e/rest-days.spec.ts`.
 - Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those, and only that: on Today they are a link to the track (`LessonHabitRow`), not a checkbox, and `setCheckin` refuses them.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.
