@@ -161,7 +161,7 @@ function HabitRow({
 
   return (
     <div className="flex items-center gap-1">
-      <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={rowClass}>
+      <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={cn(rowClass, "min-w-0")}>
         {restingToday ? <RestMark /> : <Tick done={doneToday} />}
 
         <span className="min-w-0 flex-1">
@@ -179,12 +179,12 @@ function HabitRow({
         <StreakBadge count={streak} unit={streakUnit} />
       </button>
       {restingToday ? (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onRest(false)}>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onRest(false)} className="shrink-0">
           Undo<span className="sr-only"> rest day for {name}</span>
         </Button>
       ) : (
         canRest && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onRest(true)} className="text-muted-foreground">
+          <Button type="button" variant="ghost" size="sm" onClick={() => onRest(true)} className="shrink-0 text-muted-foreground">
             Rest<span className="sr-only"> day for {name}</span>
           </Button>
         )

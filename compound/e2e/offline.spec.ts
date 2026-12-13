@@ -19,14 +19,14 @@ test("offline: the last Today is still there without a connection, and signing o
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText("Offline habit")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Offline habit/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "You're offline" })).toBeVisible();
 
   // Any other page says it needs a connection and points to Today.
   await page.goto("/habits");
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
   await page.getByRole("link", { name: "Open Today" }).click();
-  await expect(page.getByText("Offline habit")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Offline habit/ })).toBeVisible();
 
   // Back online, signing out deletes the copy.
   await context.setOffline(false);
@@ -38,6 +38,6 @@ test("offline: the last Today is still there without a connection, and signing o
   await context.setOffline(true);
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
-  await expect(page.getByText("Offline habit")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Offline habit/ })).toHaveCount(0);
   await context.setOffline(false);
 });
