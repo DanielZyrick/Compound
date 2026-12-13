@@ -9,8 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DAILY_MINUTES, type DailyMinutes } from "@/lib/db/types";
 import type { ContextProfile } from "@/lib/profile/context";
 import { cn } from "@/lib/utils";
-import { MAX_RESUME_BYTES } from "@/lib/profile/resume";
-import { PROFILE_LIMITS } from "@/lib/validation/profile";
+import { MAX_RESUME_BYTES, PROFILE_LIMITS } from "@/lib/validation/limits";
 import { saveProfile } from "./actions";
 import { readResume } from "./resume-actions";
 

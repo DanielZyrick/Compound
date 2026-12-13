@@ -22,11 +22,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <MobileHeader />
           <ServiceWorkerSetup />
           <OfflineNotice />
-          <Suspense fallback={null}>
-            <DemoBanner />
-          </Suspense>
           {/* Bottom padding keeps content clear of the phone tab bar. */}
-          <div className="flex flex-1 flex-col pb-20 md:pb-0">{children}</div>
+          <div className="flex flex-1 flex-col pb-20 md:pb-0">
+            {children}
+            {/* After the content, so it can't push the page down when it streams in. */}
+            <Suspense fallback={null}>
+              <DemoBanner />
+            </Suspense>
+          </div>
         </div>
         <MobileNav />
       </div>

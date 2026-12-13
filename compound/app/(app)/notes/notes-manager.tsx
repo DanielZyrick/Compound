@@ -7,7 +7,7 @@ import type { CalendarDate } from "@/lib/db/types";
 import { NOTE_COLORS, NOTE_PAPER, type NoteColor } from "@/lib/notes/colors";
 import type { Note } from "@/lib/notes/queries";
 import { cn } from "@/lib/utils";
-import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "@/lib/validation/notes";
+import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "@/lib/validation/limits";
 import { deleteNote, saveNote } from "./actions";
 import { Paper, StickyNote } from "./sticky-note";
 import { useNotes } from "./use-notes";

@@ -105,10 +105,8 @@ async function TodayContent() {
       </div>
 
       <div className="mt-6 flex flex-col gap-6">
-        {/* Sundays and Mondays only, and streamed on its own so it never holds up the page. */}
-        <Suspense fallback={null}>
-          <WeekReviewCard user={user} today={today} />
-        </Suspense>
+        {/* Sundays and Mondays only. Its sentence streams in on its own so it never holds up the page. */}
+        <WeekReviewCard user={user} today={today} />
         {isProfileEmpty(profile) && (
           <section
             aria-label="About you"

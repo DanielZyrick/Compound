@@ -9,7 +9,7 @@ import { formatShortDate } from "@/lib/dates/calendar";
 import { NEXT_FOLLOW_UP_LABELS, NEXT_FOLLOW_UPS } from "@/lib/contacts/follow-up";
 import type { Touchpoint } from "@/lib/contacts/queries";
 import { cn } from "@/lib/utils";
-import { MAX_TOUCHPOINT_NOTE } from "@/lib/validation/contacts";
+import { MAX_TOUCHPOINT_NOTE } from "@/lib/validation/limits";
 import { deleteTouchpoint, logTouchpoint } from "../actions";
 
 type Choice = (typeof NEXT_FOLLOW_UPS)[number] | "date";

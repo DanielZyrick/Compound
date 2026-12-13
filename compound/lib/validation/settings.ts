@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CURRENCIES } from "@/lib/money/amount";
+import { DELETE_CONFIRMATION } from "./limits";
 import { timezoneSchema } from "./onboarding";
 
 export const displayNameSchema = z.object({
@@ -15,7 +16,7 @@ export const timezoneSettingSchema = z.object({ timezone: timezoneSchema });
 export const currencySettingSchema = z.object({ currency: z.enum(CURRENCIES, { error: "Choose a currency." }) });
 
 /** "Delete my account": the user must type the word delete (any case, spaces ignored). */
-export const DELETE_CONFIRMATION = "delete";
+export { DELETE_CONFIRMATION };
 export const deleteAccountSchema = z.object({
   confirm: z
     .string()

@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { NOTE_COLORS } from "@/lib/notes/colors";
 
-export const MAX_NOTE_TITLE = 120;
-export const MAX_NOTE_BODY = 5000;
+import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "./limits";
+
+export { MAX_NOTE_BODY, MAX_NOTE_TITLE };
 /** Due dates can be in the past (already late), but not absurdly far ahead. */
 const MAX_DUE_YEARS_AHEAD = 5;
 

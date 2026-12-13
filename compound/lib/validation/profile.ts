@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { DAILY_MINUTES } from "@/lib/db/types";
 
-export const PROFILE_LIMITS = { role: 120, improve: 300, skills: 300, interests: 300 } as const;
+import { PROFILE_LIMITS } from "./limits";
+
+export { PROFILE_LIMITS };
 
 /** Optional text: trimmed, with an empty answer saved as null. */
 function answer(max: number, what: string) {

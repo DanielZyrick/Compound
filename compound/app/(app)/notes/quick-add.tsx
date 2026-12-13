@@ -5,7 +5,7 @@ import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { MAX_NOTE_TITLE } from "@/lib/validation/notes";
+import { MAX_NOTE_TITLE } from "@/lib/validation/limits";
 import { saveNote } from "./actions";
 
 /** The date on this device, `days` from now, as YYYY-MM-DD. */

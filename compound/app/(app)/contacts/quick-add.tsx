@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CONTACT_LIMITS } from "@/lib/validation/contacts";
+import { CONTACT_LIMITS } from "@/lib/validation/limits";
 import { addContact } from "./actions";
 
 /** A name and a company, then Enter. The rest can be added on the contact's page. */

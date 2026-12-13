@@ -1,16 +1,9 @@
 import { z } from "zod";
 import { NEXT_FOLLOW_UPS } from "@/lib/contacts/follow-up";
 
-export const CONTACT_LIMITS = {
-  name: 80,
-  company: 80,
-  role: 80,
-  whereMet: 120,
-  email: 254,
-  phone: 40,
-  linkedin: 200,
-  notes: 2000,
-} as const;
+import { CONTACT_LIMITS, MAX_TOUCHPOINT_NOTE } from "./limits";
+
+export { CONTACT_LIMITS, MAX_TOUCHPOINT_NOTE };
 
 /** Optional text: trimmed, with an empty answer saved as null. */
 function optional(max: number, what: string) {
@@ -73,7 +66,6 @@ export const deleteContactSchema = z.object({ id: z.uuid() });
 
 export type SaveContactInput = z.input<typeof saveContactSchema>;
 
-export const MAX_TOUCHPOINT_NOTE = 280;
 
 /** Logging that you were in touch, and when to follow up next. */
 export const logTouchpointSchema = z.object({

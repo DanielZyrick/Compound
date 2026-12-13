@@ -1,9 +1,9 @@
-import * as Sentry from "@sentry/nextjs";
-import { SENTRY_TUNNEL, sentryOptions } from "@/lib/monitoring/options";
+import { noteNavigation, startSentryWhenIdle } from "@/lib/monitoring/browser";
 
 // Browser-side error tracking (lib/monitoring/options.ts). Does nothing
 // without NEXT_PUBLIC_SENTRY_DSN. Reports go through Compound's own server.
-Sentry.init({ ...sentryOptions(process.env.NEXT_PUBLIC_SENTRY_DSN), tunnel: SENTRY_TUNNEL });
+// The SDK is loaded once the page is idle, not with it (lib/monitoring/browser.ts).
+startSentryWhenIdle();
 
 // Remembers which page a browser error happened after a navigation.
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart = noteNavigation;

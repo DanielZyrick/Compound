@@ -143,7 +143,7 @@ Rules:
   "demo" Credentials provider (auth.ts) creates a brand-new demo user per click (lib/demo/create.ts) filled with
   three weeks of sample data (lib/demo/data.ts, pure and tested), in the browser's timezone. Demo users never call
   the AI (runAiTask) or Google (lib/calendar); old demos (24 h) are deleted whenever a demo starts, at most 50 start
-  per hour (?error=CredentialsSignin&code=demo_busy), and a banner on every page offers "Sign in to start your
+  per hour (?error=CredentialsSignin&code=demo_busy), and a strip at the bottom of every page (components/demo-banner.tsx) offers "Sign in to start your
   own", which deletes the demo account at once.
 - /settings — display name, About you link, Reminders after Google Calendar (see Reminders), Google Calendar connect/disconnect (/api/calendar/connect and /callback, state cookie, lib/calendar), timezone, currency, sign out. CALENDAR_DEMO_MODE=1 (e2e) never calls Google.
   "Your data" (hidden for demo users): "Download my data" (GET /api/account/export: one JSON file; rows from
@@ -311,11 +311,25 @@ Rules:
 - `@sentry/nextjs` v11. Off unless NEXT_PUBLIC_SENTRY_DSN is set (dev, e2e and CI send nothing). Errors only: no
   tracing, no replay. Shared options and the privacy scrubbing (`scrubEvent`, `scrubBreadcrumb`) are in
   `lib/monitoring/options.ts`; only the user's internal id and a `demo` tag are attached (`getCurrentUser` in dal.ts).
-- Server: `instrumentation.ts` (`onRequestError`). Browser: `instrumentation-client.ts`, sending through
+- Server: `instrumentation.ts` (`onRequestError`). Browser: `instrumentation-client.ts` starts it once the page is idle
+  (`lib/monitoring/browser.ts`: `startSentryWhenIdle`, `reportError`; the SDK comes from `lib/monitoring/sentry-sdk.ts`
+  by import(), never with the page; browser code never imports `@sentry/nextjs` itself), sending through
   `/api/monitoring` (so the CSP stays 'self'); error pages report only errors without a digest (server ones were
   already reported). `withSentryConfig` comes from `@sentry/nextjs/config` (not the main entry in v11) and uploads
   source maps when SENTRY_AUTH_TOKEN/ORG/PROJECT are set. `/api/monitoring-check` throws a test error in dev only.
 - Errors the app handles itself (AiError, form errors) are not reported. Never attach emails, names or user text.
+
+## Performance
+- Measured with Lighthouse (phone profile, a demo account) and `npx next analyze` (Turbopack's bundle graph: which file
+  pulls a package into the browser). Locally the signed-in pages wait on the faraway dev database, so judge load times
+  on the live site; JavaScript size and layout shift can be judged locally.
+- Nothing that streams in may sit above content that's already shown with `fallback={null}`: it pushes the page down
+  (layout shift). Give it a placeholder of the same size (Today's week review card draws its frame at once and streams
+  only the sentence), or put it after the content (the demo strip is sticky at the bottom, after the page).
+- Browser code imports limits from `lib/validation/limits.ts` (no imports), never from a Zod schema file, which would
+  pull Zod (about 33 KiB) into the page. Pages that validate in the browser (onboarding, new goal, new track, habits)
+  still load Zod.
+- Sentry loads after the page (see Error tracking), about 80 KiB kept out of every page's first download.
 
 ## Database and deploy safety
 - `.env.local` points BOTH DATABASE_URL and DATABASE_URL_UNPOOLED at the Neon `dev`

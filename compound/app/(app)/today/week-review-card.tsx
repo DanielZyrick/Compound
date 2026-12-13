@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,11 +10,14 @@ type User = { id: string; timezone: string; created_at: Date };
 /**
  * On Sundays and Mondays, Today shows the week's sentence with a link to the
  * full Week in review. Other days it renders nothing and loads nothing.
+ *
+ * The card itself is drawn at once and only the sentence streams in, behind a
+ * placeholder the size of the text, so the cards below it don't jump down
+ * when it arrives.
  */
-export async function WeekReviewCard({ user, today }: { user: User; today: string }) {
+export function WeekReviewCard({ user, today }: { user: User; today: string }) {
   const card = reviewCardFor(today);
   if (!card) return null;
-  const { review } = await getWeekReview(user, card.week, { withUpcoming: false });
 
   return (
     <section
@@ -22,12 +26,33 @@ export async function WeekReviewCard({ user, today }: { user: User; today: strin
     >
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{card.title}</p>
-        <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>
+        <Suspense fallback={<SentencePlaceholder />}>
+          <WeekSentence user={user} week={card.week} />
+        </Suspense>
       </div>
       <Link href={`/review?week=${card.week}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
         <ChartColumn />
         Week in review
       </Link>
     </section>
+  );
+}
+
+async function WeekSentence({ user, week }: { user: User; week: string }) {
+  const { review } = await getWeekReview(user, week, { withUpcoming: false });
+  return <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>;
+}
+
+/** Two lines of text on a phone, one on wider screens: what the sentence usually takes. */
+function SentencePlaceholder() {
+  return (
+    <div aria-hidden className="mt-1 animate-pulse text-lg leading-snug">
+      <div className="flex h-[1lh] items-center">
+        <div className="h-4 w-full rounded bg-muted" />
+      </div>
+      <div className="flex h-[1lh] items-center sm:hidden">
+        <div className="h-4 w-2/3 rounded bg-muted" />
+      </div>
+    </div>
   );
 }

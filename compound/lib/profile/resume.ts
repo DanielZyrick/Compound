@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { PROFILE_LIMITS } from "@/lib/validation/profile";
+import { MAX_RESUME_BYTES, PROFILE_LIMITS } from "@/lib/validation/limits";
 
 // "Fill in from your resume": Claude reads a PDF resume and drafts the About
 // you answers. The file is never stored; the user reviews the answers and
 // saves them like anything they typed.
 
-export const MAX_RESUME_BYTES = 4 * 1024 * 1024; // Vercel caps a request body at 4.5 MB
+export { MAX_RESUME_BYTES };
 
 function draft(max: number, describe: string) {
   return z.string().trim().max(max).describe(describe);

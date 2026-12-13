@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { describeFollowUp, describeLastContact } from "@/lib/contacts/follow-up";
 import type { Contact, Touchpoint } from "@/lib/contacts/queries";
 import { cn } from "@/lib/utils";
-import { CONTACT_LIMITS } from "@/lib/validation/contacts";
+import { CONTACT_LIMITS } from "@/lib/validation/limits";
 import { deleteContact, saveContact } from "../actions";
 import { Touchpoints } from "./touchpoints";
 import { useInlineConfirm } from "@/components/use-inline-confirm";

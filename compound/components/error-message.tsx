@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
 import { RotateCw } from "lucide-react";
 import { StatusMessage } from "@/components/status-message";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { reportError } from "@/lib/monitoring/browser";
 import { shouldReportFromBrowser } from "@/lib/monitoring/options";
 
 /**
@@ -19,7 +19,7 @@ export function ErrorMessage({ error, retry, homeHref }: { error: unknown; retry
   useEffect(() => {
     console.error(error);
     // Browser errors go to Sentry from here; server ones were reported on the server.
-    if (shouldReportFromBrowser(error)) Sentry.captureException(error);
+    if (shouldReportFromBrowser(error)) reportError(error);
   }, [error]);
 
   return (

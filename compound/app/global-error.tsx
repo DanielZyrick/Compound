@@ -1,7 +1,7 @@
 "use client"; // error boundaries must be Client Components
 
 import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
+import { reportError } from "@/lib/monitoring/browser";
 import { shouldReportFromBrowser } from "@/lib/monitoring/options";
 
 // The last resort: it replaces the root layout when that layout itself fails,
@@ -10,7 +10,7 @@ import { shouldReportFromBrowser } from "@/lib/monitoring/options";
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   // Browser errors go to Sentry from here; server ones were reported on the server.
   useEffect(() => {
-    if (shouldReportFromBrowser(error)) Sentry.captureException(error);
+    if (shouldReportFromBrowser(error)) reportError(error);
   }, [error]);
 
   return (
