@@ -5,12 +5,13 @@ import { Flame, Trophy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { describeHabitSchedule } from "@/lib/habits/weekly";
-import { getProgress, type Progress } from "@/lib/progress/queries";
+import { getProgress, getYear, type Progress } from "@/lib/progress/queries";
 import { CheckinGrid, GridLegend } from "./checkin-grid";
+import { YearView } from "./year-view";
 
 export const metadata: Metadata = { title: "Progress" };
 
-export default function ProgressPage() {
+export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-8 md:py-10">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -24,19 +25,22 @@ export default function ProgressPage() {
       </header>
 
       <Suspense fallback={<div aria-hidden className="mt-8 h-96 animate-pulse rounded-2xl bg-muted" />}>
-        <ProgressContent />
+        <ProgressContent searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function ProgressContent() {
+async function ProgressContent({ searchParams }: Pick<PageProps<"/progress">, "searchParams">) {
   const user = await requireOnboardedUser();
-  const { habits, tracks, stats } = await getProgress(user);
+  const [{ habits, tracks, stats }, year] = await Promise.all([getProgress(user), getYear(user, (await searchParams).habit)]);
 
   return (
     <div className="mt-8 flex flex-col gap-10">
       <StatTiles stats={stats} />
+
+      {/* Shown once there's any habit, archived ones included: their history still counts. */}
+      {(year.active.length > 0 || year.habit !== null || year.summary.percent !== null) && <YearView year={year} />}
 
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">

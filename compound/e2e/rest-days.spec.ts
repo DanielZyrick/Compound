@@ -166,7 +166,9 @@ test("a missed day can be made a rest day on the Habits page, and Progress and W
   // The squares show it as a rest day, not a miss. Week in review opens on the
   // week holding yesterday (last week on a Monday).
   await open(page, "/progress");
-  await expect(page.locator('[title$=": Rest day"]')).toHaveCount(1);
+  // Once in the habit's 30-day grid, once in Your year.
+  await expect(page.locator('li[title$=": Rest day"]')).toHaveCount(1);
+  await expect(page.locator('section[aria-labelledby=year-heading] [title$=": Rest day"]')).toHaveCount(1);
   await open(page, "/review");
   await expect(page.locator('[title$=": Rest day"]')).toHaveCount(1);
 

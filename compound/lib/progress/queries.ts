@@ -5,6 +5,7 @@ import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { habitStreaks, type StreakUnit } from "@/lib/habits/streaks";
 import { restDatesFor } from "@/lib/habits/queries";
 import { checkinGrid, type GridDay } from "./grid";
+import { habitYearDays, yearDays, yearStart, yearSummary, type YearHabit } from "./year";
 
 const GRID_DAYS = 30;
 
@@ -135,3 +136,65 @@ export async function getProgress(user: { id: string; timezone: string }) {
 }
 
 export type Progress = Awaited<ReturnType<typeof getProgress>>;
+
+/**
+ * "Your year" on Progress (lib/progress/year.ts): every habit's last 53 weeks,
+ * archived ones too, in three queries. habitParam (?habit=) picks one active
+ * habit; anything else shows all of them.
+ */
+export async function getYear(user: { id: string; timezone: string }, habitParam: unknown) {
+  const today = todayIn(user.timezone);
+  const start = yearStart(today);
+  const local = (date: Date) => todayIn(user.timezone, date);
+
+  const habitRows = await db
+    .selectFrom("habits")
+    .select(["id", "name", "schedule", "weekly_target", "created_at", "archived_at"])
+    .where("user_id", "=", user.id)
+    .orderBy("created_at")
+    .execute();
+  const ids = habitRows.map((h) => h.id);
+  const [checkins, rests] = ids.length
+    ? await Promise.all([
+        db
+          .selectFrom("habit_checkins")
+          .select(["habit_id", "date", "note"])
+          .where("habit_id", "in", ids)
+          .where("date", ">=", start)
+          .where("date", "<=", today)
+          .execute(),
+        db
+          .selectFrom("habit_rest_days")
+          .select(["habit_id", "date"])
+          .where("habit_id", "in", ids)
+          .where("date", ">=", start)
+          .where("date", "<=", today)
+          .execute(),
+      ])
+    : [[], []];
+
+  const habits = habitRows.map((h) => {
+    const own = checkins.filter((c) => c.habit_id === h.id);
+    const year: YearHabit = {
+      id: h.id,
+      schedule: h.schedule,
+      weeklyTarget: h.weekly_target,
+      createdOn: local(h.created_at),
+      archivedOn: h.archived_at ? local(h.archived_at) : null,
+      checkins: new Set(own.map((c) => c.date)),
+      rests: new Set(rests.filter((r) => r.habit_id === h.id).map((r) => r.date)),
+      notes: new Map(own.flatMap((c) => (c.note ? [[c.date, c.note] as const] : []))),
+    };
+    return { name: h.name, active: h.archived_at === null, year };
+  });
+
+  const active = habits.filter((h) => h.active).map((h) => ({ id: h.year.id, name: h.name }));
+  const picked = habits.find((h) => h.active && h.year.id === habitParam);
+  if (picked) {
+    return { today, start, active, habit: { id: picked.year.id, name: picked.name }, days: habitYearDays(picked.year, today) } as const;
+  }
+  const days = yearDays(habits.map((h) => h.year), today);
+  return { today, start, active, habit: null, days, summary: yearSummary(days, today) } as const;
+}
+
+export type Year = Awaited<ReturnType<typeof getYear>>;
