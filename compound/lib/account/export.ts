@@ -32,6 +32,7 @@ function groupBy<T>(rows: T[], key: (row: T) => string) {
 
 export function buildExport(rows: ExportRows, exportedAt: Date) {
   const checkinsOf = groupBy(rows.checkins, (c) => c.habit_id);
+  const restDaysOf = groupBy(rows.restDays, (r) => r.habit_id);
   const daysOf = groupBy(rows.trackDays, (d) => d.track_id);
   const lessonOf = groupBy(rows.lessons, (l) => l.track_day_id);
   const attemptsOf = groupBy(rows.attempts, (a) => a.lesson_id);
@@ -76,6 +77,7 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
       createdAt: h.created_at,
       archivedAt: h.archived_at,
       checkins: checkinsOf(h.id).map((c) => c.date),
+      restDays: restDaysOf(h.id).map((r) => r.date),
     })),
     tracks: rows.tracks.map((t) => ({
       title: t.title,

@@ -122,7 +122,18 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
   ]);
 
   // Right check-backs are "learned", not "fixed in practice": that takes each mistake's history.
-  const checks = await checkBackIds(user.id, [...new Set(practice.map((p) => p.lesson_id))]);
+  const [checks, rests] = await Promise.all([
+    checkBackIds(user.id, [...new Set(practice.map((p) => p.lesson_id))]),
+    habitRows.length
+      ? db
+          .selectFrom("habit_rest_days")
+          .select(["habit_id", "date"])
+          .where("habit_id", "in", habitRows.map((h) => h.id))
+          .where("date", ">=", from)
+          .where("date", "<=", to)
+          .execute()
+      : [],
+  ]);
 
   const review = reviewWeek({
     monday,
@@ -135,6 +146,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       createdOn: local(h.created_at),
       archivedOn: h.archived_at ? local(h.archived_at) : null,
       checkins: new Set(checkins.filter((c) => c.habit_id === h.id).map((c) => c.date)),
+      rests: new Set(rests.filter((r) => r.habit_id === h.id).map((r) => r.date)),
     })),
     lessons: lessons.map((l) => ({
       trackId: l.trackId,

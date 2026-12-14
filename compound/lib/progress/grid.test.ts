@@ -50,6 +50,22 @@ describe("checkinGrid with a weekly target", () => {
   });
 });
 
+describe("checkinGrid with rest days", () => {
+  it("marks a scheduled rest day as rest, today included, but a done day stays done", () => {
+    const today = "2026-10-29";
+    const grid = checkinGrid({
+      schedule: EVERY_DAY,
+      checkins: new Set(["2026-10-27"]),
+      rests: new Set(["2026-10-27", "2026-10-28", today]),
+      createdOn: "2026-10-01",
+      today,
+      days: 3,
+    });
+    expect(grid.map((d) => d.status)).toEqual(["done", "rest", "rest"]);
+    expect(gridSummary(grid)).toEqual({ done: 1, missed: 0, scheduled: 1 });
+  });
+});
+
 describe("gridSummary", () => {
   it("counts done and missed scheduled days, ignoring off, before and pending", () => {
     const grid = checkinGrid({

@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useOptimistic, useState } from "react";
-import type { PastDay } from "@/lib/habits/fill-in";
+import { Moon } from "lucide-react";
+import { nextState, type DayState, type PastDay } from "@/lib/habits/fill-in";
 import { cn } from "@/lib/utils";
 import { setPastCheckin } from "./actions";
 
@@ -13,20 +14,22 @@ function asDate(date: string) {
 }
 
 /**
- * The last week for one habit. Tapping a day it was due fills it in (or
- * clears it); the change shows at once, then the server saves it.
+ * The last week for one habit. Tapping a day it was due cycles it: done, then
+ * a rest day (set-days habits, while the month has one left), then back to
+ * missed. The change shows at once, then the server saves it.
  */
 export function PastDays({ habitId, habitName, days }: { habitId: string; habitName: string; days: PastDay[] }) {
-  const [shown, apply] = useOptimistic(days, (state, change: { date: string; done: boolean }) =>
-    state.map((d) => (d.date === change.date ? { ...d, done: change.done } : d)),
+  const [shown, apply] = useOptimistic(days, (state, change: { date: string; to: DayState }) =>
+    state.map((d) => (d.date === change.date ? { ...d, done: change.to === "done", rested: change.to === "rest" } : d)),
   );
   const [error, setError] = useState<string | null>(null);
 
   function toggle(day: PastDay) {
+    const to = nextState(day);
     setError(null);
     startTransition(async () => {
-      apply({ date: day.date, done: !day.done });
-      const result = await setPastCheckin({ habitId, date: day.date, done: !day.done });
+      apply({ date: day.date, to });
+      const result = await setPastCheckin({ habitId, date: day.date, state: to });
       if (result.errors.length > 0) setError(result.errors[0]);
     });
   }
@@ -45,16 +48,22 @@ export function PastDays({ habitId, habitName, days }: { habitId: string; habitN
                 "flex w-full flex-col items-center gap-0.5 rounded-xl border py-1.5 text-center outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                 day.done
                   ? "border-success bg-success text-success-foreground"
-                  : day.open
+                  : day.rested
+                    ? "border-muted-foreground/60 bg-muted"
+                    : day.open
                     ? "border-dashed border-muted-foreground/40 hover:border-foreground/60 hover:bg-muted"
                     : "border-transparent text-subtle",
               )}
             >
-              <span className="sr-only">{`${habitName} on ${LONG.format(asDate(day.date))}`}</span>
+              <span className="sr-only">
+                {`${habitName} on ${LONG.format(asDate(day.date))}`}
+                {day.rested && ", rest day"}
+              </span>
               <span aria-hidden className={cn("text-[11px]", !day.done && "text-muted-foreground")}>
                 {WEEKDAY.format(asDate(day.date))}
               </span>
-              <span aria-hidden className="text-sm font-semibold tabular-nums">
+              <span aria-hidden className="flex items-center gap-0.5 text-sm font-semibold tabular-nums">
+                {day.rested && <Moon className="size-3" />}
                 {Number(day.date.slice(8))}
               </span>
             </button>

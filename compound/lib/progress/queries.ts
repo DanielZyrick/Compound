@@ -96,6 +96,7 @@ export async function getProgress(user: { id: string; timezone: string }) {
         schedule: h.schedule,
         weeklyTarget: h.weekly_target,
         checkins: new Set(dates),
+        rests: new Set(rests),
         createdOn: todayIn(user.timezone, h.created_at), // the user's local date
         today,
         days: GRID_DAYS,

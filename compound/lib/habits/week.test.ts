@@ -37,6 +37,23 @@ describe("habitWeek", () => {
     expect(week[1]).toMatchObject({ done: 1, due: 2 });
   });
 
+  it("leaves a habit out on its rest day, unless it was done anyway", () => {
+    const week = habitWeek(
+      [
+        { schedule: EVERY_DAY, createdOn: "2026-10-01", checkins: new Set(["2026-10-26"]), rests: new Set(["2026-10-27"]) },
+        { schedule: EVERY_DAY, createdOn: "2026-10-01", checkins: new Set(["2026-10-26", "2026-10-27"]), rests: new Set(["2026-10-26"]) },
+      ],
+      today,
+    );
+    expect(week[0]).toMatchObject({ status: "done", done: 2, due: 2 }); // done on its rest day: counted
+    expect(week[1]).toMatchObject({ status: "done", done: 1, due: 1 }); // the first one rested
+  });
+
+  it("shows a day as rest when every habit due took a rest day", () => {
+    const week = habitWeek([{ schedule: EVERY_DAY, createdOn: "2026-10-01", checkins: new Set(), rests: new Set(["2026-10-28"]) }], today);
+    expect(week[2]).toMatchObject({ status: "rest", due: 0 });
+  });
+
   it("only counts habits scheduled that day and created by then", () => {
     const week = habitWeek(
       [

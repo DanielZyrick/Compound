@@ -8,6 +8,8 @@ export const CELL: Record<DayStatus, string> = {
   done: "bg-success",
   missed: "border-2 border-destructive/70",
   pending: "border-2 border-dashed border-primary",
+  // A short bar, like a pause: planned off, neither done nor missed.
+  rest: "border border-muted-foreground/40 after:absolute after:inset-x-[25%] after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:rounded-full after:bg-muted-foreground",
   off: "after:absolute after:inset-0 after:m-auto after:size-1 after:rounded-full after:bg-muted-foreground/40",
   before: "bg-muted", // a faint placeholder keeps the 30-day frame visible
 };
@@ -16,6 +18,7 @@ export const STATUS_LABELS: Record<DayStatus, string> = {
   done: "Done",
   missed: "Missed",
   pending: "Today, not done yet",
+  rest: "Rest day",
   off: "Not scheduled",
   before: "Before this habit",
 };
@@ -42,7 +45,7 @@ export function CheckinGrid({ grid, name }: { grid: GridDay[]; name: string }) {
 }
 
 export function GridLegend() {
-  const shown: DayStatus[] = ["done", "missed", "pending", "off", "before"];
+  const shown: DayStatus[] = ["done", "missed", "pending", "rest", "off", "before"];
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {shown.map((status) => (

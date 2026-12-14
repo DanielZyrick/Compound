@@ -15,6 +15,8 @@ export type ReviewHabit = {
   createdOn: CalendarDate; // the user's local date
   archivedOn: CalendarDate | null; // the user's local date, or null while active
   checkins: ReadonlySet<CalendarDate>;
+  /** Rest days (lib/habits/rest.ts): neither done nor missed. */
+  rests?: ReadonlySet<CalendarDate>;
 };
 export type ReviewLesson = {
   trackId: string;
@@ -56,7 +58,7 @@ export type ReviewInput = {
 };
 
 /** One square on a habit's week. "future" is a day that hasn't come yet. */
-export type HabitDayStatus = "done" | "missed" | "pending" | "off" | "before" | "future";
+export type HabitDayStatus = "done" | "missed" | "pending" | "rest" | "off" | "before" | "future";
 
 export type Totals = {
   checkinsDone: number;
@@ -116,6 +118,7 @@ export function habitDayStatus(habit: ReviewHabit, date: CalendarDate, today: Ca
   // A weekly target can be met on any days, so a day without it isn't a miss.
   if (habit.weeklyTarget) return "off";
   if (!habit.schedule.includes(weekdayOf(date))) return "off";
+  if (habit.rests?.has(date)) return "rest";
   return date === today ? "pending" : "missed";
 }
 

@@ -6,6 +6,7 @@ import { StreakBadge } from "@/components/streak-badge";
 import { Button } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/dates/calendar";
 import { FILL_IN_DAYS } from "@/lib/habits/fill-in";
+import { MAX_REST_DAYS_PER_MONTH } from "@/lib/habits/rest";
 import type { ArchivedHabit, HabitOverview } from "@/lib/habits/queries";
 import { streakLabel } from "@/lib/habits/streaks";
 import { describeHabitSchedule, describeWeek } from "@/lib/habits/weekly";
@@ -54,7 +55,8 @@ export function HabitsManager({ active, archived, currentYear }: Props) {
         </div>
         {active.some((h) => !h.fromLesson) && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Missed a day? Tap it to fill it in, but be honest. Only the last {FILL_IN_DAYS} days can be changed.
+            Missed a day? Tap it to fill it in, but be honest. Ill or away? Tap again for a rest day ({MAX_REST_DAYS_PER_MONTH} a
+            month), which keeps the streak. Only the last {FILL_IN_DAYS} days can be changed.
           </p>
         )}
 

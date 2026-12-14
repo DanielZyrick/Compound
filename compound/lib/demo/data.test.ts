@@ -34,6 +34,14 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     expect(streak("Learn:")).toBe(4);
   });
 
+  it("gives Read one rest day, on a day it wasn't done and before its current streak", () => {
+    const read = data.habits.find((h) => h.name === "Read 10 pages")!;
+    expect(read.rests).toHaveLength(1);
+    expect(read.checkins).not.toContain(read.rests[0]);
+    expect(habitStreaks(read, read.checkins, today, read.rests).current).toBe(8);
+    expect(data.habits.filter((h) => h.weeklyTarget !== null || h.linkedToTrack).every((h) => h.rests.length === 0)).toBe(true);
+  });
+
   it("has finished the Python track's first four days, one a day up to yesterday, with valid lessons", () => {
     const done = data.skillTrack.days.filter((d) => d.completedOn);
     expect(done.map((d) => d.day)).toEqual([1, 2, 3, 4]);

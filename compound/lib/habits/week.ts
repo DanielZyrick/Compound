@@ -9,13 +9,20 @@ export type WeekDayStatus =
   | "partial" // some were done
   | "missed" // none were done, and the day is over
   | "pending" // today, nothing done yet
-  | "rest" // no habits were due
+  | "rest" // no habits were due (or every one due took a rest day)
   | "future";
 
 export type WeekDay = { date: CalendarDate; status: WeekDayStatus; done: number; due: number };
 
 /** weeklyTarget: "N times a week" (lib/habits/weekly.ts); such a habit is never missed on a single day. */
-export type WeekHabit = { schedule: Weekday[]; weeklyTarget?: number | null; createdOn: CalendarDate; checkins: Set<CalendarDate> };
+export type WeekHabit = {
+  schedule: Weekday[];
+  weeklyTarget?: number | null;
+  createdOn: CalendarDate;
+  checkins: Set<CalendarDate>;
+  /** Rest days (lib/habits/rest.ts): a habit resting that day isn't due, unless it was done anyway. */
+  rests?: Set<CalendarDate>;
+};
 
 /** The Monday of the week containing `date`. */
 export function weekStart(date: CalendarDate): CalendarDate {
@@ -30,7 +37,11 @@ export function habitWeek(habits: WeekHabit[], today: CalendarDate): WeekDay[] {
 
     const weekday = weekdayOf(date);
     const dueHabits = habits.filter(
-      (h) => h.createdOn <= date && (h.weeklyTarget ? h.checkins.has(date) : h.schedule.includes(weekday)),
+      (h) =>
+        h.createdOn <= date &&
+        (h.weeklyTarget
+          ? h.checkins.has(date)
+          : h.schedule.includes(weekday) && (h.checkins.has(date) || !h.rests?.has(date))),
     );
     const due = dueHabits.length;
     const done = dueHabits.filter((h) => h.checkins.has(date)).length;

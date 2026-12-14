@@ -2,6 +2,7 @@ import "server-only";
 import { todayIn, weekdayOf } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import type { CalendarDate } from "@/lib/db/types";
+import { canFillIn, FILL_IN_DAYS, type DayState } from "./fill-in";
 import { restRefusal } from "./rest";
 
 /**
@@ -106,6 +107,81 @@ export async function setHabitRestDay(
       .values({ habit_id: habitId, date })
       .onConflict((oc) => oc.columns(["habit_id", "date"]).doNothing())
       .execute();
+    return null;
+  });
+}
+
+/**
+ * Fills in a past day on the Habits page: done, a rest day, or neither. Only
+ * the owner's active habits, only days in the last week the habit was due
+ * (lib/habits/fill-in.ts), never a habit that finishing a lesson checks off,
+ * and a rest day only within the month's limit. The habit's row is locked, as
+ * in setHabitRestDay. Returns why it can't, in words for the user, or null.
+ */
+export async function setPastHabitDay(
+  user: { id: string; timezone: string },
+  habitId: string,
+  date: CalendarDate,
+  state: DayState,
+): Promise<string | null> {
+  return db.transaction().execute(async (trx) => {
+    const habit = await trx
+      .selectFrom("habits")
+      .select(["schedule", "weekly_target", "created_at"])
+      .where("id", "=", habitId)
+      .where("user_id", "=", user.id)
+      .where("archived_at", "is", null)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!habit) return "That habit no longer exists.";
+
+    const fromLesson = await trx.selectFrom("tracks").select("id").where("habit_id", "=", habitId).executeTakeFirst();
+    if (fromLesson) return "This habit is checked off by finishing a lesson.";
+
+    const today = todayIn(user.timezone);
+    const createdOn = todayIn(user.timezone, habit.created_at);
+    if (!canFillIn({ schedule: habit.schedule, createdOn }, date, today)) {
+      return `You can only fill in days from the last ${FILL_IN_DAYS} days when the habit was due.`;
+    }
+
+    if (state === "rest") {
+      const rests = await trx
+        .selectFrom("habit_rest_days")
+        .select("date")
+        .where("habit_id", "=", habitId)
+        .where("date", ">=", `${date.slice(0, 7)}-01`)
+        .execute();
+      const restDates = rests.map((r) => r.date);
+      const refusal = restRefusal({
+        weeklyTarget: habit.weekly_target,
+        fromLesson: false,
+        due: true,
+        done: false, // a check-in that day is replaced by the rest
+        resting: restDates.includes(date),
+        rests: restDates,
+        date,
+      });
+      if (refusal) return refusal;
+    }
+
+    if (state === "done") {
+      await trx
+        .insertInto("habit_checkins")
+        .values({ habit_id: habitId, date })
+        .onConflict((oc) => oc.columns(["habit_id", "date"]).doNothing())
+        .execute();
+    } else {
+      await trx.deleteFrom("habit_checkins").where("habit_id", "=", habitId).where("date", "=", date).execute();
+    }
+    if (state === "rest") {
+      await trx
+        .insertInto("habit_rest_days")
+        .values({ habit_id: habitId, date })
+        .onConflict((oc) => oc.columns(["habit_id", "date"]).doNothing())
+        .execute();
+    } else {
+      await trx.deleteFrom("habit_rest_days").where("habit_id", "=", habitId).where("date", "=", date).execute();
+    }
     return null;
   });
 }

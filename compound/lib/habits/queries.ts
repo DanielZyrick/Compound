@@ -149,21 +149,24 @@ export async function getHabitWeek(user: { id: string; timezone: string }, today
     .where("user_id", "=", user.id)
     .where("archived_at", "is", null)
     .execute();
-  const checkins = habits.length
-    ? await db
-        .selectFrom("habit_checkins")
-        .select(["habit_id", "date"])
-        .where("habit_id", "in", habits.map((h) => h.id))
-        .where("date", ">=", weekStart(today))
-        .where("date", "<=", today)
-        .execute()
-    : [];
+  const inWeek = (table: "habit_checkins" | "habit_rest_days") =>
+    habits.length
+      ? db
+          .selectFrom(table)
+          .select(["habit_id", "date"])
+          .where("habit_id", "in", habits.map((h) => h.id))
+          .where("date", ">=", weekStart(today))
+          .where("date", "<=", today)
+          .execute()
+      : Promise.resolve([]);
+  const [checkins, rests] = await Promise.all([inWeek("habit_checkins"), inWeek("habit_rest_days")]);
   return habitWeek(
     habits.map((h) => ({
       schedule: h.schedule,
       weeklyTarget: h.weekly_target,
       createdOn: todayIn(user.timezone, h.created_at), // the user's local date
       checkins: new Set(checkins.filter((c) => c.habit_id === h.id).map((c) => c.date)),
+      rests: new Set(rests.filter((r) => r.habit_id === h.id).map((r) => r.date)),
     })),
     today,
   );
@@ -184,15 +187,23 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
   if (active.length === 0) return { active: [] as HabitOverview[], archived };
 
   const ids = active.map((h) => h.id);
-  const [stats, lessonHabits, recent] = await Promise.all([
+  const firstDay = addDays(today, -FILL_IN_DAYS);
+  const [stats, lessonHabits, recent, recentRests] = await Promise.all([
     withStats(active.map(({ id, name, schedule, weekly_target }) => ({ id, name, schedule, weekly_target })), today),
     db.selectFrom("tracks").select("habit_id").where("habit_id", "in", ids).execute(),
     db
       .selectFrom("habit_checkins")
       .select(["habit_id", "date"])
       .where("habit_id", "in", ids)
-      .where("date", ">=", addDays(today, -FILL_IN_DAYS))
+      .where("date", ">=", firstDay)
       .where("date", "<", today)
+      .execute(),
+    // From the start of the first day's month: the monthly limit counts the whole month.
+    db
+      .selectFrom("habit_rest_days")
+      .select(["habit_id", "date"])
+      .where("habit_id", "in", ids)
+      .where("date", ">=", `${firstDay.slice(0, 7)}-01`)
       .execute(),
   ]);
   const fromLesson = new Set(lessonHabits.map((t) => t.habit_id));
@@ -203,8 +214,10 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
     pastDays: pastDays(
       {
         schedule: habit.schedule,
+        weeklyTarget: habit.weeklyTarget,
         createdOn: todayIn(user.timezone, active[i].created_at), // the user's local date
         checkins: new Set(recent.filter((c) => c.habit_id === habit.id).map((c) => c.date)),
+        rests: new Set(recentRests.filter((r) => r.habit_id === habit.id).map((r) => r.date)),
       },
       today,
     ),

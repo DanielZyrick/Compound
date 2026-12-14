@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
 import {
   change,
+  habitCounts,
   habitDayStatus,
   reviewCardFor,
   reviewWeek,
@@ -18,8 +19,10 @@ import {
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5];
 
-function habit(overrides: Partial<Omit<ReviewHabit, "checkins">> & { checkins?: string[] } = {}): ReviewHabit {
-  const { checkins = [], ...rest } = overrides;
+function habit(
+  overrides: Partial<Omit<ReviewHabit, "checkins" | "rests">> & { checkins?: string[]; rests?: string[] } = {},
+): ReviewHabit {
+  const { checkins = [], rests = [], ...rest } = overrides;
   return {
     id: "h1",
     name: "Read 10 pages",
@@ -28,6 +31,7 @@ function habit(overrides: Partial<Omit<ReviewHabit, "checkins">> & { checkins?: 
     archivedOn: null,
     ...rest,
     checkins: new Set(checkins),
+    rests: new Set(rests),
   };
 }
 
@@ -77,6 +81,12 @@ describe("habitDayStatus", () => {
   it("marks unscheduled days and days after archiving as off", () => {
     expect(habitDayStatus(habit({ schedule: WEEKDAYS }), "2026-11-15", "2026-11-25")).toBe("off"); // a Sunday
     expect(habitDayStatus(habit({ archivedOn: "2026-11-17" }), "2026-11-17", today)).toBe("off");
+  });
+
+  it("marks a rest day as rest, neither done nor missed", () => {
+    const rested = habit({ rests: ["2026-11-17"], checkins: ["2026-11-16"] });
+    expect(habitDayStatus(rested, "2026-11-17", today)).toBe("rest");
+    expect(habitCounts(rested, "2026-11-16", "2026-11-17", today)).toEqual({ done: 1, due: 1 });
   });
 });
 

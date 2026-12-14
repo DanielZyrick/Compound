@@ -28,6 +28,8 @@ export type DemoHabit = {
   /** "N times a week, any days"; null: set days. */
   weeklyTarget: number | null;
   checkins: CalendarDate[];
+  /** Rest days (lib/habits/rest.ts); only on a set-days habit. */
+  rests: CalendarDate[];
   linkedToTrack: boolean;
 };
 
@@ -94,14 +96,17 @@ export function demoData(today: CalendarDate) {
         const gymDays = all.filter((x) => [1, 3, 5].includes(weekdayOf(x)));
         return gymDays.indexOf(d) !== 2; // the third gym day was skipped
       }),
+      rests: [],
       linkedToTrack: false,
     },
     {
-      // Every day: a current streak of 8, a miss before it, and a patchy start.
+      // Every day: a current streak of 8, a miss before it, a rest day and a
+      // patchy start.
       name: "Read 10 pages",
       schedule: EVERY_DAY,
       weeklyTarget: null,
       checkins: datesBack(today, 20).filter((d) => ![ago(9), ago(13), ago(17)].includes(d)),
+      rests: [ago(13)],
       linkedToTrack: false,
     },
     {
@@ -109,6 +114,7 @@ export function demoData(today: CalendarDate) {
       schedule: EVERY_DAY,
       weeklyTarget: null,
       checkins: lessonDates,
+      rests: [],
       linkedToTrack: true,
     },
   ];

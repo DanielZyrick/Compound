@@ -16,6 +16,7 @@ export async function loadExportRows(userId: string) {
     profile,
     habits,
     checkins,
+    restDays,
     tracks,
     trackDays,
     lessons,
@@ -63,6 +64,13 @@ export async function loadExportRows(userId: string) {
       .select(["habit_checkins.habit_id", "habit_checkins.date"])
       .where("habits.user_id", "=", userId)
       .orderBy("habit_checkins.date")
+      .execute(),
+    db
+      .selectFrom("habit_rest_days")
+      .innerJoin("habits", "habits.id", "habit_rest_days.habit_id")
+      .select(["habit_rest_days.habit_id", "habit_rest_days.date"])
+      .where("habits.user_id", "=", userId)
+      .orderBy("habit_rest_days.date")
       .execute(),
     db
       .selectFrom("tracks")
@@ -251,6 +259,7 @@ export async function loadExportRows(userId: string) {
     profile: profile ?? null,
     habits,
     checkins,
+    restDays,
     tracks,
     trackDays,
     lessons,

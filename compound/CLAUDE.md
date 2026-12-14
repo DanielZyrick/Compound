@@ -101,6 +101,11 @@ Rules:
   `setHabitRestDay` (lib/habits/checkin.ts) locks the habit's row while it counts the month, so two taps can't take a third.
   On Today (`setRestToday`): a Rest button beside a set-days habit not done yet, then "Resting today" with Undo (today only).
   Today loads the whole month's rest days (`restDatesFor`) so its "left" count matches the server's. `e2e/rest-days.spec.ts`.
+  On /habits a tap on a past day cycles missed → done → rest day → missed (`nextState`, lib/habits/fill-in.ts; the rest step is
+  skipped when `canRest` is false); `setPastHabitDay` (lib/habits/checkin.ts) sets a day's state in one locked transaction.
+  Shown as "rest": the week strip leaves a resting habit out of that day (a day where every habit rested is "rest"), the
+  Progress grid and Week in review squares draw a short bar ("Rest day"), never counted as due or missed. In the data export
+  (`restDays` per habit) and the demo (Read 10 pages has one).
 - Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those, and only that: on Today they are a link to the track (`LessonHabitRow`), not a checkbox, and `setCheckin` refuses them.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.

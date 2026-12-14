@@ -6,10 +6,11 @@ import type { CalendarDate, Weekday } from "@/lib/db/types";
  * - done: checked in
  * - missed: scheduled, past, no check-in
  * - pending: today, scheduled, not checked in yet (not a miss: the day isn't over)
+ * - rest: scheduled, but a rest day (lib/habits/rest.ts): neither done nor missed
  * - off: not scheduled that weekday
  * - before: the habit didn't exist yet
  */
-export type DayStatus = "done" | "missed" | "pending" | "off" | "before";
+export type DayStatus = "done" | "missed" | "pending" | "rest" | "off" | "before";
 
 export type GridDay = { date: CalendarDate; status: DayStatus };
 
@@ -18,6 +19,7 @@ export function checkinGrid({
   schedule,
   weeklyTarget = null,
   checkins,
+  rests = new Set(),
   createdOn,
   today,
   days = 30,
@@ -26,6 +28,7 @@ export function checkinGrid({
   /** "N times a week" (lib/habits/weekly.ts): a day without it is off, never missed. */
   weeklyTarget?: number | null;
   checkins: ReadonlySet<CalendarDate>;
+  rests?: ReadonlySet<CalendarDate>;
   createdOn: CalendarDate;
   today: CalendarDate;
   days?: number;
@@ -37,6 +40,7 @@ export function checkinGrid({
     if (checkins.has(date)) status = "done";
     else if (date < createdOn) status = "before";
     else if (weeklyTarget !== null || !scheduled.has(weekdayOf(date))) status = "off";
+    else if (rests.has(date)) status = "rest";
     else if (date === today) status = "pending";
     else status = "missed";
     return { date, status };

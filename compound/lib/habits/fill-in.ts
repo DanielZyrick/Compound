@@ -1,5 +1,6 @@
 import { addDays, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate, Weekday } from "@/lib/db/types";
+import { restDaysLeft } from "./rest";
 
 // Filling in a missed day: a habit can be checked off (or unchecked) for any
 // of the last few days it was due. Pure, so the page and the server action
@@ -10,7 +11,21 @@ export const FILL_IN_DAYS = 7;
 
 export type FillInHabit = { schedule: Weekday[]; createdOn: CalendarDate };
 
-export type PastDay = { date: CalendarDate; done: boolean; open: boolean };
+/**
+ * One of the last days on the Habits page. rested: a rest day (lib/habits/rest.ts).
+ * canRest: it can be made (or stay) a rest day: open, a set-days habit, and a
+ * rest day left in that month.
+ */
+export type PastDay = { date: CalendarDate; done: boolean; rested: boolean; open: boolean; canRest: boolean };
+
+/** What a day can be set to: tapping cycles none → done → rest (when allowed) → none. */
+export type DayState = "none" | "done" | "rest";
+
+export function nextState(day: Pick<PastDay, "done" | "rested" | "canRest">): DayState {
+  if (day.done) return day.canRest ? "rest" : "none";
+  if (day.rested) return "none";
+  return "done";
+}
 
 /**
  * True when `date` is one of the last FILL_IN_DAYS days before today, the
@@ -26,10 +41,22 @@ export function canFillIn(habit: FillInHabit, date: CalendarDate, today: Calenda
   );
 }
 
-/** The last FILL_IN_DAYS days before today, oldest first, with whether each was done and can be changed. */
-export function pastDays(habit: FillInHabit & { checkins: Set<CalendarDate> }, today: CalendarDate): PastDay[] {
+/**
+ * The last FILL_IN_DAYS days before today, oldest first, with whether each was
+ * done or rested and what can be changed. `rests` must hold every rest day in
+ * the months those days fall in, so the monthly limit is counted right.
+ */
+export function pastDays(
+  habit: FillInHabit & { checkins: Set<CalendarDate>; rests?: Set<CalendarDate>; weeklyTarget?: number | null },
+  today: CalendarDate,
+): PastDay[] {
+  const rests = [...(habit.rests ?? [])];
   return Array.from({ length: FILL_IN_DAYS }, (_, i) => {
     const date = addDays(today, i - FILL_IN_DAYS);
-    return { date, done: habit.checkins.has(date), open: canFillIn(habit, date, today) };
+    const done = habit.checkins.has(date);
+    const rested = !done && rests.includes(date);
+    const open = canFillIn(habit, date, today);
+    const canRest = open && !habit.weeklyTarget && (rested || restDaysLeft(rests, date) > 0);
+    return { date, done, rested, open, canRest };
   });
 }

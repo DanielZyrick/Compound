@@ -90,6 +90,10 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
       .insertInto("habit_checkins")
       .values(data.habits.flatMap((h) => h.checkins.map((date) => ({ habit_id: habitId(h.name), date }))))
       .execute();
+    await trx
+      .insertInto("habit_rest_days")
+      .values(data.habits.flatMap((h) => h.rests.map((date) => ({ habit_id: habitId(h.name), date }))))
+      .execute();
 
     // The Python track: its plan, finished lessons and answers.
     const skill = data.skillTrack;

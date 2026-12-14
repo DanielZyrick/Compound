@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sql } from "kysely";
 import { addDays, todayIn } from "../lib/dates/calendar";
 import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
@@ -122,4 +123,60 @@ test("rest days stop at 2 a month, and aren't offered for times-a-week or lesson
   await expect(page.getByRole("button", { name: "Rest day for Read 10 pages" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Rest day for Gym" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Rest day for Learn/ })).toHaveCount(0);
+});
+
+test("a missed day can be made a rest day on the Habits page, and Progress and Week in review show it", async ({
+  page,
+  context,
+}) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }] });
+  await db
+    .updateTable("habits")
+    .set({ created_at: sql`now() - interval '14 days'` })
+    .where("user_id", "=", user.id)
+    .execute();
+  const read = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).executeTakeFirstOrThrow();
+  const yesterday = addDays(todayIn(TEST_TIMEZONE), -1);
+
+  await open(page, "/habits");
+  await expect(page.getByText(/Tap again for a rest day \(2 a month\)/)).toBeVisible();
+  const day = page.getByRole("list", { name: "Read 10 pages, last 7 days" }).getByRole("button").last();
+  const savedOnHabits = () =>
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/habits"));
+
+  // First tap: done. Second tap: a rest day instead.
+  let saved = savedOnHabits();
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await saved;
+  saved = savedOnHabits();
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "false");
+  await expect(day).toHaveAccessibleName(/, rest day$/);
+  await saved;
+  await reload(page);
+  await expect(page.getByRole("list", { name: "Read 10 pages, last 7 days" }).getByRole("button").last()).toHaveAccessibleName(
+    /, rest day$/,
+  );
+  const rows = await db.selectFrom("habit_rest_days").select("date").where("habit_id", "=", read.id).execute();
+  expect(rows.map((r) => r.date)).toEqual([yesterday]);
+  const checkins = await db.selectFrom("habit_checkins").select("id").where("habit_id", "=", read.id).execute();
+  expect(checkins).toHaveLength(0);
+
+  // The squares show it as a rest day, not a miss. Week in review opens on the
+  // week holding yesterday (last week on a Monday).
+  await open(page, "/progress");
+  await expect(page.locator('[title$=": Rest day"]')).toHaveCount(1);
+  await open(page, "/review");
+  await expect(page.locator('[title$=": Rest day"]')).toHaveCount(1);
+
+  // A third tap clears it.
+  await open(page, "/habits");
+  saved = savedOnHabits();
+  await page.getByRole("list", { name: "Read 10 pages, last 7 days" }).getByRole("button").last().click();
+  await saved;
+  await reload(page);
+  await expect(page.getByRole("list", { name: "Read 10 pages, last 7 days" }).getByRole("button").last()).not.toHaveAccessibleName(
+    /rest day/,
+  );
 });
