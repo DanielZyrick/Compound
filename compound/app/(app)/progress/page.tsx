@@ -7,6 +7,7 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { describeHabitSchedule } from "@/lib/habits/weekly";
 import { getProgress, getYear, type Progress } from "@/lib/progress/queries";
 import { CheckinGrid, GridLegend } from "./checkin-grid";
+import { PatternsView } from "./patterns-view";
 import { YearView } from "./year-view";
 
 export const metadata: Metadata = { title: "Progress" };
@@ -40,7 +41,12 @@ async function ProgressContent({ searchParams }: Pick<PageProps<"/progress">, "s
       <StatTiles stats={stats} />
 
       {/* Shown once there's any habit, archived ones included: their history still counts. */}
-      {(year.active.length > 0 || year.habit !== null || year.summary.percent !== null) && <YearView year={year} />}
+      {(year.active.length > 0 || year.habit !== null || year.summary.percent !== null) && (
+        <>
+          <YearView year={year} />
+          <PatternsView patterns={year.patterns} />
+        </>
+      )}
 
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">

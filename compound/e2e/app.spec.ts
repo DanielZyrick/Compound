@@ -26,7 +26,7 @@ test("settings change the display name", async ({ page, context }) => {
 test("the progress page shows stats and habit grids", async ({ page, context }) => {
   await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
   await open(page, "/progress");
-  await expect(page.getByText("Check-ins")).toBeVisible();
+  await expect(page.getByText("Check-ins", { exact: true })).toBeVisible();
   // The habit's 30-day grid (its name is also a link in Your year's picker).
   await expect(page.locator("p").getByText("Drink water", { exact: true })).toBeVisible();
   await expect(page.getByText(/done on 0 of \d+ scheduled days/)).toBeAttached();

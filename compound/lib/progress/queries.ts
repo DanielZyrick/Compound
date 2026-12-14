@@ -5,6 +5,7 @@ import type { CalendarDate, Weekday } from "@/lib/db/types";
 import { habitStreaks, type StreakUnit } from "@/lib/habits/streaks";
 import { restDatesFor } from "@/lib/habits/queries";
 import { checkinGrid, type GridDay } from "./grid";
+import { patterns } from "./patterns";
 import { habitYearDays, yearDays, yearStart, yearSummary, type YearHabit } from "./year";
 
 const GRID_DAYS = 30;
@@ -189,12 +190,14 @@ export async function getYear(user: { id: string; timezone: string }, habitParam
   });
 
   const active = habits.filter((h) => h.active).map((h) => ({ id: h.year.id, name: h.name }));
+  // "Your patterns" (lib/progress/patterns.ts) always look at every habit, whichever one is picked.
+  const found = patterns(habits.map((h) => ({ ...h.year, name: h.name })), today);
   const picked = habits.find((h) => h.active && h.year.id === habitParam);
   if (picked) {
-    return { today, start, active, habit: { id: picked.year.id, name: picked.name }, days: habitYearDays(picked.year, today) } as const;
+    return { today, start, active, habit: { id: picked.year.id, name: picked.name }, days: habitYearDays(picked.year, today), patterns: found } as const;
   }
   const days = yearDays(habits.map((h) => h.year), today);
-  return { today, start, active, habit: null, days, summary: yearSummary(days, today) } as const;
+  return { today, start, active, habit: null, days, summary: yearSummary(days, today), patterns: found } as const;
 }
 
 export type Year = Awaited<ReturnType<typeof getYear>>;

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
-import { addDays, formatLongDate, todayIn } from "../lib/dates/calendar";
+import { addDays, formatLongDate, todayIn, weekdayOf } from "../lib/dates/calendar";
 import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 test("Your year on Progress adds up every habit, and shows one habit with its notes", async ({ page, context }) => {
@@ -56,4 +56,36 @@ test("Your year on Progress adds up every habit, and shows one habit with its no
   // Someone else's habit id (or nonsense) just shows all habits.
   await open(page, "/progress?habit=nope");
   await expect(section).toContainText("4 check-ins");
+});
+
+test("Your patterns names the best and worst weekday and the steadiest habit", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read" }, { name: "Stretch" }] });
+  const today = todayIn(TEST_TIMEZONE);
+  // Both made 40 days ago. Read is done every day but Fridays; Stretch never.
+  await sql`update habits set created_at = now() - interval '40 days' where user_id = ${user.id}`.execute(db);
+  const read = await db
+    .selectFrom("habits")
+    .select("id")
+    .where("user_id", "=", user.id)
+    .where("name", "=", "Read")
+    .executeTakeFirstOrThrow();
+  const days = Array.from({ length: 40 }, (_, i) => addDays(today, -(i + 1)));
+  const readDays = days.filter((d) => weekdayOf(d) !== 5);
+  await db
+    .insertInto("habit_checkins")
+    .values(readDays.map((date) => ({ habit_id: read.id, date })))
+    .execute();
+  const readPercent = Math.round((readDays.length / days.length) * 100);
+
+  await open(page, "/progress");
+  const section = page.locator("section[aria-labelledby=patterns-heading]");
+  await expect(section.getByRole("heading", { name: "Your patterns" })).toBeVisible();
+  await expect(section).toContainText("You do best on Mondays (50%) and miss Fridays most (0%).");
+  await expect(section).toContainText(`Read is your steadiest habit (${readPercent}%). Stretch slips most (0%).`);
+  await expect(section).toContainText("After a missed day, you're back on it the next time");
+
+  // Picking one habit for the year doesn't change the patterns.
+  await page.getByRole("navigation", { name: "Show the year for" }).getByRole("link", { name: "Stretch" }).click();
+  await expect(page).toHaveURL(/\?habit=/);
+  await expect(section).toContainText("You do best on Mondays (50%)");
 });

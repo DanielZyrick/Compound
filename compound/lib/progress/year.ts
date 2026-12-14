@@ -41,7 +41,7 @@ export function yearStart(today: CalendarDate): CalendarDate {
 }
 
 /** Whether a habit was due on a day it wasn't done (a check-in always counts, whatever the schedule says now). */
-function dueWithoutCheckin(habit: YearHabit, date: CalendarDate): boolean {
+export function dueWithoutCheckin(habit: YearHabit, date: CalendarDate): boolean {
   if (date < habit.createdOn) return false;
   if (habit.archivedOn && date >= habit.archivedOn) return false;
   if (habit.weeklyTarget !== null) return false;
