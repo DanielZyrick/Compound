@@ -30,6 +30,8 @@ export type DemoHabit = {
   checkins: CalendarDate[];
   /** Rest days (lib/habits/rest.ts); only on a set-days habit. */
   rests: CalendarDate[];
+  /** Notes on check-ins ("ran 5 km"); each on one of its check-in dates. */
+  notes: { date: CalendarDate; text: string }[];
   linkedToTrack: boolean;
 };
 
@@ -97,6 +99,7 @@ export function demoData(today: CalendarDate) {
         return gymDays.indexOf(d) !== 2; // the third gym day was skipped
       }),
       rests: [],
+      notes: [],
       linkedToTrack: false,
     },
     {
@@ -107,6 +110,11 @@ export function demoData(today: CalendarDate) {
       weeklyTarget: null,
       checkins: datesBack(today, 20).filter((d) => ![ago(9), ago(13), ago(17)].includes(d)),
       rests: [ago(13)],
+      notes: [
+        { date: ago(1), text: "Finished the chapter on feedback loops" },
+        { date: ago(3), text: "Read on the bus, 15 pages" },
+        { date: ago(6), text: "Only 5 pages, but kept the streak" },
+      ],
       linkedToTrack: false,
     },
     {
@@ -115,6 +123,7 @@ export function demoData(today: CalendarDate) {
       weeklyTarget: null,
       checkins: lessonDates,
       rests: [],
+      notes: [],
       linkedToTrack: true,
     },
   ];

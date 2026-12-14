@@ -69,14 +69,16 @@ export async function getProgress(user: { id: string; timezone: string }) {
   const checkins = habitRows.length
     ? await db
         .selectFrom("habit_checkins")
-        .select(["habit_id", "date"])
+        .select(["habit_id", "date", "note"])
         .where("habit_id", "in", habitRows.map((h) => h.id))
         .where("date", "<=", today)
         .execute()
     : [];
   const datesByHabit = new Map<string, CalendarDate[]>();
-  for (const { habit_id, date } of checkins) {
+  const notesByHabit = new Map<string, Map<CalendarDate, string>>();
+  for (const { habit_id, date, note } of checkins) {
     datesByHabit.set(habit_id, [...(datesByHabit.get(habit_id) ?? []), date]);
+    if (note) notesByHabit.set(habit_id, (notesByHabit.get(habit_id) ?? new Map()).set(date, note));
   }
   const restsByHabit = await restDatesFor(habitRows.map((h) => h.id), today);
 
@@ -97,6 +99,7 @@ export async function getProgress(user: { id: string; timezone: string }) {
         weeklyTarget: h.weekly_target,
         checkins: new Set(dates),
         rests: new Set(rests),
+        notes: notesByHabit.get(h.id),
         createdOn: todayIn(user.timezone, h.created_at), // the user's local date
         today,
         days: GRID_DAYS,

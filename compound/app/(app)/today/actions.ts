@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
-import { setHabitDoneToday, setHabitRestDay } from "@/lib/habits/checkin";
+import { setHabitDoneToday, setHabitNoteToday, setHabitRestDay } from "@/lib/habits/checkin";
+import { habitNoteSchema } from "@/lib/validation/habits";
 
 const checkinSchema = z.object({ habitId: z.uuid(), done: z.boolean() });
 
@@ -20,6 +21,23 @@ export async function setCheckin(input: unknown): Promise<{ ok: boolean }> {
   if (!(await setHabitDoneToday(user, parsed.data.habitId, parsed.data.done))) return { ok: false };
 
   // Re-render the page with fresh streaks and counts.
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * Saves the note on today's check-in, or removes it (an empty note). The habit
+ * must be ticked today (lib/habits/checkin.ts `setHabitNoteToday`).
+ */
+export async function setNoteToday(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireOnboardedUser();
+
+  const parsed = habitNoteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Couldn't save that. Please try again." };
+  if (!(await setHabitNoteToday(user, parsed.data.habitId, parsed.data.note))) {
+    return { ok: false, error: "Tick the habit off first, then add a note." };
+  }
+
   refresh();
   return { ok: true };
 }

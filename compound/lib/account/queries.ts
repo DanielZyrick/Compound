@@ -61,7 +61,7 @@ export async function loadExportRows(userId: string) {
     db
       .selectFrom("habit_checkins")
       .innerJoin("habits", "habits.id", "habit_checkins.habit_id")
-      .select(["habit_checkins.habit_id", "habit_checkins.date"])
+      .select(["habit_checkins.habit_id", "habit_checkins.date", "habit_checkins.note"])
       .where("habits.user_id", "=", userId)
       .orderBy("habit_checkins.date")
       .execute(),

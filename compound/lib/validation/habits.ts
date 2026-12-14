@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Weekday } from "@/lib/db/types";
 import { MAX_WEEKLY_TARGET, MIN_WEEKLY_TARGET } from "@/lib/habits/weekly";
+import { MAX_HABIT_NOTE } from "./limits";
 
 // Keeps the Today list short enough to actually do. Enforced by the server
 // when adding or restoring a habit.
@@ -39,6 +40,19 @@ export const setPastCheckinSchema = z.object({
   habitId: z.uuid(),
   date: z.iso.date(),
   state: z.enum(["none", "done", "rest"]),
+});
+
+/**
+ * A note on today's check-in. Spaces and line breaks collapse to single
+ * spaces; an empty note (after trimming) is null, which removes it.
+ */
+export const habitNoteSchema = z.object({
+  habitId: z.uuid(),
+  note: z
+    .string()
+    .transform((text) => text.replace(/\s+/g, " ").trim())
+    .pipe(z.string().max(MAX_HABIT_NOTE, { error: `Keep notes to ${MAX_HABIT_NOTE} characters.` }))
+    .transform((text) => text || null),
 });
 
 export type HabitInput = z.input<typeof habitSchema>;

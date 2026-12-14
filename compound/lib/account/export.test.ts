@@ -26,8 +26,8 @@ function rows(): ExportRows {
     },
     habits: [{ id: "h1", name: "Go to the gym", schedule: [1, 3, 5], created_at: at, archived_at: null }],
     checkins: [
-      { habit_id: "h1", date: "2026-11-16" },
-      { habit_id: "h1", date: "2026-11-18" },
+      { habit_id: "h1", date: "2026-11-16", note: "ran 5 km" },
+      { habit_id: "h1", date: "2026-11-18", note: null },
     ],
     restDays: [{ habit_id: "h1", date: "2026-11-20" }],
     tracks: [
@@ -194,6 +194,7 @@ describe("buildExport", () => {
       days: ["Monday", "Wednesday", "Friday"],
       checkins: ["2026-11-16", "2026-11-18"],
       restDays: ["2026-11-20"],
+      notes: [{ date: "2026-11-16", note: "ran 5 km" }],
     });
     const [day1, day2] = data.tracks[0].days;
     expect(day1).toMatchObject({

@@ -1,4 +1,5 @@
-import { formatLongDate } from "@/lib/dates/calendar";
+import { formatLongDate, weekdayOf } from "@/lib/dates/calendar";
+import { SHORT_NAMES } from "@/lib/dates/schedule";
 import type { HabitDayStatus, WeekReview } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import { CELL, STATUS_LABELS } from "../progress/checkin-grid";
@@ -7,7 +8,7 @@ import { CELL, STATUS_LABELS } from "../progress/checkin-grid";
 const CELLS: Record<HabitDayStatus, string> = { ...CELL, future: "border border-dashed border-muted-foreground/30" };
 const LABELS: Record<HabitDayStatus, string> = { ...STATUS_LABELS, future: "Still to come" };
 
-/** Each habit's week as seven squares, Monday first, with how many due days were done. */
+/** Each habit's week as seven squares, Monday first, with how many due days were done, then its notes. */
 export function WeekHabits({ habits }: { habits: WeekReview["habits"] }) {
   return (
     <ul className="mt-3 divide-y rounded-xl border">
@@ -33,6 +34,21 @@ export function WeekHabits({ habits }: { habits: WeekReview["habits"] }) {
                 : `${habit.name}: done on ${habit.done} of ${habit.due} due days this week.`}
             </span>
           </div>
+          {habit.notes.length > 0 && (
+            <ul aria-label={`Notes on ${habit.name}`} className="basis-full space-y-0.5 text-sm text-muted-foreground">
+              {habit.notes.map((note) => (
+                <li key={note.date} className="wrap-break-word">
+                  <span aria-hidden className="font-medium">
+                    {SHORT_NAMES[weekdayOf(note.date)]}
+                  </span>
+                  <span className="sr-only">{formatLongDate(note.date)}</span>
+                  <span aria-hidden> · </span>
+                  <span className="sr-only">: </span>
+                  {note.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
     </ul>

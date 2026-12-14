@@ -25,3 +25,6 @@ export const MAX_RESUME_BYTES = 4 * 1024 * 1024; // Vercel caps a request body a
 
 /** What to type to delete the account (Settings → Your data). */
 export const DELETE_CONFIRMATION = "delete";
+
+/** A habit's note for the day (habit_checkins.note). */
+export const MAX_HABIT_NOTE = 140;

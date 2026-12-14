@@ -50,7 +50,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
     habitRows.length
       ? db
           .selectFrom("habit_checkins")
-          .select(["habit_id", "date"])
+          .select(["habit_id", "date", "note"])
           .where("habit_id", "in", habitRows.map((h) => h.id))
           .where("date", ">=", from)
           .where("date", "<=", to)
@@ -147,6 +147,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       archivedOn: h.archived_at ? local(h.archived_at) : null,
       checkins: new Set(checkins.filter((c) => c.habit_id === h.id).map((c) => c.date)),
       rests: new Set(rests.filter((r) => r.habit_id === h.id).map((r) => r.date)),
+      notes: new Map(checkins.flatMap((c) => (c.habit_id === h.id && c.note ? [[c.date, c.note] as const] : []))),
     })),
     lessons: lessons.map((l) => ({
       trackId: l.trackId,

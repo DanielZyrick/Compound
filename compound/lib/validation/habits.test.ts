@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { saveHabitSchema } from "./habits";
+import { habitNoteSchema, saveHabitSchema } from "./habits";
+import { MAX_HABIT_NOTE } from "./limits";
 
 describe("saveHabitSchema", () => {
   it("has no weekly target unless one is given: set days", () => {
@@ -15,5 +16,33 @@ describe("saveHabitSchema", () => {
     expect(saveHabitSchema.safeParse({ name: "Gym", schedule: [1], weeklyTarget: 7 }).error?.issues[0].message).toBe(
       "Pick between 1 and 6 times a week.",
     );
+  });
+});
+
+describe("habitNoteSchema", () => {
+  const habitId = "8f14e45f-ceea-467a-9575-6f3b1c2d4e5a";
+  const note = (text: string) => habitNoteSchema.parse({ habitId, note: text }).note;
+
+  it("trims the note and collapses spaces and line breaks", () => {
+    expect(note("  ran 5 km  ")).toBe("ran 5 km");
+    expect(note("ran\n\n5   km")).toBe("ran 5 km");
+  });
+
+  it("turns an empty note into null, which removes it", () => {
+    expect(note("")).toBeNull();
+    expect(note("   \n ")).toBeNull();
+  });
+
+  it("allows MAX_HABIT_NOTE characters, counted after trimming", () => {
+    expect(note("a".repeat(MAX_HABIT_NOTE))).toHaveLength(MAX_HABIT_NOTE);
+    expect(note(`  ${"a".repeat(MAX_HABIT_NOTE)}  `)).toHaveLength(MAX_HABIT_NOTE);
+    const tooLong = habitNoteSchema.safeParse({ habitId, note: "a".repeat(MAX_HABIT_NOTE + 1) });
+    expect(tooLong.success).toBe(false);
+    expect(tooLong.error?.issues[0].message).toBe(`Keep notes to ${MAX_HABIT_NOTE} characters.`);
+  });
+
+  it("needs a habit id and a string", () => {
+    expect(habitNoteSchema.safeParse({ habitId: "nope", note: "x" }).success).toBe(false);
+    expect(habitNoteSchema.safeParse({ habitId, note: null }).success).toBe(false);
   });
 });

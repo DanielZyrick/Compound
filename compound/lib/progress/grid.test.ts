@@ -50,6 +50,27 @@ describe("checkinGrid with a weekly target", () => {
   });
 });
 
+describe("checkinGrid with notes", () => {
+  it("puts a note on its done day only", () => {
+    const grid = checkinGrid({
+      schedule: EVERY_DAY,
+      checkins: new Set(["2026-10-26", "2026-10-28"]),
+      notes: new Map([
+        ["2026-10-26", "ran 5 km"],
+        ["2026-10-27", "not done that day"],
+      ]),
+      createdOn: "2026-01-01",
+      today,
+      days: 3,
+    });
+    expect(grid).toEqual([
+      { date: "2026-10-26", status: "done", note: "ran 5 km" },
+      { date: "2026-10-27", status: "missed" },
+      { date: "2026-10-28", status: "done" },
+    ]);
+  });
+});
+
 describe("checkinGrid with rest days", () => {
   it("marks a scheduled rest day as rest, today included, but a done day stays done", () => {
     const today = "2026-10-29";

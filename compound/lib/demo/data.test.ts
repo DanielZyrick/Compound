@@ -6,6 +6,7 @@ import { scheduleGoal } from "@/lib/goals/schedule";
 import { lessonSchema } from "@/lib/lessons/schema";
 import { collectMistakes } from "@/lib/mistakes/collect";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
+import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
 import { demoData } from "./data";
 
 // A few "todays", including month and year boundaries and a leap day.
@@ -32,6 +33,17 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     expect(streak("Read 10 pages")).toBe(8);
     expect(streak("Go to the gym")).toBeGreaterThan(0);
     expect(streak("Learn:")).toBe(4);
+  });
+
+  it("puts every habit note on one of its check-ins, within the note limit", () => {
+    const read = data.habits.find((h) => h.name === "Read 10 pages")!;
+    expect(read.notes.length).toBeGreaterThan(0);
+    for (const h of data.habits) {
+      for (const note of h.notes) {
+        expect(h.checkins).toContain(note.date);
+        expect(note.text.length).toBeLessThanOrEqual(MAX_HABIT_NOTE);
+      }
+    }
   });
 
   it("gives Read one rest day, on a day it wasn't done and before its current streak", () => {

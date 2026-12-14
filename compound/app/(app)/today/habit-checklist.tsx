@@ -1,24 +1,31 @@
 "use client";
 
-import { startTransition, useOptimistic, useState } from "react";
+import { startTransition, useId, useOptimistic, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Check, Moon } from "lucide-react";
 import { StreakBadge } from "@/components/streak-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { describeSchedule } from "@/lib/dates/schedule";
 import type { TodayHabit } from "@/lib/habits/queries";
 import { applyTick, describeWeek } from "@/lib/habits/weekly";
 import type { WeekDay } from "@/lib/habits/week";
 import { cn } from "@/lib/utils";
-import { setCheckin, setRestToday } from "./actions";
+import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
+import { setCheckin, setNoteToday, setRestToday } from "./actions";
 import { WeekStrip } from "./week-strip";
 
-type Change = { kind: "tick"; id: string; done: boolean } | { kind: "rest"; id: string; rest: boolean };
+type Change =
+  | { kind: "tick"; id: string; done: boolean }
+  | { kind: "rest"; id: string; rest: boolean }
+  | { kind: "note"; id: string; note: string | null };
 
 const SAVE_ERROR = "Couldn't save that. Please try again.";
 
-/** A habit right after a tick or a rest, before the server answers. */
+/** A habit right after a tick, a rest or a note, before the server answers. */
 function applyChange(habit: TodayHabit, change: Change): TodayHabit {
+  // The note is shown as typed; the server collapses spaces when it saves.
+  if (change.kind === "note") return { ...habit, note: change.note?.trim() || null };
   if (change.kind === "rest") {
     if (habit.restingToday === change.rest) return habit;
     return {
@@ -33,7 +40,8 @@ function applyChange(habit: TodayHabit, change: Change): TodayHabit {
     change.done && habit.restingToday
       ? { ...habit, restingToday: false, dueToday: true, restDaysLeft: habit.restDaysLeft + 1 }
       : habit;
-  return applyTick(awake, change.done);
+  // Unticking deletes the check-in, and its note with it.
+  return { ...applyTick(awake, change.done), note: change.done ? habit.note : null };
 }
 
 // Checking a habit updates the screen immediately (optimistic), then the
@@ -60,6 +68,15 @@ export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; 
     startTransition(async () => {
       apply({ kind: "rest", id: habit.id, rest });
       const result = await setRestToday({ habitId: habit.id, rest });
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  function saveNote(habit: TodayHabit, note: string) {
+    setError(null);
+    startTransition(async () => {
+      apply({ kind: "note", id: habit.id, note });
+      const result = await setNoteToday({ habitId: habit.id, note });
       if (!result.ok) setError(result.error);
     });
   }
@@ -116,7 +133,12 @@ export function HabitChecklist({ habits, week, today }: { habits: TodayHabit[]; 
             {habit.trackId ? (
               <LessonHabitRow habit={habit} trackId={habit.trackId} />
             ) : (
-              <HabitRow habit={habit} onToggle={() => toggle(habit)} onRest={(on) => rest(habit, on)} />
+              <HabitRow
+                habit={habit}
+                onToggle={() => toggle(habit)}
+                onRest={(on) => rest(habit, on)}
+                onNote={(note) => saveNote(habit, note)}
+              />
             )}
           </li>
         ))}
@@ -139,19 +161,22 @@ function restLeftText(left: number) {
 }
 
 /**
- * A habit with a checkbox, and for a set-days habit not done yet a Rest button:
- * a planned day off that doesn't break the streak (lib/habits/rest.ts).
+ * A habit with a checkbox. Beside it: for a set-days habit not done yet, a Rest
+ * button (a planned day off that doesn't break the streak, lib/habits/rest.ts);
+ * once it's done, a button to add or edit today's note, shown under the row.
  */
 function HabitRow({
   habit,
   onToggle,
   onRest,
+  onNote,
 }: {
   habit: TodayHabit;
   onToggle: () => void;
   onRest: (rest: boolean) => void;
+  onNote: (note: string) => void;
 }) {
-  const { name, schedule, doneToday, streak, streakUnit, week, restingToday, restDaysLeft, weeklyTarget } = habit;
+  const { name, schedule, doneToday, streak, streakUnit, week, restingToday, restDaysLeft, weeklyTarget, note } = habit;
   const canRest = weeklyTarget === null && !doneToday && !restingToday && restDaysLeft > 0;
   const subtitle = restingToday
     ? `Resting today · ${restLeftText(restDaysLeft)}`
@@ -159,37 +184,125 @@ function HabitRow({
       ? describeWeek(week)
       : describeSchedule(schedule);
 
-  return (
-    <div className="flex items-center gap-1">
-      <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={cn(rowClass, "min-w-0")}>
-        {restingToday ? <RestMark /> : <Tick done={doneToday} />}
+  const [editing, setEditing] = useState(false);
+  const noteButton = useRef<HTMLButtonElement>(null);
+  const editorId = useId();
+  // The note button stays put while the box is open, so focus can go back to it.
+  function closeEditor() {
+    setEditing(false);
+    noteButton.current?.focus();
+  }
 
-        <span className="min-w-0 flex-1">
-          <span
-            className={cn(
-              "line-clamp-2 block font-medium break-words transition-colors",
-              (doneToday || restingToday) && "text-muted-foreground",
-              doneToday && "line-through",
-            )}
-          >
-            {name}
+  return (
+    <div>
+      <div className="flex items-center gap-1">
+        <button type="button" role="checkbox" aria-checked={doneToday} onClick={onToggle} className={cn(rowClass, "min-w-0")}>
+          {restingToday ? <RestMark /> : <Tick done={doneToday} />}
+
+          <span className="min-w-0 flex-1">
+            <span
+              className={cn(
+                "line-clamp-2 block font-medium break-words transition-colors",
+                (doneToday || restingToday) && "text-muted-foreground",
+                doneToday && "line-through",
+              )}
+            >
+              {name}
+            </span>
+            <span className="block text-xs text-muted-foreground">{subtitle}</span>
           </span>
-          <span className="block text-xs text-muted-foreground">{subtitle}</span>
-        </span>
-        <StreakBadge count={streak} unit={streakUnit} />
-      </button>
-      {restingToday ? (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onRest(false)} className="shrink-0">
-          Undo<span className="sr-only"> rest day for {name}</span>
-        </Button>
-      ) : (
-        canRest && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onRest(true)} className="shrink-0 text-muted-foreground">
-            Rest<span className="sr-only"> day for {name}</span>
+          <StreakBadge count={streak} unit={streakUnit} />
+        </button>
+        {restingToday ? (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onRest(false)} className="shrink-0">
+            Undo<span className="sr-only"> rest day for {name}</span>
           </Button>
-        )
+        ) : doneToday ? (
+          <Button
+            ref={noteButton}
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={editing}
+            aria-controls={editing ? editorId : undefined}
+            onClick={() => (editing ? closeEditor() : setEditing(true))}
+            className="shrink-0 text-muted-foreground"
+          >
+            {note ? "Edit note" : "Add note"}
+            <span className="sr-only"> for {name}</span>
+          </Button>
+        ) : (
+          canRest && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onRest(true)} className="shrink-0 text-muted-foreground">
+              Rest<span className="sr-only"> day for {name}</span>
+            </Button>
+          )
+        )}
+      </div>
+      {doneToday && editing ? (
+        <NoteEditor
+          id={editorId}
+          habitName={name}
+          note={note}
+          onSave={(text) => {
+            onNote(text);
+            closeEditor();
+          }}
+          onCancel={closeEditor}
+        />
+      ) : (
+        doneToday && note && <p className="pr-2 pb-1 pl-12 text-sm break-words text-muted-foreground">{note}</p>
       )}
     </div>
+  );
+}
+
+/** A one-line box for today's note: Enter (or Save) saves, Escape (or Cancel) closes it. Empty removes the note. */
+function NoteEditor({
+  id,
+  habitName,
+  note,
+  onSave,
+  onCancel,
+}: {
+  id: string;
+  habitName: string;
+  note: string | null;
+  onSave: (note: string) => void;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(note ?? "");
+  return (
+    <form
+      id={id}
+      className="flex items-center gap-1 pr-0 pb-1 pl-12"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(text);
+      }}
+    >
+      <Input
+        autoFocus
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          }
+        }}
+        maxLength={MAX_HABIT_NOTE}
+        placeholder="How did it go?"
+        aria-label={`Note for ${habitName}`}
+        enterKeyHint="done"
+      />
+      <Button type="submit" size="sm" className="shrink-0">
+        Save
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="shrink-0">
+        Cancel
+      </Button>
+    </form>
   );
 }
 

@@ -23,7 +23,7 @@ export const STATUS_LABELS: Record<DayStatus, string> = {
   before: "Before this habit",
 };
 
-/** 30 small squares, oldest on the left. Hover a square for its date and status. */
+/** 30 small squares, oldest on the left. Hover a square for its date, status and note. */
 export function CheckinGrid({ grid, name }: { grid: GridDay[]; name: string }) {
   const { done, scheduled } = gridSummary(grid);
   return (
@@ -35,7 +35,7 @@ export function CheckinGrid({ grid, name }: { grid: GridDay[]; name: string }) {
         {grid.map((day) => (
           <li
             key={day.date}
-            title={`${formatLongDate(day.date)}: ${STATUS_LABELS[day.status]}`}
+            title={`${formatLongDate(day.date)}: ${STATUS_LABELS[day.status]}${day.note ? ` · ${day.note}` : ""}`}
             className={cn("relative aspect-square rounded-[3px]", CELL[day.status])}
           />
         ))}

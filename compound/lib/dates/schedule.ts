@@ -1,6 +1,7 @@
 import type { Weekday } from "@/lib/db/types";
 
-const SHORT_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "Sun" ... "Sat", by Weekday (0 = Sunday). */
+export const SHORT_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 /**
  * A short, readable summary of a habit's scheduled weekdays:

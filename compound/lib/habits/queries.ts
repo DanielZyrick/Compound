@@ -30,8 +30,11 @@ export type HabitSummary = {
   restDaysLeft: number;
 };
 
-/** A habit on Today. trackId: the learning track whose lessons tick it (it can't be ticked by hand), or null. */
-export type TodayHabit = HabitSummary & { trackId: string | null };
+/**
+ * A habit on Today. trackId: the learning track whose lessons tick it (it
+ * can't be ticked by hand), or null. note: the note on today's check-in, or null.
+ */
+export type TodayHabit = HabitSummary & { trackId: string | null; note: string | null };
 
 /** An archived habit with its record (lib/habits/archived.ts), and the finished track that retired it, if one did. */
 export type ArchivedHabit = ArchivedRecord & {
@@ -122,13 +125,17 @@ export async function getTodayHabits(userId: string, today: CalendarDate) {
   const habits = await activeHabits(userId);
   const weekday = weekdayOf(today);
   const scheduled = habits.filter((h) => h.schedule.includes(weekday));
-  const [stats, tracks] = await Promise.all([
+  const ids = scheduled.map((h) => h.id);
+  const [stats, tracks, notes] = await Promise.all([
     withStats(scheduled, today),
-    scheduled.length
+    ids.length ? db.selectFrom("tracks").select(["id", "habit_id", "status"]).where("habit_id", "in", ids).execute() : [],
+    ids.length
       ? db
-          .selectFrom("tracks")
-          .select(["id", "habit_id", "status"])
-          .where("habit_id", "in", scheduled.map((h) => h.id))
+          .selectFrom("habit_checkins")
+          .select(["habit_id", "note"])
+          .where("habit_id", "in", ids)
+          .where("date", "=", today)
+          .where("note", "is not", null)
           .execute()
       : [],
   ]);
@@ -137,7 +144,8 @@ export async function getTodayHabits(userId: string, today: CalendarDate) {
     const own = tracks.filter((t) => t.habit_id === habitId);
     return (own.find((t) => t.status === "active") ?? own[0])?.id ?? null;
   };
-  const withTracks: TodayHabit[] = stats.map((h) => ({ ...h, trackId: trackFor(h.id) }));
+  const noteFor = (habitId: string) => notes.find((n) => n.habit_id === habitId)?.note ?? null;
+  const withTracks: TodayHabit[] = stats.map((h) => ({ ...h, trackId: trackFor(h.id), note: noteFor(h.id) }));
   return { habits: withTracks, activeCount: habits.length };
 }
 

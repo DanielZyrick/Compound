@@ -48,6 +48,29 @@ export async function setHabitDoneToday(
 }
 
 /**
+ * Sets the note on today's check-in ("ran 5 km"), or removes it (null). Only
+ * on the user's own habit, and only once it's ticked today: the note lives on
+ * the check-in, so there's nothing to write on otherwise. False when there's
+ * no such check-in.
+ */
+export async function setHabitNoteToday(
+  user: { id: string; timezone: string },
+  habitId: string,
+  note: string | null,
+): Promise<boolean> {
+  const result = await db
+    .updateTable("habit_checkins")
+    .set({ note })
+    .where("habit_id", "=", habitId)
+    .where("date", "=", todayIn(user.timezone))
+    .where("habit_id", "in", (eb) =>
+      eb.selectFrom("habits").select("id").where("user_id", "=", user.id).where("archived_at", "is", null),
+    )
+    .executeTakeFirst();
+  return Number(result.numUpdatedRows) > 0;
+}
+
+/**
  * Takes a rest day for a habit on `date` (rest: true), or gives it back. The
  * caller decides which dates are allowed (Today: today only). Returns why it
  * can't, in words for the user, or null when done (lib/habits/rest.ts has the

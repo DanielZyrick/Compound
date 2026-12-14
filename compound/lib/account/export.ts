@@ -78,6 +78,7 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
       archivedAt: h.archived_at,
       checkins: checkinsOf(h.id).map((c) => c.date),
       restDays: restDaysOf(h.id).map((r) => r.date),
+      notes: checkinsOf(h.id).flatMap((c) => (c.note ? [{ date: c.date, note: c.note }] : [])),
     })),
     tracks: rows.tracks.map((t) => ({
       title: t.title,

@@ -133,6 +133,32 @@ describe("reviewWeek", () => {
     expect(review.habits[0]).toMatchObject({ done: 3, due: 7 });
   });
 
+  it("lists this week's notes on done days, Monday first", () => {
+    const review = reviewWeek(
+      input({
+        habits: [
+          {
+            ...habit({ checkins: ["2026-11-12", "2026-11-16", "2026-11-18", "2026-11-20"] }),
+            notes: new Map([
+              ["2026-11-20", "finished chapter 3"],
+              ["2026-11-16", "ran 5 km"],
+              ["2026-11-12", "last week: not shown"],
+              ["2026-11-19", "no check-in that day: not shown"],
+            ]),
+          },
+        ],
+      }),
+    );
+    expect(review.habits[0].notes).toEqual([
+      { date: "2026-11-16", text: "ran 5 km" },
+      { date: "2026-11-20", text: "finished chapter 3" },
+    ]);
+  });
+
+  it("gives a habit without notes an empty list", () => {
+    expect(reviewWeek(input({ habits: [habit({ checkins: ["2026-11-16"] })] })).habits[0].notes).toEqual([]);
+  });
+
   it("compares a week in progress with the same days of last week", () => {
     const review = reviewWeek(
       input({

@@ -88,7 +88,15 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
     await sql`update habits set created_at = now() - interval '21 days' where user_id = ${userId}`.execute(trx);
     await trx
       .insertInto("habit_checkins")
-      .values(data.habits.flatMap((h) => h.checkins.map((date) => ({ habit_id: habitId(h.name), date }))))
+      .values(
+        data.habits.flatMap((h) =>
+          h.checkins.map((date) => ({
+            habit_id: habitId(h.name),
+            date,
+            note: h.notes.find((n) => n.date === date)?.text ?? null,
+          })),
+        ),
+      )
       .execute();
     await trx
       .insertInto("habit_rest_days")

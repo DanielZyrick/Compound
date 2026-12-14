@@ -17,6 +17,8 @@ export type ReviewHabit = {
   checkins: ReadonlySet<CalendarDate>;
   /** Rest days (lib/habits/rest.ts): neither done nor missed. */
   rests?: ReadonlySet<CalendarDate>;
+  /** Notes on check-ins ("ran 5 km"), by date. */
+  notes?: ReadonlyMap<CalendarDate, string>;
 };
 export type ReviewLesson = {
   trackId: string;
@@ -90,6 +92,8 @@ export type WeekReview = {
     days: { date: CalendarDate; status: HabitDayStatus }[];
     done: number;
     due: number;
+    /** This week's notes on done days, Monday first. */
+    notes: { date: CalendarDate; text: string }[];
   }[];
   done: {
     steps: ReviewStep[];
@@ -194,6 +198,11 @@ export function reviewWeek(input: ReviewInput): WeekReview {
       weeklyTarget: h.weeklyTarget ?? null,
       days: days.map((d) => ({ date: d.date, status: habitDayStatus(h, d.date, today) })),
       ...habitCounts(h, monday, sunday, today),
+      // A note belongs to a check-in, so only done days have one.
+      notes: days.flatMap(({ date }) => {
+        const text = h.checkins.has(date) ? h.notes?.get(date) : undefined;
+        return text ? [{ date, text }] : [];
+      }),
     }));
 
   const week = <T>(rows: T[], dateOf: (row: T) => CalendarDate) =>

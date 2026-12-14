@@ -12,7 +12,8 @@ import type { CalendarDate, Weekday } from "@/lib/db/types";
  */
 export type DayStatus = "done" | "missed" | "pending" | "rest" | "off" | "before";
 
-export type GridDay = { date: CalendarDate; status: DayStatus };
+/** note: the note on a done day's check-in ("ran 5 km"), if it has one. */
+export type GridDay = { date: CalendarDate; status: DayStatus; note?: string };
 
 /** The last `days` days, oldest first and ending today, for one habit. */
 export function checkinGrid({
@@ -20,6 +21,7 @@ export function checkinGrid({
   weeklyTarget = null,
   checkins,
   rests = new Set(),
+  notes = new Map(),
   createdOn,
   today,
   days = 30,
@@ -29,6 +31,8 @@ export function checkinGrid({
   weeklyTarget?: number | null;
   checkins: ReadonlySet<CalendarDate>;
   rests?: ReadonlySet<CalendarDate>;
+  /** Notes on check-ins, by date. */
+  notes?: ReadonlyMap<CalendarDate, string>;
   createdOn: CalendarDate;
   today: CalendarDate;
   days?: number;
@@ -43,7 +47,8 @@ export function checkinGrid({
     else if (rests.has(date)) status = "rest";
     else if (date === today) status = "pending";
     else status = "missed";
-    return { date, status };
+    const note = status === "done" ? notes.get(date) : undefined;
+    return note ? { date, status, note } : { date, status };
   });
 }
 

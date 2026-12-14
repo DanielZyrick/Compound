@@ -58,6 +58,8 @@ export interface HabitCheckinsTable {
   id: Generated<string>;
   habit_id: string;
   date: CalendarDate;
+  /** One short line about the day ("ran 5 km"), 1-140 characters; null: none. */
+  note: string | null;
   created_at: CreatedAt;
 }
 
