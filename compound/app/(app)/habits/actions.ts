@@ -4,10 +4,13 @@ import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { finishedWith } from "@/lib/habits/archived";
-import { setPastHabitDay } from "@/lib/habits/checkin";
+import { todayIn } from "@/lib/dates/calendar";
+import { setHabitNote, setPastHabitDay } from "@/lib/habits/checkin";
+import { canNoteOn, FILL_IN_DAYS } from "@/lib/habits/fill-in";
 import {
   MAX_ACTIVE_HABITS,
   saveHabitSchema,
+  pastNoteSchema,
   setArchivedSchema,
   setPastCheckinSchema,
 } from "@/lib/validation/habits";
@@ -128,6 +131,29 @@ export async function setPastCheckin(input: unknown): Promise<HabitActionResult>
 
   const refusal = await setPastHabitDay(user, habitId, date, state);
   if (refusal) return { errors: [refusal] };
+
+  refresh();
+  return { errors: [] };
+}
+
+/**
+ * Saves the note on one of the last few days' check-ins, or removes it (an
+ * empty note). The day must be done (lib/habits/checkin.ts `setHabitNote`);
+ * "today" comes from the user's timezone.
+ */
+export async function setPastNote(input: unknown): Promise<HabitActionResult> {
+  const user = await requireOnboardedUser();
+
+  const parsed = pastNoteSchema.safeParse(input);
+  if (!parsed.success) return { errors: [parsed.error.issues[0]?.message ?? "Couldn't save that. Please try again."] };
+  const { habitId, date, note } = parsed.data;
+
+  if (!canNoteOn(date, todayIn(user.timezone))) {
+    return { errors: [`You can only add notes to the last ${FILL_IN_DAYS} days.`] };
+  }
+  if (!(await setHabitNote(user, habitId, date, note))) {
+    return { errors: ["Tick the day off first, then add a note."] };
+  }
 
   refresh();
   return { errors: [] };

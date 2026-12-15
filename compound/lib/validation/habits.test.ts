@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitNoteSchema, saveHabitSchema } from "./habits";
+import { habitNoteSchema, pastNoteSchema, saveHabitSchema } from "./habits";
 import { MAX_HABIT_NOTE } from "./limits";
 
 describe("saveHabitSchema", () => {
@@ -44,5 +44,24 @@ describe("habitNoteSchema", () => {
   it("needs a habit id and a string", () => {
     expect(habitNoteSchema.safeParse({ habitId: "nope", note: "x" }).success).toBe(false);
     expect(habitNoteSchema.safeParse({ habitId, note: null }).success).toBe(false);
+  });
+});
+
+describe("pastNoteSchema", () => {
+  const habitId = "8f14e45f-ceea-467a-9575-6f3b1c2d4e5a";
+
+  it("adds a day to the note, cleaned up the same way", () => {
+    expect(pastNoteSchema.parse({ habitId, date: "2026-10-29", note: "  ran\n5 km " })).toEqual({
+      habitId,
+      date: "2026-10-29",
+      note: "ran 5 km",
+    });
+    expect(pastNoteSchema.parse({ habitId, date: "2026-10-29", note: " " }).note).toBeNull();
+  });
+
+  it("needs a real date", () => {
+    expect(pastNoteSchema.safeParse({ habitId, date: "2026-02-30", note: "x" }).success).toBe(false);
+    expect(pastNoteSchema.safeParse({ habitId, date: "yesterday", note: "x" }).success).toBe(false);
+    expect(pastNoteSchema.safeParse({ habitId, note: "x" }).success).toBe(false);
   });
 });

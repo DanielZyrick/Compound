@@ -201,7 +201,7 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
     db.selectFrom("tracks").select("habit_id").where("habit_id", "in", ids).execute(),
     db
       .selectFrom("habit_checkins")
-      .select(["habit_id", "date"])
+      .select(["habit_id", "date", "note"])
       .where("habit_id", "in", ids)
       .where("date", ">=", firstDay)
       .where("date", "<", today)
@@ -216,20 +216,24 @@ export async function getHabitsOverview(user: { id: string; timezone: string }, 
   ]);
   const fromLesson = new Set(lessonHabits.map((t) => t.habit_id));
 
-  const overview: HabitOverview[] = stats.map((habit, i) => ({
-    ...habit,
-    fromLesson: fromLesson.has(habit.id),
-    pastDays: pastDays(
-      {
-        schedule: habit.schedule,
-        weeklyTarget: habit.weeklyTarget,
-        createdOn: todayIn(user.timezone, active[i].created_at), // the user's local date
-        checkins: new Set(recent.filter((c) => c.habit_id === habit.id).map((c) => c.date)),
-        rests: new Set(recentRests.filter((r) => r.habit_id === habit.id).map((r) => r.date)),
-      },
-      today,
-    ),
-  }));
+  const overview: HabitOverview[] = stats.map((habit, i) => {
+    const checkins = recent.filter((c) => c.habit_id === habit.id);
+    return {
+      ...habit,
+      fromLesson: fromLesson.has(habit.id),
+      pastDays: pastDays(
+        {
+          schedule: habit.schedule,
+          weeklyTarget: habit.weeklyTarget,
+          createdOn: todayIn(user.timezone, active[i].created_at), // the user's local date
+          checkins: new Set(checkins.map((c) => c.date)),
+          rests: new Set(recentRests.filter((r) => r.habit_id === habit.id).map((r) => r.date)),
+          notes: new Map(checkins.flatMap((c) => (c.note ? [[c.date, c.note] as const] : []))),
+        },
+        today,
+      ),
+    };
+  });
   return { active: overview, archived };
 }
 

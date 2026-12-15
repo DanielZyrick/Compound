@@ -21,10 +21,15 @@ test("Money downloads a month or a year as CSV, with only your own transactions"
   const year = Number(today.slice(0, 4));
   const categories = await db.selectFrom("money_categories").select(["id", "kind", "name"]).where("user_id", "=", user.id).execute();
   const id = (kind: string, name: string) => categories.find((c) => c.kind === kind && c.name === name)!.id;
+  // One insert each: rows on the same day come out in the order they were added (created_at), and a
+  // single insert gives every row the same time, so their order would be left to chance.
+  await db
+    .insertInto("transactions")
+    .values({ user_id: user.id, kind: "expense", amount_cents: 125050, category_id: id("expense", "Food"), note: 'Lunch, with "Ana"', occurred_on: `${month}-01` })
+    .execute();
   await db
     .insertInto("transactions")
     .values([
-      { user_id: user.id, kind: "expense", amount_cents: 125050, category_id: id("expense", "Food"), note: 'Lunch, with "Ana"', occurred_on: `${month}-01` },
       { user_id: user.id, kind: "income", amount_cents: 3_000_000, category_id: id("income", "Salary"), note: "=1+1", occurred_on: `${month}-01` },
       // Last year: in neither this month's file nor this year's.
       { user_id: user.id, kind: "expense", amount_cents: 500, category_id: id("expense", "Food"), note: "Old year", occurred_on: `${year - 1}-12-31` },

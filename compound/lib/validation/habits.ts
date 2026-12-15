@@ -43,7 +43,7 @@ export const setPastCheckinSchema = z.object({
 });
 
 /**
- * A note on today's check-in. Spaces and line breaks collapse to single
+ * A note on a day's check-in (Today's). Spaces and line breaks collapse to single
  * spaces; an empty note (after trimming) is null, which removes it.
  */
 export const habitNoteSchema = z.object({
@@ -54,5 +54,8 @@ export const habitNoteSchema = z.object({
     .pipe(z.string().max(MAX_HABIT_NOTE, { error: `Keep notes to ${MAX_HABIT_NOTE} characters.` }))
     .transform((text) => text || null),
 });
+
+/** A note on one of the last few days' check-ins, from the Habits page. */
+export const pastNoteSchema = habitNoteSchema.extend({ date: z.iso.date() });
 
 export type HabitInput = z.input<typeof habitSchema>;

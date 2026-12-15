@@ -48,21 +48,23 @@ export async function setHabitDoneToday(
 }
 
 /**
- * Sets the note on today's check-in ("ran 5 km"), or removes it (null). Only
- * on the user's own habit, and only once it's ticked today: the note lives on
- * the check-in, so there's nothing to write on otherwise. False when there's
- * no such check-in.
+ * Sets the note on a day's check-in ("ran 5 km"), or removes it (null). Only on
+ * the user's own active habit, and only once that day is ticked: the note lives
+ * on the check-in, so there's nothing to write on otherwise. The caller decides
+ * which dates are allowed (Today: today; Habits: `canNoteOn`). False when
+ * there's no such check-in.
  */
-export async function setHabitNoteToday(
-  user: { id: string; timezone: string },
+export async function setHabitNote(
+  user: { id: string },
   habitId: string,
+  date: CalendarDate,
   note: string | null,
 ): Promise<boolean> {
   const result = await db
     .updateTable("habit_checkins")
     .set({ note })
     .where("habit_id", "=", habitId)
-    .where("date", "=", todayIn(user.timezone))
+    .where("date", "=", date)
     .where("habit_id", "in", (eb) =>
       eb.selectFrom("habits").select("id").where("user_id", "=", user.id).where("archived_at", "is", null),
     )

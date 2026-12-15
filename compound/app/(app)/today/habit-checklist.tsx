@@ -3,15 +3,14 @@
 import { startTransition, useId, useOptimistic, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Check, Moon } from "lucide-react";
+import { HabitNoteEditor } from "@/components/habit-note-editor";
 import { StreakBadge } from "@/components/streak-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { describeSchedule } from "@/lib/dates/schedule";
 import type { TodayHabit } from "@/lib/habits/queries";
 import { applyTick, describeWeek } from "@/lib/habits/weekly";
 import type { WeekDay } from "@/lib/habits/week";
 import { cn } from "@/lib/utils";
-import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
 import { setCheckin, setNoteToday, setRestToday } from "./actions";
 import { WeekStrip } from "./week-strip";
 
@@ -240,10 +239,11 @@ function HabitRow({
         )}
       </div>
       {doneToday && editing ? (
-        <NoteEditor
+        <HabitNoteEditor
           id={editorId}
-          habitName={name}
+          label={`Note for ${name}`}
           note={note}
+          className="pb-1 pl-12"
           onSave={(text) => {
             onNote(text);
             closeEditor();
@@ -254,55 +254,6 @@ function HabitRow({
         doneToday && note && <p className="pr-2 pb-1 pl-12 text-sm break-words text-muted-foreground">{note}</p>
       )}
     </div>
-  );
-}
-
-/** A one-line box for today's note: Enter (or Save) saves, Escape (or Cancel) closes it. Empty removes the note. */
-function NoteEditor({
-  id,
-  habitName,
-  note,
-  onSave,
-  onCancel,
-}: {
-  id: string;
-  habitName: string;
-  note: string | null;
-  onSave: (note: string) => void;
-  onCancel: () => void;
-}) {
-  const [text, setText] = useState(note ?? "");
-  return (
-    <form
-      id={id}
-      className="flex items-center gap-1 pr-0 pb-1 pl-12"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSave(text);
-      }}
-    >
-      <Input
-        autoFocus
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            onCancel();
-          }
-        }}
-        maxLength={MAX_HABIT_NOTE}
-        placeholder="How did it go?"
-        aria-label={`Note for ${habitName}`}
-        enterKeyHint="done"
-      />
-      <Button type="submit" size="sm" className="shrink-0">
-        Save
-      </Button>
-      <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="shrink-0">
-        Cancel
-      </Button>
-    </form>
   );
 }
 

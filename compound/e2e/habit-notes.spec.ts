@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { todayIn } from "../lib/dates/calendar";
+import { sql } from "kysely";
+import { addDays, todayIn } from "../lib/dates/calendar";
 import { weekStart } from "../lib/habits/week";
 import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
@@ -105,4 +106,70 @@ test("a done habit takes a note on Today, shown in Week in review and Progress, 
   await reload(page);
   await expect(addNote).toBeVisible();
   await expect(page.getByText("short one")).toHaveCount(0);
+});
+
+test("a past day filled in on Habits takes a note too, and changing the day removes it", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Run" }] });
+  // Started two weeks ago, so the whole last week can be filled in.
+  await sql`update habits set created_at = now() - interval '14 days' where user_id = ${user.id}`.execute(db);
+  const run = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).executeTakeFirstOrThrow();
+  const twoDaysAgo = addDays(todayIn(TEST_TIMEZONE), -2);
+  const savedNote = () =>
+    db.selectFrom("habit_checkins").select("note").where("habit_id", "=", run.id).where("date", "=", twoDaysAgo).executeTakeFirst();
+  const savedOnHabits = () =>
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/habits"));
+
+  await open(page, "/habits");
+  const day = page.getByRole("list", { name: "Run, last 7 days" }).getByRole("button").nth(5); // two days ago
+  const addNote = page.getByRole("button", { name: /^Add note for Run on / });
+  const editNote = page.getByRole("button", { name: /^Edit note for Run on / });
+  const box = page.getByRole("textbox", { name: /^Note for Run on / });
+  const notes = page.getByRole("list", { name: "Notes on Run" });
+
+  // "Add note" shows for the day just ticked.
+  await expect(addNote).toHaveCount(0);
+  let saved = savedOnHabits();
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await saved;
+  await addNote.click();
+  await expect(box).toBeFocused();
+  saved = savedOnHabits();
+  await box.fill("  ran   5 km ");
+  await box.press("Enter");
+  await expect(notes).toContainText("ran 5 km");
+  await expect(editNote).toBeFocused();
+  await expect(addNote).toHaveCount(0);
+  await saved;
+  await reload(page);
+  await expect(notes).toContainText("ran 5 km");
+  expect((await savedNote())?.note).toBe("ran 5 km");
+
+  // Escape closes the box without saving; Save saves an edit.
+  await editNote.click();
+  await box.fill("something else");
+  await box.press("Escape");
+  await expect(editNote).toBeFocused();
+  await expect(notes).toContainText("ran 5 km");
+  await editNote.click();
+  saved = savedOnHabits();
+  await box.fill("ran 6 km in the rain");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(notes).toContainText("ran 6 km in the rain");
+  await saved;
+
+  // Week in review shows it like a note written on the day.
+  await open(page, `/review?week=${weekStart(twoDaysAgo)}`);
+  await expect(page.getByRole("list", { name: "Notes on Run" })).toContainText("ran 6 km in the rain");
+
+  // Tapping the day again makes it a rest day: the check-in goes, and its note with it.
+  await open(page, "/habits");
+  saved = savedOnHabits();
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "false");
+  await expect(notes).toHaveCount(0);
+  await saved;
+  await reload(page);
+  await expect(notes).toHaveCount(0);
+  expect(await savedNote()).toBeUndefined();
 });

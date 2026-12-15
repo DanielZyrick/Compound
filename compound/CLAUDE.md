@@ -107,13 +107,16 @@ Rules:
   Progress grid and Week in review squares draw a short bar ("Rest day"), never counted as due or missed. In the data export
   (`restDays` per habit) and the demo (Read 10 pages has one).
 - Habit notes: one line on a check-in ("ran 5 km"), habit_checkins.note, 1-140 characters (`MAX_HABIT_NOTE`, lib/validation/limits.ts;
-  a check in the database too). `habitNoteSchema` collapses spaces and makes an empty note null (removed). Today only: a done
-  habit (not a track's) shows "Add note" / "Edit note" where Rest would be, opening a one-line box under it (Enter or Save saves,
-  Escape or Cancel closes, focus goes back to the button); the note shows in grey under the habit. `setNoteToday` →
-  `setHabitNoteToday` (lib/habits/checkin.ts) updates only today's check-in of the user's own active habit, so an unticked
-  habit is refused. Unticking deletes the check-in and its note. Week in review lists a habit's notes under its squares
-  ("Tue · ran 5 km"), Progress grid squares show it on hover, the data export has `notes` per habit (`checkins` stays a
-  list of dates), and the demo's Read 10 pages has three. Not on past days, in search or on the reminder. `e2e/habit-notes.spec.ts`.
+  a check in the database too). `habitNoteSchema` collapses spaces and makes an empty note null (removed). The one-line box is
+  `HabitNoteEditor` (components/habit-note-editor.tsx: Enter or Save saves, Escape or Cancel closes, focus goes back to the
+  button that opened it). Today: a done habit (not a track's) shows "Add note" / "Edit note" where Rest would be, opening the
+  box under it; the note shows in grey under the habit (`setNoteToday`). Habits, the last 7 days (`PastDays`, `setPastNote`;
+  `canNoteOn` in lib/habits/fill-in.ts): the day just tapped done gets "Add note for Tue 9", and the week's notes are listed
+  under the days ("Notes on Run"), each with Edit. Both go through `setHabitNote` (lib/habits/checkin.ts), which updates only
+  that day's check-in of the user's own active habit, so a day that isn't done is refused. Unticking (or making it a rest
+  day) deletes the check-in and its note. Week in review lists a habit's notes under its squares ("Tue · ran 5 km"), Progress
+  grid squares show it on hover, the data export has `notes` per habit (`checkins` stays a list of dates), and the demo's
+  Read 10 pages has three. Not in search or on the reminder. `e2e/habit-notes.spec.ts`.
 - Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those, and only that: on Today they are a link to the track (`LessonHabitRow`), not a checkbox, and `setCheckin` refuses them.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
-import { canFillIn, nextState, pastDays } from "./fill-in";
+import { canFillIn, canNoteOn, nextState, pastDays } from "./fill-in";
 
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5];
 const today = "2026-10-31"; // Saturday
@@ -63,6 +63,31 @@ describe("pastDays", () => {
   it("never offers rest on a times-a-week habit", () => {
     const days = pastDays({ schedule: [0, 1, 2, 3, 4, 5, 6], weeklyTarget: 3, createdOn: "2026-10-01", checkins: new Set() }, today);
     expect(days.some((d) => d.canRest)).toBe(false);
+  });
+
+  it("carries each done day's note, and none on a day that isn't done", () => {
+    const notes = new Map([
+      ["2026-10-29", "ran 5 km"],
+      ["2026-10-30", "left over from an untick"],
+    ]);
+    const days = pastDays({ schedule: WEEKDAYS, createdOn: "2026-10-01", checkins: new Set(["2026-10-28", "2026-10-29"]), notes }, today);
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    expect(byDate["2026-10-29"].note).toBe("ran 5 km");
+    expect(byDate["2026-10-28"].note).toBeNull(); // done, no note
+    expect(byDate["2026-10-30"].note).toBeNull(); // not done
+  });
+});
+
+describe("canNoteOn", () => {
+  it("allows today and the last week", () => {
+    expect(canNoteOn(today, today)).toBe(true);
+    expect(canNoteOn("2026-10-30", today)).toBe(true);
+    expect(canNoteOn("2026-10-24", today)).toBe(true); // 7 days back
+  });
+
+  it("refuses older days and the future", () => {
+    expect(canNoteOn("2026-10-23", today)).toBe(false); // 8 days back
+    expect(canNoteOn("2026-11-01", today)).toBe(false);
   });
 });
 
