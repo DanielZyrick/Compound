@@ -2,20 +2,22 @@ import "server-only";
 import { sql, type Expression, type SqlBool } from "kysely";
 import { db } from "@/lib/db";
 import { containsPattern } from "@/lib/contacts/follow-up";
+import { todayIn } from "@/lib/dates/calendar";
 import { PER_KIND, toResults, type SearchResult } from "./results";
 
 /**
- * Searches everything the user owns by name: habits, goals, tracks, lesson
- * titles, notes (title and text) and contacts (name, role, company). Each kind
- * gives at most PER_KIND, names that start with the search first. Every query
- * is limited to the user's own rows.
+ * Searches everything the user owns by name: habits, habit notes (newest
+ * first), goals, tracks, lesson titles, notes (title and text) and contacts
+ * (name, role, company). Each kind gives at most PER_KIND, names that start
+ * with the search first. Every query is limited to the user's own rows.
  */
-export async function searchUserData(userId: string, query: string): Promise<SearchResult[]> {
+export async function searchUserData(user: { id: string; timezone: string }, query: string): Promise<SearchResult[]> {
+  const userId = user.id;
   const pattern = containsPattern(query);
   const prefix = pattern.slice(1); // "abc%": starts with
   const startsFirst = (column: Expression<string>) => sql<SqlBool>`${column} ilike ${prefix}`;
 
-  const [habits, goals, tracks, lessons, notes, contacts] = await Promise.all([
+  const [habits, habitNotes, goals, tracks, lessons, notes, contacts] = await Promise.all([
     db
       .selectFrom("habits")
       .select(["id", "name", (eb) => eb("archived_at", "is not", null).$castTo<boolean>().as("archived")])
@@ -24,6 +26,24 @@ export async function searchUserData(userId: string, query: string): Promise<Sea
       .orderBy((eb) => startsFirst(eb.ref("name")), (ob) => ob.desc())
       .orderBy("name")
       .limit(PER_KIND)
+      .execute(),
+    // Notes on check-ins, through their habit (which says whose they are).
+    db
+      .selectFrom("habit_checkins")
+      .innerJoin("habits", "habits.id", "habit_checkins.habit_id")
+      .select([
+        "habit_checkins.habit_id",
+        "habits.name as habit_name",
+        (eb) => eb("habits.archived_at", "is not", null).$castTo<boolean>().as("archived"),
+        "habit_checkins.date",
+        "habit_checkins.note",
+      ])
+      .where("habits.user_id", "=", userId)
+      .where("habit_checkins.note", "ilike", pattern)
+      .orderBy("habit_checkins.date", "desc")
+      .orderBy("habits.name")
+      .limit(PER_KIND)
+      .$narrowType<{ note: string }>()
       .execute(),
     db
       .selectFrom("goals")
@@ -80,5 +100,5 @@ export async function searchUserData(userId: string, query: string): Promise<Sea
       .execute(),
   ]);
 
-  return toResults({ habits, goals, tracks, lessons, notes, contacts });
+  return toResults({ habits, habitNotes, goals, tracks, lessons, notes, contacts }, todayIn(user.timezone));
 }

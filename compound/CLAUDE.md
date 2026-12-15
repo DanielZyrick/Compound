@@ -116,7 +116,7 @@ Rules:
   that day's check-in of the user's own active habit, so a day that isn't done is refused. Unticking (or making it a rest
   day) deletes the check-in and its note. Week in review lists a habit's notes under its squares ("Tue · ran 5 km"), Progress
   grid squares show it on hover, the data export has `notes` per habit (`checkins` stays a list of dates), and the demo's
-  Read 10 pages has three. Not in search or on the reminder. `e2e/habit-notes.spec.ts`.
+  Read 10 pages has three. Ctrl+K search finds them (see Search). Not on the reminder. `e2e/habit-notes.spec.ts`.
 - Missed days can be filled in on /habits for the last 7 days (only days the habit was due, after it was created). Habits linked to a track are not; finishing lessons checks those, and only that: on Today they are a link to the track (`LessonHabitRow`), not a checkbox, and `setCheckin` refuses them.
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.
@@ -188,7 +188,7 @@ Rules:
   "delete"; revokes Google Calendar, then `deleteUserData`, then signs out to /login?deleted=1).
   Deleting a user always goes through `deleteUserData` (or the same order): transactions first, because
   transactions.category_id is `on delete restrict`; everything else cascades from users.
-- Search (Ctrl+K / ⌘K anywhere, the sidebar's Search button, the phone header's icon): `SearchProvider` (components/app-shell/search.tsx, wraps the (app) layout) holds one native `<dialog>` (showModal: focus kept inside, Escape closes, focus returns). Pages and actions match on the device (`matchPages`, lib/search/pages.ts); from 2 characters GET /api/search returns the user's habits, goals, tracks, lesson titles (not archived tracks), notes (title and text) and contacts (name, role, company), 5 per kind, names starting with the search first (`searchUserData`, lib/search/queries.ts, every query by user_id). Links, second lines and group order are pure (`toResults`, `orderGroups`, lib/search/results.ts). The input is an ARIA combobox (aria-activedescendant). `e2e/search.spec.ts`.
+- Search (Ctrl+K / ⌘K anywhere, the sidebar's Search button, the phone header's icon): `SearchProvider` (components/app-shell/search.tsx, wraps the (app) layout) holds one native `<dialog>` (showModal: focus kept inside, Escape closes, focus returns). Pages and actions match on the device (`matchPages`, lib/search/pages.ts); from 2 characters GET /api/search returns the user's habits, habit notes (newest first: the note, then "Run · Tue, Dec 9", the year only when it isn't this year, `noteDay`; opens `/progress?habit=<id>`, or /habits for an archived habit), goals, tracks, lesson titles (not archived tracks), notes (title and text) and contacts (name, role, company), 5 per kind, names starting with the search first (`searchUserData(user, query)`, lib/search/queries.ts, every query by user_id; habit notes through their habit's user_id). Links, second lines and group order are pure (`toResults`, `orderGroups`, lib/search/results.ts). The input is an ARIA combobox (aria-activedescendant). `e2e/search.spec.ts`.
 - There is no /explore page: AI-recommended tracks are "Recommended for you" on Learn (see /profile above).
 
 ## Installing (PWA)

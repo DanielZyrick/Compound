@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { db, open, openSearchWithKeyboard, seedGoal, signInFreshUser } from "./support";
+import { addDays, todayIn } from "../lib/dates/calendar";
+import { db, open, openSearchWithKeyboard, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 /** Opens search with the visible Search button (sidebar on desktop, header icon on phones). */
 async function openWithButton(page: Page) {
@@ -22,6 +23,11 @@ test("search finds your things and pages, from the keyboard or the Search button
     ])
     .execute();
   await db.insertInto("contacts").values({ user_id: user.id, name: "Ana Reyes", company: "Acme", role: "Engineer" }).execute();
+  const run = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).executeTakeFirstOrThrow();
+  await db
+    .insertInto("habit_checkins")
+    .values({ habit_id: run.id, date: addDays(todayIn(TEST_TIMEZONE), -1), note: "ran 5 km in the rain" })
+    .execute();
   const goal = await seedGoal(user.id, {
     title: "Launch my portfolio",
     startOffset: -3,
@@ -51,6 +57,17 @@ test("search finds your things and pages, from the keyboard or the Search button
   await again.getByRole("option", { name: /Ana Reyes/ }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Ana Reyes" })).toBeVisible();
+
+  // A habit's note, with its habit on the second line, opens that habit's year on Progress.
+  await openSearchWithKeyboard(page);
+  await input.fill("in the rain");
+  await expect(box.getByRole("group", { name: "Habit notes" }).getByRole("option")).toHaveText(/^ran 5 km in the rain.*Morning run · /);
+  await input.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/progress\\?habit=${run.id}$`));
+  await expect(page.getByRole("navigation", { name: "Show the year for" }).getByRole("link", { name: "Morning run" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
   // The first result is highlighted; arrow keys move through them (goals before notes).
   await openSearchWithKeyboard(page);
@@ -94,6 +111,9 @@ test("search only shows your own things", async ({ page, context }) => {
     .executeTakeFirstOrThrow();
   try {
     await db.insertInto("notes").values({ user_id: other.id, title: "Secret plans for Friday" }).execute();
+    // And a note on their habit.
+    const [habit] = await db.insertInto("habits").values({ user_id: other.id, name: "Plan" }).returning("id").execute();
+    await db.insertInto("habit_checkins").values({ habit_id: habit.id, date: "2026-01-05", note: "Secret plans, step one" }).execute();
     const response = await page.request.get("/api/search?q=secret plans");
     expect(response.status()).toBe(200);
     expect((await response.json()).results).toEqual([]);

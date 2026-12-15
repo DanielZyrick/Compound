@@ -2,6 +2,8 @@
 // be tested without a database. The queries are in ./queries.ts, the pages and
 // actions in ./pages.ts, and the box itself in components/app-shell/search.tsx.
 
+import type { CalendarDate } from "@/lib/db/types";
+
 /** Longest search the server accepts; anything longer is cut. */
 export const MAX_QUERY = 100;
 /** The database is searched from this many characters (pages from one). */
@@ -9,7 +11,7 @@ export const MIN_DB_QUERY = 2;
 /** Results per kind, so one busy kind can't push the others off the list. */
 export const PER_KIND = 5;
 
-export type ResultKind = "page" | "habit" | "goal" | "track" | "lesson" | "note" | "contact";
+export type ResultKind = "page" | "habit" | "habitNote" | "goal" | "track" | "lesson" | "note" | "contact";
 
 export interface SearchResult {
   kind: ResultKind;
@@ -29,6 +31,7 @@ export function normalizeQuery(raw: string): string {
 /** The headings, in the order they're shown (pages may move first: see `orderGroups`). */
 export const GROUP_LABELS: Record<ResultKind, string> = {
   habit: "Habits",
+  habitNote: "Habit notes",
   goal: "Goals",
   track: "Learn",
   lesson: "Lessons",
@@ -61,6 +64,8 @@ type Status = "active" | "completed" | "archived";
 
 export interface SearchRows {
   habits: { id: string; name: string; archived: boolean }[];
+  /** A note on a check-in, with its habit. */
+  habitNotes: { habit_id: string; habit_name: string; archived: boolean; date: CalendarDate; note: string }[];
   goals: { id: string; title: string; status: Status }[];
   tracks: { id: string; title: string; status: Status }[];
   lessons: { track_id: string; track_title: string; day_number: number; title: string }[];
@@ -68,8 +73,11 @@ export interface SearchRows {
   contacts: { id: string; name: string; role: string | null; company: string | null }[];
 }
 
-/** Turns database rows into results with their links and second lines. */
-export function toResults(rows: SearchRows): SearchResult[] {
+/**
+ * Turns database rows into results with their links and second lines. `today`
+ * is the user's date, so a habit note from another year shows its year.
+ */
+export function toResults(rows: SearchRows, today: CalendarDate): SearchResult[] {
   return [
     ...rows.habits.map((h) => ({
       kind: "habit" as const,
@@ -77,6 +85,15 @@ export function toResults(rows: SearchRows): SearchResult[] {
       title: h.name,
       detail: h.archived ? "Archived" : null,
       href: "/habits",
+    })),
+    // An active habit's note opens that habit's year on Progress (the note shows on hover);
+    // an archived one's opens Habits, where archived habits show their record.
+    ...rows.habitNotes.map((n) => ({
+      kind: "habitNote" as const,
+      id: `${n.habit_id}/${n.date}`,
+      title: n.note,
+      detail: [n.habit_name, noteDay(n.date, today), n.archived && "Archived"].filter(Boolean).join(" · "),
+      href: n.archived ? "/habits" : `/progress?habit=${n.habit_id}`,
     })),
     ...rows.goals.map((g) => ({
       kind: "goal" as const,
@@ -114,6 +131,21 @@ export function toResults(rows: SearchRows): SearchResult[] {
       href: `/contacts/${c.id}`,
     })),
   ];
+}
+
+const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const DAY_AND_YEAR = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "Tue, Dec 9", or "Tue, Dec 9, 2025" when it isn't this year. */
+export function noteDay(date: CalendarDate, today: CalendarDate): string {
+  const format = date.slice(0, 4) === today.slice(0, 4) ? DAY : DAY_AND_YEAR;
+  return format.format(new Date(`${date}T00:00:00Z`));
 }
 
 function statusDetail(status: Status, completed: string): string | null {
