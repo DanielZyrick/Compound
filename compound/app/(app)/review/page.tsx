@@ -46,7 +46,13 @@ async function Review({ searchParams }: Pick<PageProps<"/review">, "searchParams
 
       <div className="mt-8 flex flex-col gap-10">
         <ShowedUp review={review} />
-        <StatTiles review={review} currency={user.currency} />
+        <StatTiles
+          totals={review.totals}
+          previous={review.previous}
+          // A week in progress is compared with the same days of last week.
+          versus={review.isCurrentWeek && review.daysElapsed < 7 ? "this point last week" : "the week before"}
+          currency={user.currency}
+        />
 
         {review.habits.length > 0 && (
           <section aria-labelledby="habits-heading">

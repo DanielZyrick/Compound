@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import type { Weekday } from "@/lib/db/types";
+import { firstMonth, reviewMonth, reviewMonthFor, sameDayLastMonth, weeksMet, type MonthInput } from "./month";
+import type { ReviewHabit } from "./week";
+
+// December 2026: the 1st is a Tuesday, the 7th, 14th, 21st and 28th are Mondays.
+const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+function habit(overrides: Partial<Omit<ReviewHabit, "checkins">> & { checkins?: string[] } = {}): ReviewHabit {
+  const { checkins = [], ...rest } = overrides;
+  return { id: "h1", name: "Read", schedule: EVERY_DAY, createdOn: "2026-10-01", archivedOn: null, ...rest, checkins: new Set(checkins) };
+}
+
+function input(overrides: Partial<MonthInput> = {}): MonthInput {
+  return {
+    month: "2026-12",
+    today: "2026-12-17",
+    habits: [],
+    lessons: [],
+    steps: [],
+    todos: [],
+    touchpoints: [],
+    practice: [],
+    expenses: [],
+    budgets: [],
+    ...overrides,
+  };
+}
+
+const days = (from: number, to: number, month = "2026-12") =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${month}-${String(from + i).padStart(2, "0")}`);
+
+describe("reviewMonth", () => {
+  it("compares a month in progress with the same days of last month", () => {
+    const review = reviewMonth(
+      input({
+        habits: [habit({ checkins: [...days(1, 10), ...days(1, 20, "2026-11")] })],
+        steps: [
+          { goalId: "g", goalTitle: "Ship", title: "Draft", doneOn: "2026-12-03" },
+          { goalId: "g", goalTitle: "Ship", title: "Old", doneOn: "2026-11-25" }, // after Nov 17: not compared
+        ],
+      }),
+    );
+    expect(review).toMatchObject({ isCurrentMonth: true, daysElapsed: 17, daysInMonth: 31, previousEnd: "2026-11-17" });
+    expect(review.totals).toMatchObject({ checkinsDone: 10, checkinsDue: 16, steps: 1 }); // today isn't due until done
+    expect(review.previous).toMatchObject({ checkinsDone: 17, checkinsDue: 17, steps: 0 });
+    expect(review.activeDays).toBe(10);
+    expect(review.days).toHaveLength(31);
+    expect(review.sentence).toBe("You showed up 10 of 17 days so far, finished 1 goal step and checked in 10 times.");
+  });
+
+  it("compares a finished month with the whole month before", () => {
+    const review = reviewMonth(input({ month: "2026-11", habits: [habit({ checkins: [...days(1, 31, "2026-10"), ...days(1, 30, "2026-11")] })] }));
+    expect(review).toMatchObject({ isCurrentMonth: false, daysElapsed: 30, previousEnd: "2026-10-31" });
+    expect(review.totals.checkinsDone).toBe(30);
+    expect(review.previous.checkinsDone).toBe(31);
+    expect(review.sentence).toBe("You showed up every day, checked in 30 times.");
+  });
+
+  it("shows each habit's month in squares, with its notes", () => {
+    const read = habit({ checkins: ["2026-12-01", "2026-12-02"], notes: new Map([["2026-12-02", "chapter 4"]]) });
+    const [row] = reviewMonth(input({ habits: [read] })).habits;
+    expect(row.days).toHaveLength(31);
+    expect(row.days.slice(0, 4).map((d) => d.status)).toEqual(["done", "done", "missed", "missed"]);
+    expect(row.days[16].status).toBe("pending"); // today
+    expect(row.days[17].status).toBe("future");
+    expect(row).toMatchObject({ done: 2, due: 16, weeks: null, notes: [{ date: "2026-12-02", text: "chapter 4" }] });
+  });
+
+  it("counts a weekly target in whole weeks that ended this month", () => {
+    // Weeks ending Dec 6, 13 and 20 (today is the 17th, so only the first two are over).
+    const gym = habit({
+      id: "g",
+      name: "Gym",
+      weeklyTarget: 3,
+      checkins: ["2026-11-30", "2026-12-02", "2026-12-04", "2026-12-08", "2026-12-15", "2026-12-16"],
+    });
+    const [row] = reviewMonth(input({ habits: [gym] })).habits;
+    expect(row.weeks).toEqual({ met: 1, of: 2 });
+    expect(row.done).toBe(5); // Nov 30 is last month's
+  });
+
+  it("adds each budget to its category, budgeted ones with nothing spent too", () => {
+    const review = reviewMonth(
+      input({
+        expenses: [
+          { categoryId: "food", categoryName: "Food", amountCents: 600_000, occurredOn: "2026-12-05" },
+          { categoryId: "fun", categoryName: "Fun", amountCents: 50_000, occurredOn: "2026-12-06" },
+          { categoryId: "food", categoryName: "Food", amountCents: 999, occurredOn: "2026-11-30" },
+        ],
+        budgets: [
+          { categoryId: "food", name: "Food", budgetCents: 500_000 },
+          { categoryId: "bills", name: "Bills", budgetCents: 300_000 },
+        ],
+      }),
+    );
+    expect(review.categories.map((c) => [c.name, c.cents, c.budget?.left ?? null])).toEqual([
+      ["Food", 600_000, -100_000],
+      ["Fun", 50_000, null],
+      ["Bills", 0, 300_000],
+    ]);
+    expect(review.categories[0].budget?.tone).toBe("over");
+  });
+
+  it("is kind about an empty month", () => {
+    expect(reviewMonth(input()).sentence).toBe("Nothing logged yet this month. One small step today gets it started.");
+    expect(reviewMonth(input({ month: "2026-11" })).sentence).toBe(
+      "A quiet month. Small steps still count, and every month is a fresh start.",
+    );
+  });
+});
+
+describe("sameDayLastMonth", () => {
+  it("keeps the day, or takes last month's last day when it's shorter", () => {
+    expect(sameDayLastMonth("2026-12-17")).toBe("2026-11-17");
+    expect(sameDayLastMonth("2026-12-31")).toBe("2026-11-30");
+    expect(sameDayLastMonth("2026-03-31")).toBe("2026-02-28");
+    expect(sameDayLastMonth("2028-03-30")).toBe("2028-02-29"); // a leap year
+    expect(sameDayLastMonth("2027-01-15")).toBe("2026-12-15");
+  });
+});
+
+describe("weeksMet", () => {
+  const gym = (overrides: Partial<ReviewHabit> = {}) => ({ ...habit({ weeklyTarget: 2 }), ...overrides });
+
+  it("leaves out weeks before the habit was made and after it was archived", () => {
+    const checkins = new Set(days(1, 31));
+    expect(weeksMet(gym({ checkins }), 2, "2026-12-01", "2026-12-31", "2027-01-05")).toEqual({ met: 4, of: 4 });
+    expect(weeksMet(gym({ checkins, createdOn: "2026-12-08" }), 2, "2026-12-01", "2026-12-31", "2027-01-05")).toEqual({ met: 2, of: 2 });
+    expect(weeksMet(gym({ checkins, archivedOn: "2026-12-20" }), 2, "2026-12-01", "2026-12-31", "2027-01-05")).toEqual({ met: 2, of: 2 });
+  });
+
+  it("doesn't count the week still going, even on its Sunday", () => {
+    expect(weeksMet(gym(), 2, "2026-12-01", "2026-12-31", "2026-12-20").of).toBe(2); // Sunday the 20th: weeks to the 6th and 13th
+  });
+});
+
+describe("reviewMonthFor", () => {
+  const firstDay = "2026-06-10";
+
+  it("opens this month, or last month on the 1st", () => {
+    expect(reviewMonthFor(undefined, "2026-12-17", firstDay)).toBe("2026-12");
+    expect(reviewMonthFor(undefined, "2026-12-01", firstDay)).toBe("2026-11");
+  });
+
+  it("opens the month asked for, kept between the first month and this one", () => {
+    expect(reviewMonthFor("2026-09", "2026-12-17", firstDay)).toBe("2026-09");
+    expect(reviewMonthFor("2027-02", "2026-12-17", firstDay)).toBe("2026-12");
+    expect(reviewMonthFor("2025-01", "2026-12-17", firstDay)).toBe("2026-06");
+  });
+
+  it("ignores a value that isn't a month", () => {
+    for (const value of ["2026-13", "2026-1", "december", "2026-12-01", ["2026-09"]]) {
+      expect(reviewMonthFor(value, "2026-12-17", firstDay)).toBe("2026-12");
+    }
+  });
+
+  it("starts at this month for a user who joined on the 1st", () => {
+    expect(reviewMonthFor(undefined, "2026-12-01", "2026-12-01")).toBe("2026-12");
+    expect(firstMonth("2026-12-01", "2026-12-01")).toBe("2026-12");
+  });
+});

@@ -4,7 +4,8 @@ import { weekStart } from "@/lib/habits/week";
 
 // Week in review: one Monday-to-Sunday week across the whole app, compared
 // with the week before. Pure functions over plain rows, so every rule here is
-// unit tested; lib/review/queries.ts loads the rows.
+// unit tested; lib/review/queries.ts loads the rows. `reviewPeriod` is the part
+// any stretch of days shares, so Month in review (./month.ts) uses it too.
 
 export type ReviewHabit = {
   id: string;
@@ -46,10 +47,9 @@ export type ReviewPractice = {
 };
 export type ReviewExpense = { categoryId: string; categoryName: string; amountCents: number; occurredOn: CalendarDate };
 
-export type ReviewInput = {
-  monday: CalendarDate; // the week under review
+/** Everything a review is worked out from. Rows may cover more than the period and the one before it; the rest is ignored. */
+export type ReviewRows = {
   today: CalendarDate;
-  // Rows may cover more than the two weeks; anything outside them is ignored.
   habits: ReviewHabit[];
   lessons: ReviewLesson[];
   steps: ReviewStep[];
@@ -58,6 +58,8 @@ export type ReviewInput = {
   practice: ReviewPractice[];
   expenses: ReviewExpense[];
 };
+
+export type ReviewInput = ReviewRows & { monday: CalendarDate }; // the week under review
 
 /** One square on a habit's week. "future" is a day that hasn't come yet. */
 export type HabitDayStatus = "done" | "missed" | "pending" | "rest" | "off" | "before" | "future";
@@ -143,7 +145,7 @@ export function habitCounts(habit: ReviewHabit, from: CalendarDate, to: Calendar
   return { done, due: done + missed };
 }
 
-function totalsFor(input: ReviewInput, from: CalendarDate, to: CalendarDate): Totals {
+function totalsFor(input: ReviewRows, from: CalendarDate, to: CalendarDate): Totals {
   const habits = input.habits.map((h) => habitCounts(h, from, to, input.today));
   const lessons = input.lessons.filter((l) => inRange(l.doneOn, from, to));
   return {
@@ -159,7 +161,7 @@ function totalsFor(input: ReviewInput, from: CalendarDate, to: CalendarDate): To
 }
 
 /** Days the user did something that moves them forward. Recording spending doesn't count. */
-function activeDates(input: ReviewInput): Set<CalendarDate> {
+function activeDates(input: ReviewRows): Set<CalendarDate> {
   return new Set([
     ...input.habits.flatMap((h) => [...h.checkins]),
     ...input.lessons.map((l) => l.doneOn),
@@ -171,6 +173,86 @@ function activeDates(input: ReviewInput): Set<CalendarDate> {
   ]);
 }
 
+/**
+ * A stretch of days under review (a week or a month) and the days it's
+ * compared with: the same stretch of the period before, up to the same point.
+ */
+export type ReviewPeriod = {
+  from: CalendarDate;
+  to: CalendarDate;
+  /** The last day counted in the totals: `to` once it's over, today while it's going. */
+  end: CalendarDate;
+  previousFrom: CalendarDate;
+  previousEnd: CalendarDate;
+};
+
+/** What every review shows, whatever its length. */
+export type PeriodReview = Pick<WeekReview, "days" | "activeDays" | "totals" | "previous" | "done" | "categories"> & {
+  /** Habits that existed at some point in the period, as given. */
+  habits: ReviewHabit[];
+};
+
+/** The part of a review any period shares: days showed up, totals, what got done and spending. */
+export function reviewPeriod(rows: ReviewRows, period: ReviewPeriod): PeriodReview {
+  const { today } = rows;
+  const { from, to } = period;
+
+  const active = activeDates(rows);
+  const days: WeekReview["days"] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    days.push({ date, active: date <= today && active.has(date), future: date > today });
+  }
+
+  // Habits that existed at some point in the period: made by its last day, and
+  // archived after its first, not at all, or with a check-in in it (finishing a
+  // track ticks its habit, then retires it, on the same day, which may be the first).
+  const checkedIn = (h: ReviewHabit) => [...h.checkins].some((date) => inRange(date, from, to));
+  const habits = rows.habits.filter((h) => h.createdOn <= to && (h.archivedOn === null || h.archivedOn > from || checkedIn(h)));
+
+  const inPeriod = <T>(list: T[], dateOf: (row: T) => CalendarDate) =>
+    list.filter((row) => inRange(dateOf(row), from, to)).sort(byDate(dateOf));
+
+  const byCategory = new Map<string, { categoryId: string; name: string; cents: number }>();
+  for (const e of inPeriod(rows.expenses, (e) => e.occurredOn)) {
+    const entry = byCategory.get(e.categoryId) ?? { categoryId: e.categoryId, name: e.categoryName, cents: 0 };
+    entry.cents += e.amountCents;
+    byCategory.set(e.categoryId, entry);
+  }
+
+  return {
+    days,
+    activeDays: days.filter((d) => d.active).length,
+    totals: totalsFor(rows, from, period.end),
+    previous: totalsFor(rows, period.previousFrom, period.previousEnd),
+    habits,
+    done: {
+      steps: inPeriod(rows.steps, (s) => s.doneOn),
+      lessons: inPeriod(rows.lessons, (l) => l.doneOn),
+      todos: inPeriod(rows.todos, (t) => t.doneOn),
+      touchpoints: inPeriod(rows.touchpoints, (t) => t.happenedOn),
+      fixes: inPeriod(
+        rows.practice.filter((p) => p.isCorrect === true && !p.isCheck),
+        (p) => p.answeredOn,
+      ),
+      learned: inPeriod(
+        rows.practice.filter((p) => p.isCorrect === true && p.isCheck),
+        (p) => p.answeredOn,
+      ),
+    },
+    categories: [...byCategory.values()].sort((a, b) => b.cents - a.cents),
+  };
+}
+
+/** A habit's notes between two dates, oldest first. A note belongs to a check-in, so only done days have one. */
+export function habitNotes(habit: ReviewHabit, from: CalendarDate, to: CalendarDate): { date: CalendarDate; text: string }[] {
+  const notes: { date: CalendarDate; text: string }[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const text = habit.checkins.has(date) ? habit.notes?.get(date) : undefined;
+    if (text) notes.push({ date, text });
+  }
+  return notes;
+}
+
 export function reviewWeek(input: ReviewInput): WeekReview {
   const { monday, today } = input;
   const sunday = addDays(monday, 6);
@@ -179,67 +261,20 @@ export function reviewWeek(input: ReviewInput): WeekReview {
   const daysElapsed = today > sunday ? 7 : today < monday ? 0 : weekdayIndex(today) + 1;
   const end = addDays(monday, Math.max(daysElapsed, 1) - 1);
 
-  const active = activeDates(input);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(monday, i);
-    return { date, active: date <= today && active.has(date), future: date > today };
-  });
-  const activeDays = days.filter((d) => d.active).length;
-
-  // Habits that existed at some point this week: made by Sunday, and archived
-  // after Monday, not at all, or with a check-in this week (finishing a track
-  // ticks its habit, then retires it, on the same day, which may be a Monday).
-  const checkedThisWeek = (h: ReviewHabit) => [...h.checkins].some((date) => inRange(date, monday, sunday));
-  const habits = input.habits
-    .filter((h) => h.createdOn <= sunday && (h.archivedOn === null || h.archivedOn > monday || checkedThisWeek(h)))
-    .map((h) => ({
-      id: h.id,
-      name: h.name,
-      weeklyTarget: h.weeklyTarget ?? null,
-      days: days.map((d) => ({ date: d.date, status: habitDayStatus(h, d.date, today) })),
-      ...habitCounts(h, monday, sunday, today),
-      // A note belongs to a check-in, so only done days have one.
-      notes: days.flatMap(({ date }) => {
-        const text = h.checkins.has(date) ? h.notes?.get(date) : undefined;
-        return text ? [{ date, text }] : [];
-      }),
-    }));
-
-  const week = <T>(rows: T[], dateOf: (row: T) => CalendarDate) =>
-    rows.filter((row) => inRange(dateOf(row), monday, sunday)).sort(byDate(dateOf));
-
-  const byCategory = new Map<string, { categoryId: string; name: string; cents: number }>();
-  for (const e of week(input.expenses, (e) => e.occurredOn)) {
-    const entry = byCategory.get(e.categoryId) ?? { categoryId: e.categoryId, name: e.categoryName, cents: 0 };
-    entry.cents += e.amountCents;
-    byCategory.set(e.categoryId, entry);
-  }
-
-  const totals = totalsFor(input, monday, end);
+  const period = reviewPeriod(input, { from: monday, to: sunday, end, previousFrom: addDays(monday, -7), previousEnd: addDays(end, -7) });
   const review: Omit<WeekReview, "sentence"> = {
+    ...period,
     monday,
     daysElapsed,
     isCurrentWeek,
-    days,
-    activeDays,
-    totals,
-    previous: totalsFor(input, addDays(monday, -7), addDays(end, -7)),
-    habits,
-    done: {
-      steps: week(input.steps, (s) => s.doneOn),
-      lessons: week(input.lessons, (l) => l.doneOn),
-      todos: week(input.todos, (t) => t.doneOn),
-      touchpoints: week(input.touchpoints, (t) => t.happenedOn),
-      fixes: week(
-        input.practice.filter((p) => p.isCorrect === true && !p.isCheck),
-        (p) => p.answeredOn,
-      ),
-      learned: week(
-        input.practice.filter((p) => p.isCorrect === true && p.isCheck),
-        (p) => p.answeredOn,
-      ),
-    },
-    categories: [...byCategory.values()].sort((a, b) => b.cents - a.cents),
+    habits: period.habits.map((h) => ({
+      id: h.id,
+      name: h.name,
+      weeklyTarget: h.weeklyTarget ?? null,
+      days: period.days.map((d) => ({ date: d.date, status: habitDayStatus(h, d.date, today) })),
+      ...habitCounts(h, monday, sunday, today),
+      notes: habitNotes(h, monday, sunday),
+    })),
   };
   return { ...review, sentence: weekSentence(review) };
 }
@@ -261,11 +296,26 @@ function listOf(parts: string[]): string {
  * finished 3 goal steps and did 4 lessons." Written by code, not the AI.
  */
 export function weekSentence(review: Pick<WeekReview, "activeDays" | "daysElapsed" | "isCurrentWeek" | "totals">): string {
-  const { activeDays, daysElapsed, isCurrentWeek, totals } = review;
+  return periodSentence({ ...review, unit: "week", isCurrent: review.isCurrentWeek, length: 7 });
+}
+
+/**
+ * The sentence for any period: a week or a month. `length` is how many days it
+ * has, so "so far" shows only while it's going.
+ */
+export function periodSentence(review: {
+  unit: "week" | "month";
+  activeDays: number;
+  daysElapsed: number;
+  isCurrent: boolean;
+  length: number;
+  totals: Totals;
+}): string {
+  const { unit, activeDays, daysElapsed, isCurrent, length, totals } = review;
   if (activeDays === 0) {
-    return isCurrentWeek
-      ? "Nothing logged yet this week. One small step today gets it started."
-      : "A quiet week. Small steps still count, and every week is a fresh start.";
+    return isCurrent
+      ? `Nothing logged yet this ${unit}. One small step today gets it started.`
+      : `A quiet ${unit}. Small steps still count, and every ${unit} is a fresh start.`;
   }
 
   const highlights = [
@@ -277,7 +327,7 @@ export function weekSentence(review: Pick<WeekReview, "activeDays" | "daysElapse
     totals.contacts > 0 && `kept in touch with ${count(totals.contacts, "person", "people")}`,
   ].filter((part): part is string => typeof part === "string");
 
-  const soFar = isCurrentWeek && daysElapsed < 7 ? " so far" : "";
+  const soFar = isCurrent && daysElapsed < length ? " so far" : "";
   const days =
     daysElapsed === 1
       ? "today"

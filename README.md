@@ -21,7 +21,7 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | **Schedule** | Connect Google Calendar (read-only) to see today's events on Today and the week ahead on a Schedule page. Events are fetched live and never stored. | Done |
 | **Notes** | Quick notes and to-dos on a board of sticky notes: add one from Today in a second, tick it off, pin what matters, pick a paper colour. | Done |
 | **Money** | Record expenses and income in a few taps. Monthly totals, spending by category, and your own categories. Repeating bills and income (rent, subscriptions, salary) are listed each month to add with one tap, never added behind your back. Income can go toward a goal's savings target. A year view puts twelve months side by side: spent, earned, left over and where the money went, compared with the year before. Any month or year downloads as a CSV file for Excel or Google Sheets. | Done |
-| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done (mistakes fixed in practice, and learned on their check-back, included), where the money went and what's coming up. Today links to it on Sundays and Mondays. | Done |
+| **Week in review** | One week across the whole app: a sentence about it, the days you showed up, numbers compared with the week before, each habit's week, what you got done (mistakes fixed in practice, and learned on their check-back, included), where the money went and what's coming up. Today links to it on Sundays and Mondays. **Month in review** does the same for a calendar month: a calendar of the days you showed up, numbers against the same days of last month, each habit's month (weeks met for a times-a-week habit) with its notes, and spending against each category's budget. | Done |
 
 ## Screenshots
 
@@ -181,7 +181,7 @@ rm .env.migrate-main
 
 ### End-to-end tests
 
-The 71 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day, a times-a-week habit, rest days, notes (today or on a day filled in), the year view and your patterns), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal, downloading a month or year as CSV), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week in review, settings, search (and that it only finds your own things), reminders and their Mark done button, installing the app and its shortcuts, Today offline, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page in light and dark mode, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
+The 72 Playwright tests in `e2e/` run side by side (4 workers, or 2 against Neon), each worker signed in as its own dedicated test user (`e2e-test-<n>@compound.local`), and walk through onboarding, habits (including filling in a missed day, a times-a-week habit, rest days, notes (today or on a day filled in), the year view and your patterns), lessons at your own pace, mistakes, practising them and their check-back a week later, finishing a track, running JavaScript, TypeScript, Python and SQL in the browser, a reading, goals (creating, editing steps, falling behind and catching up), money (adding, editing, categories, repeating bills, saving toward a goal, downloading a month or year as CSV), notes, About you (including a resume), recommended tracks, contacts and follow-ups, Google Calendar, the week and month in review, settings, search (and that it only finds your own things), reminders and their Mark done button, installing the app and its shortcuts, Today offline, and downloading your data and deleting the account, the security headers, and an accessibility scan (axe, WCAG 2.1 AA) of every main page in light and dark mode, plus menus and confirmations opened from the keyboard. Then they delete the test users. Each test runs on desktop and on a phone. They:
 
 - **refuse to run** unless `DATABASE_URL` points at the host in `E2E_DB_HOST`, so they can't touch production;
 - force AI **demo mode** (`AI_DEMO_MODE=1`), so they never spend API credits;
@@ -377,7 +377,7 @@ compound/
     notes/          note queries, paper colours
     profile/        About you, the learner context for prompts, reading a resume
     recommendations/  "Recommended for you" tracks
-    review/         Week in review: one week's numbers, compared with the week before
+    review/         Week and Month in review: a period's numbers, compared with the one before
     tracks/, lessons/, reading/, principles/, progress/
     validation/     Zod schemas
   auth.ts           Auth.js setup

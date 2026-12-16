@@ -173,6 +173,16 @@ Rules:
   and how often the next due day after a miss was done (3+ misses). Each shows only past its threshold; none: "Patterns show up
   after a few weeks of check-ins."
 - /review — Week in review (`?week=YYYY-MM-DD`, Monday to Sunday, kept between the first week and this one; with no value it opens this week, or last week on a Monday). A sentence written by code (no AI), days showed up (habits, lessons, goal steps, to-dos, touchpoints, practice answers; spending doesn't count), mistakes fixed in practice and mistakes learned (right on a check-back: `checkBackIds` in lib/mistakes/queries.ts) in what got done, "Mistakes to review" per track on this week and last, tiles compared with the same days of the week before, habit squares, what got done, spending by category, and "Coming up" (next 7 days) on this week and last. Pure logic in lib/review/week.ts; one load of two weeks in lib/review/queries.ts. On Sundays (this week) and Mondays (last week) Today shows the sentence in its own Suspense with a link (`reviewCardFor`, app/(app)/today/week-review-card.tsx)
+- /review/month — Month in review (`?month=YYYY-MM`, kept between the first month and this one; with no value it opens this
+  month, or last month on the 1st: `reviewMonthFor`). The week's pieces for a calendar month: the sentence (`periodSentence`),
+  a Monday-first calendar of days showed up, tiles against the same days of last month (`sameDayLastMonth`; a finished month
+  against the whole month before), each habit's month as a small calendar ("22 of 28 due days"; a weekly target counts whole
+  weeks, Monday to Sunday, whose Sunday falls in the month and has passed: `weeksMet`, "Target met 3 of 4 weeks") with its
+  notes (folded past 3), what got done (`DoneList period="month"`: dates, 8 per group then "and N more"), and spending by
+  category against each monthly budget (budgeted categories with nothing spent too). Pure logic in lib/review/month.ts
+  (`reviewMonth`) on top of the week's `reviewPeriod` (lib/review/week.ts: days, totals, done, categories for any range;
+  `reviewWeek` is a thin wrapper), loaded by `getMonthReview` (lib/review/queries.ts; `loadReviewRows` is shared with the
+  week: this month and last, plus budgets). `e2e/review-month.spec.ts`.
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js

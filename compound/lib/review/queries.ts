@@ -5,7 +5,9 @@ import type { CalendarDate } from "@/lib/db/types";
 import { getGoals } from "@/lib/goals/queries";
 import { weekStart } from "@/lib/habits/week";
 import { checkBackIds, getMistakeCounts } from "@/lib/mistakes/queries";
-import { firstWeek, reviewWeek, reviewWeekFor, upcoming, type UpcomingItem } from "./week";
+import { monthRange, shiftMonth } from "@/lib/money/summary";
+import { firstMonth, reviewMonth, reviewMonthFor } from "./month";
+import { firstWeek, reviewWeek, reviewWeekFor, upcoming, type ReviewRows, type UpcomingItem } from "./week";
 
 type User = { id: string; timezone: string; created_at: Date };
 
@@ -26,27 +28,90 @@ function padded(from: CalendarDate, to: CalendarDate) {
  */
 export async function getWeekReview(user: User, weekParam: unknown, { withUpcoming = true } = {}) {
   const today = todayIn(user.timezone);
-  const local = (date: Date) => todayIn(user.timezone, date);
-
-  // Every habit, archived ones too: a habit archived last week still belongs in last week.
-  const habitRows = await db
-    .selectFrom("habits")
-    .select(["id", "name", "schedule", "weekly_target", "created_at", "archived_at"])
-    .where("user_id", "=", user.id)
-    .orderBy("created_at")
-    .execute();
-
-  // Demo accounts are made today with weeks of history, so the first week
-  // also looks at the oldest habit, not just the sign-up date.
-  const firstDay = habitRows.reduce((first, h) => (local(h.created_at) < first ? local(h.created_at) : first), local(user.created_at));
+  const habitRows = await loadHabits(user.id);
+  const firstDay = firstDayOf(user, habitRows);
   const monday = reviewWeekFor(weekParam, today, firstDay);
-  const from = addDays(monday, -7);
-  const to = addDays(monday, 6);
-  const { after, before } = padded(from, to);
   // "Coming up" belongs on this week and last week (which opens on Mondays), not on old weeks.
   const recent = withUpcoming && monday >= addDays(weekStart(today), -7);
 
-  const [checkins, lessons, steps, todos, touchpoints, practice, expenses, upcomingItems, mistakeCounts] = await Promise.all([
+  const [rows, upcomingItems, mistakeCounts] = await Promise.all([
+    loadReviewRows(user, habitRows, addDays(monday, -7), addDays(monday, 6)),
+    recent ? getUpcoming(user.id, today) : Promise.resolve([]),
+    recent ? getMistakeCounts(user) : Promise.resolve([]),
+  ]);
+  const review = reviewWeek({ ...rows, monday });
+
+  return {
+    review,
+    today,
+    earliest: firstWeek(today, firstDay),
+    upcoming: upcoming(upcomingItems, today),
+    /** Mistakes left to review per track, on this week and last (like Coming up). */
+    mistakeCounts,
+  };
+}
+
+/**
+ * Month in review for the month a ?month= value opens: that month and the one
+ * before it (to compare), plus each expense category's monthly budget.
+ */
+export async function getMonthReview(user: User, monthParam: unknown) {
+  const today = todayIn(user.timezone);
+  const habitRows = await loadHabits(user.id);
+  const firstDay = firstDayOf(user, habitRows);
+  const month = reviewMonthFor(monthParam, today, firstDay);
+
+  const [rows, budgets] = await Promise.all([
+    loadReviewRows(user, habitRows, `${shiftMonth(month, -1)}-01`, monthRange(month).end),
+    db
+      .selectFrom("money_categories")
+      .select(["id", "name", "monthly_budget_cents"])
+      .where("user_id", "=", user.id)
+      .where("kind", "=", "expense")
+      .where("archived_at", "is", null)
+      .where("monthly_budget_cents", "is not", null)
+      .execute(),
+  ]);
+  const review = reviewMonth({
+    ...rows,
+    month,
+    budgets: budgets.map((b) => ({ categoryId: b.id, name: b.name, budgetCents: b.monthly_budget_cents! })),
+  });
+  return { review, today, earliest: firstMonth(today, firstDay) };
+}
+
+type HabitRow = Awaited<ReturnType<typeof loadHabits>>[number];
+
+/** Every habit, archived ones too: a habit archived last week still belongs in last week. */
+function loadHabits(userId: string) {
+  return db
+    .selectFrom("habits")
+    .select(["id", "name", "schedule", "weekly_target", "created_at", "archived_at"])
+    .where("user_id", "=", userId)
+    .orderBy("created_at")
+    .execute();
+}
+
+/**
+ * The user's first day, the earliest there is to review. Demo accounts are made
+ * today with weeks of history, so it also looks at the oldest habit, not just
+ * the sign-up date.
+ */
+function firstDayOf(user: User, habitRows: HabitRow[]): CalendarDate {
+  const local = (date: Date) => todayIn(user.timezone, date);
+  return habitRows.reduce((first, h) => (local(h.created_at) < first ? local(h.created_at) : first), local(user.created_at));
+}
+
+/**
+ * Everything a review is worked out from, between two dates (the period and the
+ * one before it), in the same few queries however much there is.
+ */
+async function loadReviewRows(user: User, habitRows: HabitRow[], from: CalendarDate, to: CalendarDate): Promise<ReviewRows> {
+  const today = todayIn(user.timezone);
+  const local = (date: Date) => todayIn(user.timezone, date);
+  const { after, before } = padded(from, to);
+
+  const [checkins, lessons, steps, todos, touchpoints, practice, expenses] = await Promise.all([
     habitRows.length
       ? db
           .selectFrom("habit_checkins")
@@ -117,8 +182,6 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       .where("transactions.occurred_on", ">=", from)
       .where("transactions.occurred_on", "<=", to)
       .execute(),
-    recent ? getUpcoming(user.id, today) : Promise.resolve([]),
-    recent ? getMistakeCounts(user) : Promise.resolve([]),
   ]);
 
   // Right check-backs are "learned", not "fixed in practice": that takes each mistake's history.
@@ -135,8 +198,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       : [],
   ]);
 
-  const review = reviewWeek({
-    monday,
+  return {
     today,
     habits: habitRows.map((h) => ({
       id: h.id,
@@ -175,15 +237,6 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
       amountCents: e.amount_cents,
       occurredOn: e.occurred_on,
     })),
-  });
-
-  return {
-    review,
-    today,
-    earliest: firstWeek(today, firstDay),
-    upcoming: upcoming(upcomingItems, today),
-    /** Mistakes left to review per track, on this week and last (like Coming up). */
-    mistakeCounts,
   };
 }
 

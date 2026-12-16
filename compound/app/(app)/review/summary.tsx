@@ -1,6 +1,6 @@
 import { formatLongDate } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
-import { change, type WeekReview } from "@/lib/review/week";
+import { change, type Totals, type WeekReview } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -43,11 +43,21 @@ export function ShowedUp({ review }: { review: WeekReview }) {
   );
 }
 
-/** The headline numbers, each with how it compares with last week. */
-export function StatTiles({ review, currency }: { review: WeekReview; currency: string }) {
-  const { totals, previous } = review;
-  // A week in progress is compared with the same days of last week.
-  const versus = review.isCurrentWeek && review.daysElapsed < 7 ? "this point last week" : "the week before";
+/**
+ * The headline numbers, each with how it compares with the period before.
+ * `versus` names it: "the week before", "this point last month"...
+ */
+export function StatTiles({
+  totals,
+  previous,
+  versus,
+  currency,
+}: {
+  totals: Totals;
+  previous: Totals;
+  versus: string;
+  currency: string;
+}) {
   const learned = totals.lessons + totals.readings;
 
   const tiles = [
