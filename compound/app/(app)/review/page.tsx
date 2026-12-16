@@ -8,9 +8,10 @@ import { weekLabel } from "@/lib/calendar/week";
 import { addDays, formatShortDate } from "@/lib/dates/calendar";
 import { weekStart } from "@/lib/habits/week";
 import { formatMoney } from "@/lib/money/amount";
+import { monthOf } from "@/lib/money/summary";
 import { getWeekReview } from "@/lib/review/queries";
 import type { UpcomingItem, WeekReview } from "@/lib/review/week";
-import { cn } from "@/lib/utils";
+import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "./done-list";
 import { ShowedUp, StatTiles } from "./summary";
 import { WeekHabits } from "./week-habits";
@@ -38,7 +39,11 @@ async function Review({ searchParams }: Pick<PageProps<"/review">, "searchParams
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Week in review</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {review.isCurrentWeek ? "This week so far" : review.monday === addDays(current, -7) ? "Last week" : "Looking back"}
+            <span>{review.isCurrentWeek ? "This week so far" : review.monday === addDays(current, -7) ? "Last week" : "Looking back"}</span>
+            {" · "}
+            <Link href={`/review/month?month=${monthOf(review.monday)}`} className={inlineLink}>
+              Month in review
+            </Link>
           </p>
         </div>
         <WeekNav monday={review.monday} earliest={earliest} current={current} />

@@ -31,6 +31,7 @@ export const PAGES: PageEntry[] = [
   { title: "Contacts", href: "/contacts", keywords: "people networking follow up" },
   { title: "Progress", href: "/progress", keywords: "stats history" },
   { title: "Week in review", href: "/review", keywords: "weekly summary", suggested: true },
+  { title: "Month in review", href: "/review/month", keywords: "monthly summary" },
   { title: "About you", href: "/profile", keywords: "profile resume" },
   { title: "Settings", href: "/settings", keywords: "reminders notifications timezone currency account calendar", suggested: true },
 ];

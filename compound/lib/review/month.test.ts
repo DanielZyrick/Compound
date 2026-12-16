@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
-import { firstMonth, reviewMonth, reviewMonthFor, sameDayLastMonth, weeksMet, type MonthInput } from "./month";
+import { firstMonth, monthCardFor, reviewMonth, reviewMonthFor, sameDayLastMonth, weeksMet, type MonthInput } from "./month";
 import type { ReviewHabit } from "./week";
 
 // December 2026: the 1st is a Tuesday, the 7th, 14th, 21st and 28th are Mondays.
@@ -158,5 +158,16 @@ describe("reviewMonthFor", () => {
   it("starts at this month for a user who joined on the 1st", () => {
     expect(reviewMonthFor(undefined, "2026-12-01", "2026-12-01")).toBe("2026-12");
     expect(firstMonth("2026-12-01", "2026-12-01")).toBe("2026-12");
+  });
+});
+
+describe("monthCardFor", () => {
+  it("looks back on last month on the 1st, across a new year too", () => {
+    expect(monthCardFor("2026-12-01")).toEqual({ month: "2026-11", title: "Last month, looking back" });
+    expect(monthCardFor("2027-01-01")).toEqual({ month: "2026-12", title: "Last month, looking back" });
+  });
+
+  it("shows no card the rest of the month", () => {
+    for (const day of ["2026-12-02", "2026-12-15", "2026-12-31"]) expect(monthCardFor(day)).toBeNull();
   });
 });

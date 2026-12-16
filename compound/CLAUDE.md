@@ -182,7 +182,9 @@ Rules:
   category against each monthly budget (budgeted categories with nothing spent too). Pure logic in lib/review/month.ts
   (`reviewMonth`) on top of the week's `reviewPeriod` (lib/review/week.ts: days, totals, done, categories for any range;
   `reviewWeek` is a thin wrapper), loaded by `getMonthReview` (lib/review/queries.ts; `loadReviewRows` is shared with the
-  week: this month and last, plus budgets). `e2e/review-month.spec.ts`.
+  week: this month and last, plus budgets). The two pages link to each other in their subtitle (the week to its Monday's month;
+  the month to its last week, or this week). On the 1st, Today's review card is last month's instead of the week's
+  (`monthCardFor`, same frame in app/(app)/today/week-review-card.tsx). In Ctrl+K's pages. `e2e/review-month.spec.ts`.
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js

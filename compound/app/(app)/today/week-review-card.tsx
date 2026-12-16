@@ -2,37 +2,54 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { getWeekReview } from "@/lib/review/queries";
+import { monthCardFor } from "@/lib/review/month";
+import { getMonthReview, getWeekReview } from "@/lib/review/queries";
 import { reviewCardFor } from "@/lib/review/week";
 
 type User = { id: string; timezone: string; created_at: Date };
 
 /**
  * On Sundays and Mondays, Today shows the week's sentence with a link to the
- * full Week in review. Other days it renders nothing and loads nothing.
+ * full Week in review; on the 1st, last month's with a link to Month in review
+ * (instead of the week's, when the 1st is a Sunday or Monday). Other days it
+ * renders nothing and loads nothing.
  *
  * The card itself is drawn at once and only the sentence streams in, behind a
  * placeholder the size of the text, so the cards below it don't jump down
  * when it arrives.
  */
 export function WeekReviewCard({ user, today }: { user: User; today: string }) {
-  const card = reviewCardFor(today);
-  if (!card) return null;
+  const month = monthCardFor(today);
+  if (month) {
+    return (
+      <CardFrame name="Month in review" title={month.title} href={`/review/month?month=${month.month}`}>
+        <MonthSentence user={user} month={month.month} />
+      </CardFrame>
+    );
+  }
+  const week = reviewCardFor(today);
+  if (!week) return null;
+  return (
+    <CardFrame name="Week in review" title={week.title} href={`/review?week=${week.week}`}>
+      <WeekSentence user={user} week={week.week} />
+    </CardFrame>
+  );
+}
 
+/** The card, drawn at once; `children` is the sentence, which streams in. */
+function CardFrame({ name, title, href, children }: { name: string; title: string; href: string; children: React.ReactNode }) {
   return (
     <section
-      aria-label="Week in review"
+      aria-label={name}
       className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border bg-grid p-4 sm:p-5"
     >
       <div className="min-w-0 flex-1 basis-64">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{card.title}</p>
-        <Suspense fallback={<SentencePlaceholder />}>
-          <WeekSentence user={user} week={card.week} />
-        </Suspense>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
+        <Suspense fallback={<SentencePlaceholder />}>{children}</Suspense>
       </div>
-      <Link href={`/review?week=${card.week}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+      <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
         <ChartColumn />
-        Week in review
+        {name}
       </Link>
     </section>
   );
@@ -40,6 +57,11 @@ export function WeekReviewCard({ user, today }: { user: User; today: string }) {
 
 async function WeekSentence({ user, week }: { user: User; week: string }) {
   const { review } = await getWeekReview(user, week, { withUpcoming: false });
+  return <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>;
+}
+
+async function MonthSentence({ user, month }: { user: User; month: string }) {
+  const { review } = await getMonthReview(user, month);
   return <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>;
 }
 

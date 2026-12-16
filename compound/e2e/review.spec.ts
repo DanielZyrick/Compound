@@ -2,15 +2,29 @@ import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
 import { addDays, todayIn } from "../lib/dates/calendar";
 import { weekStart } from "../lib/habits/week";
+import { monthCardFor } from "../lib/review/month";
 import { reviewCardFor } from "../lib/review/week";
 import { db, open, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
-test("Today shows the week in review card on Sundays and Mondays only", async ({ page, context }) => {
+test("Today shows the week in review card on Sundays and Mondays, and the month's on the 1st", async ({ page, context }) => {
   await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
   await open(page, "/today");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  const card = reviewCardFor(todayIn(TEST_TIMEZONE));
+  // On the 1st the month's card takes the place of the week's.
+  const today = todayIn(TEST_TIMEZONE);
+  const monthCard = monthCardFor(today);
+  const monthRegion = page.getByRole("region", { name: "Month in review" });
+  if (monthCard) {
+    await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(0);
+    await expect(monthRegion).toContainText(monthCard.title);
+    await monthRegion.getByRole("link", { name: "Month in review" }).click();
+    await expect(page).toHaveURL(new RegExp(`/review/month\\?month=${monthCard.month}$`));
+    return;
+  }
+  await expect(monthRegion).toHaveCount(0);
+
+  const card = reviewCardFor(today);
   const region = page.getByRole("region", { name: "Week in review" });
   if (!card) {
     await expect(region).toHaveCount(0);

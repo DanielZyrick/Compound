@@ -149,3 +149,11 @@ export function reviewMonthFor(param: unknown, today: CalendarDate, firstDay: Ca
   if (wanted < earliest) return earliest;
   return wanted;
 }
+
+/**
+ * The Month in review card on Today: on the 1st it looks back on last month.
+ * It takes the week card's place when the 1st is a Sunday or a Monday.
+ */
+export function monthCardFor(today: CalendarDate): { month: Month; title: string } | null {
+  return today.slice(8) === "01" ? { month: shiftMonth(monthOf(today), -1), title: "Last month, looking back" } : null;
+}

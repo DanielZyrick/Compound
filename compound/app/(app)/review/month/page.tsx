@@ -5,10 +5,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/amount";
-import { formatMonth, monthOf, shiftMonth } from "@/lib/money/summary";
+import { formatMonth, monthOf, monthRange, shiftMonth } from "@/lib/money/summary";
 import { getMonthReview } from "@/lib/review/queries";
 import type { MonthCategory, MonthReview } from "@/lib/review/month";
-import { cn } from "@/lib/utils";
+import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "../done-list";
 import { StatTiles } from "../summary";
 import { MonthHabits } from "./month-habits";
@@ -30,6 +30,9 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
   const user = await requireOnboardedUser();
   const { review, today, earliest } = await getMonthReview(user, (await searchParams).month);
   const current = monthOf(today);
+  // The month's last week, or this week while the month is going.
+  const lastDay = monthRange(review.month).end;
+  const week = lastDay < today ? lastDay : today;
 
   return (
     <>
@@ -37,7 +40,11 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Month in review</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {review.isCurrentMonth ? "This month so far" : review.month === shiftMonth(current, -1) ? "Last month" : "Looking back"}
+            <span>{review.isCurrentMonth ? "This month so far" : review.month === shiftMonth(current, -1) ? "Last month" : "Looking back"}</span>
+            {" · "}
+            <Link href={`/review?week=${week}`} className={inlineLink}>
+              Week in review
+            </Link>
           </p>
         </div>
         <MonthNav month={review.month} earliest={earliest} current={current} />

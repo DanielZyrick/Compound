@@ -4,7 +4,7 @@ import { addDays, todayIn, weekdayOf } from "../lib/dates/calendar";
 import { formatMoney } from "../lib/money/amount";
 import { formatMonth, monthOf, monthRange, shiftMonth } from "../lib/money/summary";
 import { reviewMonthFor } from "../lib/review/month";
-import { db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
+import { db, open, openSearchWithKeyboard, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 // Month in review: last month, seeded, so the numbers are the same whatever day the test runs.
 
@@ -77,4 +77,19 @@ test("Month in review sums up a month: habits, a weekly target, what got done an
 
   await open(page, "/review/month");
   await expect(nav).toContainText(formatMonth(reviewMonthFor(undefined, today, "2000-01-01")));
+
+  // The month and the week link to each other.
+  await open(page, `/review/month?month=${month}`);
+  await page.getByRole("link", { name: "Week in review", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/review\\?week=${end}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Week in review" })).toBeVisible();
+  await page.getByRole("link", { name: "Month in review", exact: true }).click();
+  await expect(page).toHaveURL(/\/review\/month\?month=\d{4}-\d{2}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Month in review" })).toBeVisible();
+
+  // Ctrl+K knows the page.
+  const box = await openSearchWithKeyboard(page);
+  await box.getByRole("combobox").fill("month in");
+  await box.getByRole("combobox").press("Enter");
+  await expect(page).toHaveURL(/\/review\/month$/);
 });
