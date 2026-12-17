@@ -11,6 +11,7 @@ import type { MonthCategory, MonthReview } from "@/lib/review/month";
 import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "../done-list";
 import { StatTiles } from "../summary";
+import { MonthGoals } from "./month-goals";
 import { MonthHabits } from "./month-habits";
 import { MonthSummary } from "./month-summary";
 
@@ -66,6 +67,20 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
               Habits
             </h2>
             <MonthHabits habits={review.habits} />
+          </section>
+        )}
+
+        {review.goals.length > 0 && (
+          <section aria-labelledby="goals-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="goals-heading" className="text-lg font-semibold">
+                Goals
+              </h2>
+              <Link href="/goals" className="text-sm text-primary underline-offset-4 hover:underline">
+                Open Goals
+              </Link>
+            </div>
+            <MonthGoals goals={review.goals} />
           </section>
         )}
 

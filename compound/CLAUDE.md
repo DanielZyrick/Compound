@@ -178,7 +178,11 @@ Rules:
   a Monday-first calendar of days showed up, tiles against the same days of last month (`sameDayLastMonth`; a finished month
   against the whole month before), each habit's month as a small calendar ("22 of 28 due days"; a weekly target counts whole
   weeks, Monday to Sunday, whose Sunday falls in the month and has passed: `weeksMet`, "Target met 3 of 4 weeks") with its
-  notes (folded past 3), what got done (`DoneList period="month"`: dates, 8 per group then "and N more"), and spending by
+  notes (folded past 3), Goals (`monthGoals`, month-goals.tsx): each goal going that month (started by its end, not finished
+  before it; not archived) with progress by effort at the start and end (steps done by that day; the bar's light part is the
+  start), steps and milestones done in it, "Finished Dec 9", and today's status on this month only (a past month's can't be
+  worked out: deadline changes and added steps aren't kept by date), what got done (`DoneList period="month"`: dates, 8
+  per group then "and N more"), and spending by
   category against each monthly budget (budgeted categories with nothing spent too). Pure logic in lib/review/month.ts
   (`reviewMonth`) on top of the week's `reviewPeriod` (lib/review/week.ts: days, totals, done, categories for any range;
   `reviewWeek` is a thin wrapper), loaded by `getMonthReview` (lib/review/queries.ts; `loadReviewRows` is shared with the

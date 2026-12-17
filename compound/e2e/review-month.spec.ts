@@ -4,7 +4,7 @@ import { addDays, todayIn, weekdayOf } from "../lib/dates/calendar";
 import { formatMoney } from "../lib/money/amount";
 import { formatMonth, monthOf, monthRange, shiftMonth } from "../lib/money/summary";
 import { reviewMonthFor } from "../lib/review/month";
-import { db, open, openSearchWithKeyboard, signInFreshUser, TEST_TIMEZONE } from "./support";
+import { db, open, openSearchWithKeyboard, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 // Month in review: last month, seeded, so the numbers are the same whatever day the test runs.
 
@@ -92,4 +92,44 @@ test("Month in review sums up a month: habits, a weekly target, what got done an
   await box.getByRole("combobox").fill("month in");
   await box.getByRole("combobox").press("Enter");
   await expect(page).toHaveURL(/\/review\/month$/);
+});
+
+test("Month in review shows how far each goal got that month", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  // Joined 70 days ago: before the start of last month, whatever today is.
+  await sql`update users set created_at = now() - interval '70 days' where id = ${user.id}`.execute(db);
+  const goal = await seedGoal(user.id, {
+    title: "Run a 10K",
+    startOffset: -70,
+    deadlineOffset: 60,
+    bufferDays: 5,
+    milestones: [
+      { title: "Base miles", steps: ["Run 3 km", "Run 5 km"] },
+      { title: "Speed", steps: ["Intervals", "Tempo run"] },
+    ],
+  });
+  const month = shiftMonth(monthOf(goal.today), -1);
+  const day = (n: number) => `${month}-${String(n).padStart(2, "0")}`;
+  // One step before the month, two in it (finishing Base miles), one still to do.
+  const done: Record<string, string> = { "Run 3 km": addDays(day(1), -1), "Run 5 km": day(5), Intervals: day(12) };
+  for (const [title, date] of Object.entries(done)) {
+    await sql`update goal_steps set done_on = ${date} from goal_milestones
+      where goal_steps.milestone_id = goal_milestones.id and goal_milestones.goal_id = ${goal.id} and goal_steps.title = ${title}`.execute(db);
+  }
+
+  await open(page, `/review/month?month=${month}`);
+  const goals = page.locator("section[aria-labelledby=goals-heading]");
+  await expect(goals.getByRole("heading", { name: "Goals" })).toBeVisible();
+  // Equal weights: half of Base miles before (25%), all of it and half of Speed after (75%).
+  await expect(goals.getByRole("progressbar", { name: "Run a 10K: progress" })).toHaveAttribute("aria-valuenow", "75");
+  await expect(goals).toContainText("Up from 25% · 2 steps done · Milestone done: Base miles");
+  // A past month shows no status: it can't be worked out fairly afterwards.
+  await expect(goals).not.toContainText(/On track|Behind|At risk/);
+
+  // This month: nothing done yet, with today's status from the goal page.
+  await open(page, `/review/month?month=${monthOf(goal.today)}`);
+  await expect(goals).toContainText("No change · No steps done");
+  await expect(goals).toContainText(/On track|Behind, using buffer|At risk/);
+  await goals.getByRole("link", { name: "Run a 10K" }).click();
+  await expect(page).toHaveURL(new RegExp(`/goals/${goal.id}$`));
 });
