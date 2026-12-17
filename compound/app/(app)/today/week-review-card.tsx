@@ -21,12 +21,40 @@ type User = { id: string; timezone: string; created_at: Date };
 export function WeekReviewCard({ user, today }: { user: User; today: string }) {
   const month = monthCardFor(today);
   if (month) {
+    const href = `/review/month?month=${month.month}`;
+    // Drawn at once as the month's card, the same as the card that streams in, unless the user has no last month.
     return (
-      <CardFrame name="Month in review" title={month.title} href={`/review/month?month=${month.month}`}>
-        <MonthSentence user={user} month={month.month} />
-      </CardFrame>
+      <Suspense
+        fallback={
+          <CardFrame name="Month in review" title={month.title} href={href}>
+            <SentencePlaceholder />
+          </CardFrame>
+        }
+      >
+        <MonthCard user={user} today={today} month={month.month} title={month.title} href={href} />
+      </Suspense>
     );
   }
+  return <WeekCard user={user} today={today} />;
+}
+
+/**
+ * Last month's card. Someone who started this month has no last month
+ * (getMonthReview keeps them in their first one, so the sentence would be this
+ * month's): they get the week's card on a Sunday or Monday, or none, as the
+ * reminder does.
+ */
+async function MonthCard({ user, today, month, title, href }: { user: User; today: string; month: string; title: string; href: string }) {
+  const { review } = await getMonthReview(user, month);
+  if (review.month !== month) return <WeekCard user={user} today={today} />;
+  return (
+    <CardFrame name="Month in review" title={title} href={href}>
+      <Sentence>{review.sentence}</Sentence>
+    </CardFrame>
+  );
+}
+
+function WeekCard({ user, today }: { user: User; today: string }) {
   const week = reviewCardFor(today);
   if (!week) return null;
   return (
@@ -57,12 +85,11 @@ function CardFrame({ name, title, href, children }: { name: string; title: strin
 
 async function WeekSentence({ user, week }: { user: User; week: string }) {
   const { review } = await getWeekReview(user, week, { withUpcoming: false });
-  return <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>;
+  return <Sentence>{review.sentence}</Sentence>;
 }
 
-async function MonthSentence({ user, month }: { user: User; month: string }) {
-  const { review } = await getMonthReview(user, month);
-  return <p className="mt-1 font-heading text-lg leading-snug text-balance">{review.sentence}</p>;
+function Sentence({ children }: { children: string }) {
+  return <p className="mt-1 font-heading text-lg leading-snug text-balance">{children}</p>;
 }
 
 /** Two lines of text on a phone, one on wider screens: what the sentence usually takes. */

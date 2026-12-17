@@ -7,14 +7,24 @@ import { reviewCardFor } from "../lib/review/week";
 import { db, open, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 test("Today shows the week in review card on Sundays and Mondays, and the month's on the 1st", async ({ page, context }) => {
-  await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
+  const user = await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
+  const today = todayIn(TEST_TIMEZONE);
+  const monthCard = monthCardFor(today);
+  const monthRegion = page.getByRole("region", { name: "Month in review" });
+  if (monthCard) {
+    // Joined today, so on the 1st there's no last month to look back on: the week's card on a Monday or Sunday, or none.
+    await open(page, "/today");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(monthRegion).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(reviewCardFor(today) ? 1 : 0);
+  }
+
+  // Joined 40 days ago, so there's a last month.
+  await sql`update users set created_at = now() - interval '40 days' where id = ${user.id}`.execute(db);
   await open(page, "/today");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // On the 1st the month's card takes the place of the week's.
-  const today = todayIn(TEST_TIMEZONE);
-  const monthCard = monthCardFor(today);
-  const monthRegion = page.getByRole("region", { name: "Month in review" });
   if (monthCard) {
     await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(0);
     await expect(monthRegion).toContainText(monthCard.title);
