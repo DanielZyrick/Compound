@@ -1,5 +1,6 @@
 import { addDays } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
+import type { GoalStatusLevel } from "@/lib/goals/schedule";
 import { weekStart } from "@/lib/habits/week";
 import { budgetStatus, monthElapsed, type BudgetStatus } from "@/lib/money/budget";
 import { monthOf, monthRange, shiftMonth, type Month } from "@/lib/money/summary";
@@ -23,7 +24,35 @@ import {
 /** A category's monthly budget (money_categories.monthly_budget_cents). */
 export type ReviewBudget = { categoryId: string; name: string; budgetCents: number };
 
-export type MonthInput = ReviewRows & { month: Month; budgets: ReviewBudget[] };
+/**
+ * A goal as the month needs it: its milestones' weights and step dates, and
+ * where it stands today (the goal page's schedule status).
+ */
+export type ReviewGoal = {
+  id: string;
+  title: string;
+  startDate: CalendarDate;
+  status: GoalStatusLevel;
+  milestones: { title: string; weight: number; steps: { doneOn: CalendarDate | null }[] }[];
+};
+
+export type MonthGoal = {
+  id: string;
+  title: string;
+  /** Progress by effort (0..1) when the month began, and at its end (or today). */
+  progressStart: number;
+  progressEnd: number;
+  /** Steps done this month. */
+  stepsDone: number;
+  /** Milestones whose last step was done this month. */
+  milestonesFinished: string[];
+  /** The day its last step was done, when that was this month. */
+  finishedOn: CalendarDate | null;
+  /** Where it stands today: this month only, and not once finished. */
+  status: Exclude<GoalStatusLevel, "completed"> | null;
+};
+
+export type MonthInput = ReviewRows & { month: Month; budgets: ReviewBudget[]; goals?: ReviewGoal[] };
 
 export type MonthHabit = {
   id: string;
@@ -49,6 +78,7 @@ export type MonthReview = Omit<PeriodReview, "habits" | "categories"> & {
   /** The last day of last month the totals are compared up to. */
   previousEnd: CalendarDate;
   habits: MonthHabit[];
+  goals: MonthGoal[];
   /** Spending by category, biggest first, with each budget; budgeted categories with nothing spent too. */
   categories: MonthCategory[];
   sentence: string;
@@ -92,9 +122,67 @@ export function reviewMonth(input: MonthInput): MonthReview {
     })
     .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
 
-  const review = { ...period, month, isCurrentMonth, daysElapsed, daysInMonth, previousEnd, habits, categories };
+  const goals = monthGoals(input.goals ?? [], month, today);
+  const review = { ...period, month, isCurrentMonth, daysElapsed, daysInMonth, previousEnd, habits, goals, categories };
   const sentence = periodSentence({ ...review, unit: "month", isCurrent: isCurrentMonth, length: daysInMonth });
   return { ...review, sentence };
+}
+
+/**
+ * The goals that were going during the month: started by its end, and not
+ * already finished before it began. Progress is measured like the goal page
+ * (each milestone's weight times the share of its steps done), counting only
+ * steps done by that day. Steps added later count toward an old month's total
+ * (they aren't kept by date), so its percentages can come out a little low.
+ * Today's status shows only on this month: a past month's can't be worked out
+ * fairly, as deadline changes aren't kept by date either.
+ */
+export function monthGoals(goals: ReviewGoal[], month: Month, today: CalendarDate): MonthGoal[] {
+  const { start, end } = monthRange(month);
+  const inMonth = (date: CalendarDate | null) => date !== null && date >= start && date <= end;
+  return goals
+    .filter((goal) => {
+      const finished = finishDate(goal.milestones);
+      return goal.startDate <= end && !(finished && finished < start);
+    })
+    .map((goal) => {
+      const finished = finishDate(goal.milestones);
+      const finishedOn = inMonth(finished) ? finished : null;
+      return {
+        id: goal.id,
+        title: goal.title,
+        progressStart: progressBy(goal.milestones, addDays(start, -1)),
+        progressEnd: progressBy(goal.milestones, end),
+        stepsDone: goal.milestones.flatMap((m) => m.steps).filter((s) => inMonth(s.doneOn)).length,
+        milestonesFinished: goal.milestones.filter((m) => inMonth(finishDate([m]))).map((m) => m.title),
+        finishedOn,
+        status: monthOf(today) === month && !finishedOn && goal.status !== "completed" ? goal.status : null,
+      };
+    });
+}
+
+/** Progress by effort (as lib/goals/schedule.ts), counting steps done on or before `date`. */
+function progressBy(milestones: ReviewGoal["milestones"], date: CalendarDate): number {
+  const total = milestones.reduce((sum, m) => sum + m.weight, 0);
+  if (total === 0) return 0;
+  const done = milestones.reduce((sum, m) => {
+    if (m.steps.length === 0) return sum;
+    const doneBy = m.steps.filter((s) => s.doneOn !== null && s.doneOn <= date).length;
+    return sum + (m.weight * doneBy) / m.steps.length;
+  }, 0);
+  return done / total;
+}
+
+/**
+ * The day the last step was done, once every step is; null while any is left.
+ * A milestone with no steps counts as not started (as on the goal page), so
+ * it's never finished.
+ */
+function finishDate(milestones: ReviewGoal["milestones"]): CalendarDate | null {
+  if (milestones.length === 0 || milestones.some((m) => m.steps.length === 0)) return null;
+  const steps = milestones.flatMap((m) => m.steps);
+  if (steps.some((s) => s.doneOn === null)) return null;
+  return steps.reduce((last, s) => (s.doneOn! > last ? s.doneOn! : last), steps[0].doneOn!);
 }
 
 /** The same day of the month before, or that month's last day when it's shorter (March 31 → February 28). */

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
-import { firstMonth, monthCardFor, reviewMonth, reviewMonthFor, sameDayLastMonth, weeksMet, type MonthInput } from "./month";
+import {
+  firstMonth,
+  monthCardFor,
+  monthGoals,
+  reviewMonth,
+  reviewMonthFor,
+  sameDayLastMonth,
+  weeksMet,
+  type MonthInput,
+  type ReviewGoal,
+} from "./month";
 import type { ReviewHabit } from "./week";
 
 // December 2026: the 1st is a Tuesday, the 7th, 14th, 21st and 28th are Mondays.
@@ -169,5 +179,91 @@ describe("monthCardFor", () => {
 
   it("shows no card the rest of the month", () => {
     for (const day of ["2026-12-02", "2026-12-15", "2026-12-31"]) expect(monthCardFor(day)).toBeNull();
+  });
+});
+
+describe("monthGoals", () => {
+  const steps = (...doneOn: (string | null)[]) => doneOn.map((d) => ({ doneOn: d }));
+  function goal(overrides: Partial<ReviewGoal> = {}): ReviewGoal {
+    return { id: "g1", title: "Launch", startDate: "2026-10-01", status: "on_track", milestones: [], ...overrides };
+  }
+
+  it("measures progress by effort at the start and end of the month, with steps and milestones done in it", () => {
+    const [g] = monthGoals(
+      [
+        goal({
+          status: "behind",
+          milestones: [
+            { title: "Plan", weight: 1, steps: steps("2026-11-20", "2026-12-05") },
+            { title: "Build", weight: 3, steps: steps("2026-12-10", null, null) },
+          ],
+        }),
+      ],
+      "2026-12",
+      "2026-12-17",
+    );
+    expect(g).toEqual({
+      id: "g1",
+      title: "Launch",
+      progressStart: 0.125, // half of Plan (1 of 4)
+      progressEnd: 0.5, // all of Plan, a third of Build (1 + 1 of 4)
+      stepsDone: 2,
+      milestonesFinished: ["Plan"],
+      finishedOn: null,
+      status: "behind",
+    });
+  });
+
+  it("says when a goal was finished in the month, without a status", () => {
+    const [g] = monthGoals(
+      [goal({ status: "completed", milestones: [{ title: "Plan", weight: 1, steps: steps("2026-11-30", "2026-12-09") }] })],
+      "2026-12",
+      "2026-12-17",
+    );
+    expect(g).toMatchObject({ progressEnd: 1, finishedOn: "2026-12-09", status: null, milestonesFinished: ["Plan"] });
+  });
+
+  it("leaves out goals finished before the month and goals not started by its end", () => {
+    const goals = monthGoals(
+      [
+        goal({ id: "done", milestones: [{ title: "Plan", weight: 1, steps: steps("2026-11-28") }] }),
+        goal({ id: "later", startDate: "2027-01-05", milestones: [{ title: "Plan", weight: 1, steps: steps(null) }] }),
+        goal({ id: "new", startDate: "2026-12-12", milestones: [{ title: "Plan", weight: 1, steps: steps("2026-12-12", null) }] }),
+      ],
+      "2026-12",
+      "2026-12-17",
+    );
+    expect(goals.map((g) => [g.id, g.progressStart, g.progressEnd])).toEqual([["new", 0, 0.5]]);
+  });
+
+  it("counts a past month only up to its last day and shows no status for it", () => {
+    const [g] = monthGoals(
+      [goal({ status: "at_risk", milestones: [{ title: "Plan", weight: 1, steps: steps("2026-10-15", "2026-11-03", "2026-12-02", null) }] })],
+      "2026-11",
+      "2026-12-17",
+    );
+    expect(g).toMatchObject({ progressStart: 0.25, progressEnd: 0.5, stepsDone: 1, milestonesFinished: [], finishedOn: null, status: null });
+  });
+
+  it("counts a milestone with no steps as not started and never finished", () => {
+    const [g] = monthGoals(
+      [
+        goal({
+          milestones: [
+            { title: "Plan", weight: 1, steps: steps("2026-12-03") },
+            { title: "Later", weight: 1, steps: [] },
+          ],
+        }),
+      ],
+      "2026-12",
+      "2026-12-17",
+    );
+    expect(g).toMatchObject({ progressStart: 0, progressEnd: 0.5, milestonesFinished: ["Plan"], finishedOn: null, status: "on_track" });
+  });
+
+  it("is part of the month's review", () => {
+    const review = reviewMonth(input({ goals: [goal({ milestones: [{ title: "Plan", weight: 1, steps: steps("2026-12-03", null) }] })] }));
+    expect(review.goals).toHaveLength(1);
+    expect(reviewMonth(input()).goals).toEqual([]);
   });
 });

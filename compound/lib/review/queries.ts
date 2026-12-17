@@ -53,7 +53,8 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
 
 /**
  * Month in review for the month a ?month= value opens: that month and the one
- * before it (to compare), plus each expense category's monthly budget.
+ * before it (to compare), plus each expense category's monthly budget and the
+ * goals (getGoals: the goal page's own schedule, for today's status).
  */
 export async function getMonthReview(user: User, monthParam: unknown) {
   const today = todayIn(user.timezone);
@@ -61,7 +62,7 @@ export async function getMonthReview(user: User, monthParam: unknown) {
   const firstDay = firstDayOf(user, habitRows);
   const month = reviewMonthFor(monthParam, today, firstDay);
 
-  const [rows, budgets] = await Promise.all([
+  const [rows, budgets, goals] = await Promise.all([
     loadReviewRows(user, habitRows, `${shiftMonth(month, -1)}-01`, monthRange(month).end),
     db
       .selectFrom("money_categories")
@@ -71,11 +72,13 @@ export async function getMonthReview(user: User, monthParam: unknown) {
       .where("archived_at", "is", null)
       .where("monthly_budget_cents", "is not", null)
       .execute(),
+    getGoals(user.id, today),
   ]);
   const review = reviewMonth({
     ...rows,
     month,
     budgets: budgets.map((b) => ({ categoryId: b.id, name: b.name, budgetCents: b.monthly_budget_cents! })),
+    goals: goals.map((g) => ({ ...g, status: g.schedule.status })),
   });
   return { review, today, earliest: firstMonth(today, firstDay) };
 }
