@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { getDueFollowUps } from "@/lib/contacts/queries";
 import { getTodayHabits } from "@/lib/habits/queries";
 import { getDueNotes } from "@/lib/notes/queries";
-import { getWeekReview } from "@/lib/review/queries";
-import { isWeekDay, markDoneFor, reminderDue, reminderMessage, weekMessage } from "./due";
+import { getMonthReview, getWeekReview } from "@/lib/review/queries";
+import type { CalendarDate } from "@/lib/db/types";
+import { monthCardFor } from "@/lib/review/month";
+import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, weekMessage, type ReminderMessage } from "./due";
 import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
 
@@ -72,17 +74,10 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
     };
     const left = reminderMessage(input);
 
-    // Sundays: the week so far (Week in review's own sentence), always sent. Other days: only if something's left.
-    let message: PushMessage;
-    if (isWeekDay(today)) {
-      // Week in review counts up to the real today (the clock, not `now`); the route passes the clock, so they agree.
-      const { review } = await getWeekReview(user, today, { withUpcoming: false });
-      message = weekMessage(review.sentence, left);
-    } else if (left) {
-      message = { ...left, url: "/today" };
-    } else {
-      continue; // everything's done: nothing to say
-    }
+    // The 1st: last month. Sundays: the week so far. Both always sent. Other days: only if something's left.
+    let message: PushMessage | null = await lookBack(user, today, left);
+    if (!message && left) message = { ...left, url: "/today" };
+    if (!message) continue; // everything's done: nothing to say
 
     // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
     const markDone = markDoneFor(input, today);
@@ -93,4 +88,27 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
     summary.messages?.push({ userId: user.id, ...message });
   }
   return summary;
+}
+
+/** What the reviews need to know about a user. */
+type ReminderUser = { id: string; timezone: string; created_at: Date };
+
+/**
+ * The look back that replaces the day's reminder: on the 1st, last month (the
+ * same rule as Today's card, `monthCardFor`, so it wins over a Sunday and there's
+ * still one notification a day); on Sundays, the week so far. Null on other days.
+ */
+async function lookBack(user: ReminderUser, today: CalendarDate, left: ReminderMessage | null): Promise<PushMessage | null> {
+  const card = monthCardFor(today);
+  if (card) {
+    const { review } = await getMonthReview(user, card.month);
+    // Someone who started this month has no last month: getMonthReview keeps them in their first one.
+    if (review.month === card.month) return monthMessage(card.month, review.sentence, left);
+  }
+  if (isWeekDay(today)) {
+    // Week in review counts up to the real today (the clock, not `now`); the route passes the clock, so they agree.
+    const { review } = await getWeekReview(user, today, { withUpcoming: false });
+    return weekMessage(review.sentence, left);
+  }
+  return null;
 }

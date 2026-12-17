@@ -234,6 +234,10 @@ Rules:
 - "Mark done" (`markDoneFor`, lib/reminders/due.ts): only when exactly one habit is left and it isn't a track's habit, the message carries `markDone` { habitId, name, date, then } and sw.js adds a "Mark Gym done" action. Tapping it POSTs { habitId, date } as JSON to `/api/reminders/done` with the session cookie (Origin must be this site, JSON only, onboarded user, date must be the user's today: 409 otherwise), which ticks it through `setHabitDoneToday` (lib/habits/checkin.ts, shared with Today's `setCheckin`). Then sw.js shows a quiet notification (same tag) with `then` (what's still left) or "Gym done for today", and an Undo action: it POSTs { habitId, date, done: false } to the same route (same checks; `markDoneSchema`'s `done` defaults to true), which unticks it, and re-shows the original reminder (kept in the notification's data as `reminder`) with its Mark done button. On any failure it opens Today. In sw.js, `openPage` is the page loader (offline); the notification's helper is `showPage`.
 - Sundays (`isWeekDay`): the day's one notification is "Your week so far" instead (`weekMessage`): Week in review's sentence
   (`getWeekReview`) plus "Still today: …" if anything's left, opening /review. Sent even when nothing is left.
+- The 1st (`monthCardFor`, the rule Today's card uses, so it wins over a Sunday): "November, looking back" instead
+  (`monthMessage`): Month in review's sentence for last month (`getMonthReview`) plus "Still today: …", opening
+  /review/month?month=YYYY-MM, sent even when nothing is left. Someone who started this month has no last month, so they
+  get the week (on a Sunday) or the usual reminder (`lookBack` in lib/reminders/send.ts).
 - The hourly check: `.github/workflows/reminders.yml` (cron at :07, also "Run workflow" by hand) POSTs to
   `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant time; no CRON_SECRET → 503).
   Vercel's free plan only schedules once a day, hence GitHub. `sendDueReminders` (lib/reminders/send.ts) claims each

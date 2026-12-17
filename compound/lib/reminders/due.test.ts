@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { hourLabel, isWeekDay, localHour, markDoneFor, REMINDER_HOURS, reminderDue, reminderMessage, weekMessage } from "./due";
+import {
+  hourLabel,
+  isWeekDay,
+  localHour,
+  markDoneFor,
+  monthMessage,
+  REMINDER_HOURS,
+  reminderDue,
+  reminderMessage,
+  weekMessage,
+} from "./due";
 
 // 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
 const at = (iso: string) => new Date(iso);
@@ -124,6 +134,24 @@ describe("weekMessage", () => {
   it("adds what's still left today", () => {
     const left = { title: "2 habits left and 1 follow-up today", body: "Read and Gym · Follow up with Ana" };
     expect(weekMessage(sentence, left).body).toBe(`${sentence} Still today: 2 habits left and 1 follow-up.`);
+  });
+});
+
+describe("monthMessage", () => {
+  const sentence = "You showed up 24 of 30 days, finished 6 goal steps and did 12 lessons.";
+
+  it("is last month's sentence, named, opening that month's review", () => {
+    expect(monthMessage("2026-11", sentence, null)).toEqual({
+      title: "November, looking back",
+      body: sentence,
+      url: "/review/month?month=2026-11",
+    });
+    expect(monthMessage("2025-12", sentence, null).title).toBe("December, looking back");
+  });
+
+  it("adds what's still left today", () => {
+    const left = { title: "1 habit left today", body: "Read" };
+    expect(monthMessage("2026-11", sentence, left).body).toBe(`${sentence} Still today: 1 habit left.`);
   });
 });
 

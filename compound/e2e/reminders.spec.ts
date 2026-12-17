@@ -1,4 +1,5 @@
 ﻿import { expect, test } from "@playwright/test";
+import { sql } from "kysely";
 import { alerts, changeUntilEnabled, db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 /** The test server's CRON_SECRET (playwright.config.ts), a dummy. */
@@ -57,7 +58,12 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }, { name: "Walk" }] });
   // Remind at the hour it is now where the test user lives, with a device turned on.
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TEST_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  await db.updateTable("users").set({ reminder_hour: hour, reminded_on: null }).where("id", "=", user.id).execute();
+  // Joined 40 days ago, so on the 1st there's a last month to look back on.
+  await db
+    .updateTable("users")
+    .set({ reminder_hour: hour, reminded_on: null, created_at: sql`now() - interval '40 days'` })
+    .where("id", "=", user.id)
+    .execute();
   await db
     .insertInto("push_subscriptions")
     .values({ user_id: user.id, endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${user.id}`, p256dh: "B".repeat(87), auth: "A".repeat(22) })
@@ -96,14 +102,26 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   };
   const first = await check();
   expect(first).toMatchObject({ due: 1, sent: 1 });
-  // Sundays get the week so far (with what's still left); other days the usual reminder.
+  // The 1st looks back on last month, Sundays on the week so far (both with what's still left); other days the
+  // usual reminder.
   const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
+  const lastMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+  lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+  const still = / Still today: 1 habit left, 1 follow-up and 1 to-do due\.$/;
   expect(first.messages).toEqual([
-    sunday
+    today.endsWith("-01")
+      ? {
+          userId: user.id,
+          title: `${lastMonth.toLocaleString("en-US", { month: "long", timeZone: "UTC" })}, looking back`,
+          body: expect.stringMatching(still),
+          url: `/review/month?month=${lastMonth.toISOString().slice(0, 7)}`,
+          markDone,
+        }
+      : sunday
       ? {
           userId: user.id,
           title: "Your week so far",
-          body: expect.stringMatching(/ Still today: 1 habit left, 1 follow-up and 1 to-do due\.$/),
+          body: expect.stringMatching(still),
           url: "/review",
           markDone,
         }

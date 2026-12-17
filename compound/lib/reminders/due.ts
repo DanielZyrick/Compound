@@ -1,5 +1,6 @@
 import { todayIn, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
+import type { Month } from "@/lib/money/summary";
 
 // Reminders: once a day, at the hour the user picked (in their timezone), a
 // notification if habits are left. Pure, so the hourly check (app/api/reminders)
@@ -84,8 +85,20 @@ export function isWeekDay(today: CalendarDate): boolean {
  * sent even when nothing is left; tapping it opens the week.
  */
 export function weekMessage(sentence: string, left: ReminderMessage | null): ReminderMessage & { url: string } {
-  const still = left ? ` Still today: ${left.title.replace(/ today$/, "")}.` : "";
-  return { title: "Your week so far", body: `${sentence}${still}`, url: "/review" };
+  return { title: "Your week so far", body: `${sentence}${stillToday(left)}`, url: "/review" };
+}
+
+/**
+ * On the 1st: last month, looking back (Month in review's sentence), with what's
+ * still left today. Sent even when nothing is left; tapping it opens that month.
+ */
+export function monthMessage(month: Month, sentence: string, left: ReminderMessage | null): ReminderMessage & { url: string } {
+  const name = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+  return { title: `${name}, looking back`, body: `${sentence}${stillToday(left)}`, url: `/review/month?month=${month}` };
+}
+
+function stillToday(left: ReminderMessage | null): string {
+  return left ? ` Still today: ${left.title.replace(/ today$/, "")}.` : "";
 }
 
 /**
