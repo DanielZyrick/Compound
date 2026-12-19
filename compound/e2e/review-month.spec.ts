@@ -42,9 +42,21 @@ test("Month in review sums up a month: habits, a weekly target, what got done an
     .values({ user_id: user.id, kind: "expense", name: "Food", icon: "food", position: 1, monthly_budget_cents: 50_000 })
     .returning("id")
     .execute();
+  const [salary] = await db
+    .insertInto("money_categories")
+    .values({ user_id: user.id, kind: "income", name: "Salary", icon: "salary", position: 1 })
+    .returning("id")
+    .execute();
+  const monthBefore = shiftMonth(month, -1);
   await db
     .insertInto("transactions")
-    .values({ user_id: user.id, kind: "expense", amount_cents: 60_000, category_id: food.id, occurred_on: day(5) })
+    .values([
+      { user_id: user.id, kind: "expense", amount_cents: 60_000, category_id: food.id, occurred_on: day(5) },
+      { user_id: user.id, kind: "income", amount_cents: 200_000, category_id: salary.id, occurred_on: day(1) },
+      // The month before, to compare: ₱1,000 in, ₱250 out.
+      { user_id: user.id, kind: "income", amount_cents: 100_000, category_id: salary.id, occurred_on: `${monthBefore}-10` },
+      { user_id: user.id, kind: "expense", amount_cents: 25_000, category_id: food.id, occurred_on: `${monthBefore}-12` },
+    ])
     .execute();
 
   await open(page, `/review/month?month=${month}`);
@@ -68,6 +80,12 @@ test("Month in review sums up a month: habits, a weekly target, what got done an
   await expect(page.getByRole("region", { name: "To-dos" })).toContainText("Call the bank");
   const spending = page.locator("section[aria-labelledby=spending-heading]");
   await expect(spending).toContainText(`${formatMoney(10_000, "PHP")} over the ${formatMoney(50_000, "PHP")} budget`);
+  // What came in and what was left, against the whole month before (last month is over).
+  await expect(spending).toContainText(
+    `Earned ${formatMoney(200_000, "PHP")} · Spent ${formatMoney(60_000, "PHP")} · Saved ${formatMoney(140_000, "PHP")} (70% of income)`,
+  );
+  const monthBeforeName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${monthBefore}-01T00:00:00Z`));
+  await expect(spending).toContainText(`${monthBeforeName}: saved ${formatMoney(75_000, "PHP")} (75%)`);
 
   // Next month is this month; with no ?month= it opens this month (last month on the 1st).
   await nav.getByRole("link", { name: "Next month" }).click();

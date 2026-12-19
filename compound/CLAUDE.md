@@ -183,7 +183,10 @@ Rules:
   start), steps and milestones done in it, "Finished Dec 9", and today's status on this month only (a past month's can't be
   worked out: deadline changes and added steps aren't kept by date), what got done (`DoneList period="month"`: dates, 8
   per group then "and N more"), and spending by
-  category against each monthly budget (budgeted categories with nothing spent too). Pure logic in lib/review/month.ts
+  category against each monthly budget (budgeted categories with nothing spent too), under a money line when anything came
+  in: "Earned · Spent · Saved ₱X (28% of income)" (or "₱X more than you earned"), then last month the same way, the same days
+  of it while this month is going (`moneyPeriod`, `review.money`; income put toward a goal counts; `getMonthReview` loads
+  income). The section shows with income and no spending too. Pure logic in lib/review/month.ts
   (`reviewMonth`) on top of the week's `reviewPeriod` (lib/review/week.ts: days, totals, done, categories for any range;
   `reviewWeek` is a thin wrapper), loaded by `getMonthReview` (lib/review/queries.ts; `loadReviewRows` is shared with the
   week: this month and last, plus budgets). The two pages link to each other in their subtitle (the week to its Monday's month;

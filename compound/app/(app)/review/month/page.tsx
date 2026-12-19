@@ -7,7 +7,7 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/amount";
 import { formatMonth, monthOf, monthRange, shiftMonth } from "@/lib/money/summary";
 import { getMonthReview } from "@/lib/review/queries";
-import type { MonthCategory, MonthReview } from "@/lib/review/month";
+import type { MonthCategory, MonthReview, MoneyPeriod } from "@/lib/review/month";
 import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "../done-list";
 import { StatTiles } from "../summary";
@@ -91,7 +91,7 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
           <DoneList done={review.done} period="month" />
         </section>
 
-        {review.categories.length > 0 && <Spending review={review} currency={user.currency} />}
+        {(review.categories.length > 0 || review.money.current.earnedCents > 0) && <Spending review={review} currency={user.currency} />}
       </div>
     </>
   );
@@ -139,19 +139,58 @@ function Spending({ review, currency }: { review: MonthReview; currency: string 
           Open Money
         </Link>
       </div>
-      <ul className="mt-3 divide-y rounded-xl border">
-        {review.categories.map((c) => (
-          <li key={c.categoryId} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
-            <span className="min-w-0">
-              <span className="block truncate">{c.name}</span>
-              {c.budget && <BudgetLine category={c} currency={currency} />}
-            </span>
-            <span className="shrink-0 tabular-nums">{formatMoney(c.cents, currency)}</span>
-          </li>
-        ))}
-      </ul>
+      {review.money.current.earnedCents > 0 && <MoneyLines review={review} currency={currency} />}
+      {review.categories.length > 0 && (
+        <ul className="mt-3 divide-y rounded-xl border">
+          {review.categories.map((c) => (
+            <li key={c.categoryId} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate">{c.name}</span>
+                {c.budget && <BudgetLine category={c} currency={currency} />}
+              </span>
+              <span className="shrink-0 tabular-nums">{formatMoney(c.cents, currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
+}
+
+/**
+ * What came in, went out and was left this month, then the same for last month
+ * (the same days of it while this month is going, as the tiles compare).
+ */
+function MoneyLines({ review, currency }: { review: MonthReview; currency: string }) {
+  const { current, previous } = review.money;
+  const money = (cents: number) => formatMoney(cents, currency);
+  const lastMonth = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${shiftMonth(review.month, -1)}-01T00:00:00Z`),
+  );
+  const inProgress = review.isCurrentMonth && review.daysElapsed < review.daysInMonth;
+  return (
+    <div className="mt-2 text-sm">
+      <p>
+        Earned {money(current.earnedCents)} · Spent {money(current.spentCents)} ·{" "}
+        {current.savedCents >= 0
+          ? `Saved ${money(current.savedCents)} (${percent(current)} of income)`
+          : `${money(-current.savedCents)} more than you earned`}
+      </p>
+      {previous.earnedCents > 0 && (
+        <p className="text-muted-foreground">
+          {inProgress ? `By this point in ${lastMonth}` : lastMonth}:{" "}
+          {previous.savedCents >= 0
+            ? `saved ${money(previous.savedCents)} (${percent(previous)})`
+            : `spent ${money(-previous.savedCents)} more than came in`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The share of income saved, as a whole percentage: "28%". */
+function percent(period: MoneyPeriod): string {
+  return `${Math.round((period.savedShare ?? 0) * 100)}%`;
 }
 
 function BudgetLine({ category, currency }: { category: MonthCategory; currency: string }) {
