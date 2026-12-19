@@ -10,7 +10,7 @@ export function Hero() {
         <div>
           <p className="font-hand text-2xl text-primary">a notebook for getting 1% better</p>
           <h1 className="mt-3 text-5xl leading-[1.05] font-semibold tracking-tight text-balance md:text-7xl">
-            Small daily steps, <em className="font-medium text-primary">compounding</em> growth.
+            Small daily steps, <em className="font-heading-italic font-medium text-primary">compounding</em> growth.
           </h1>
           <p className="mt-6 max-w-lg text-lg text-muted-foreground">
             Build habits, learn something every day, and finish the goals you start, one small step at a

@@ -15,14 +15,25 @@ const instrument = Instrument_Sans({
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
-  style: ["normal", "italic"],
   axes: ["opsz", "SOFT"],
 });
 
-// Handwriting, for sticky-note titles only.
+// Its italic, for one word on the landing page (`font-heading-italic`). Not
+// preloaded, so no other page downloads it (146 KiB).
+const frauncesItalic = Fraunces({
+  variable: "--font-fraunces-italic",
+  subsets: ["latin"],
+  style: "italic",
+  axes: ["opsz", "SOFT"],
+  preload: false,
+});
+
+// Handwriting: sticky notes, Today's date and the landing page. Not preloaded,
+// so pages without it never download it (73 KiB).
 const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -46,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${instrument.variable} ${fraunces.variable} ${caveat.variable} h-full antialiased`}
+      className={`${instrument.variable} ${fraunces.variable} ${frauncesItalic.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

@@ -390,6 +390,9 @@ Rules:
   pull Zod (about 33 KiB) into the page. Pages that validate in the browser (onboarding, new goal, new track, habits)
   still load Zod.
 - Sentry loads after the page (see Error tracking), about 80 KiB kept out of every page's first download.
+- Fonts (app/layout.tsx): only Instrument Sans and Fraunces are preloaded (147 KiB). Caveat (`font-hand`) and Fraunces italic
+  (`font-heading-italic`, one word on the landing page) are `preload: false`, so pages that don't use them never download
+  them (219 KiB). A new font, or a new weight or style, is `preload: false` unless most pages show it.
 
 ## Database and deploy safety
 - `.env.local` points BOTH DATABASE_URL and DATABASE_URL_UNPOOLED at the Neon `dev`
