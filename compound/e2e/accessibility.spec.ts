@@ -127,6 +127,9 @@ test("menus and confirmations work from the keyboard and pass the scan", async (
   await form.getByRole("button", { name: "Food", exact: true }).press("Enter");
   await form.getByRole("button", { name: "Add expense" }).press("Enter");
   await expect(form.getByRole("status")).toContainText("Saved ₱150.00 · Food");
+  // The save refreshes the page, which swaps its <title> for a new one; the "Saved" message can show before that
+  // arrives, and a scan in between finds no title. Let the refresh finish first.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Edit Food ₱150.00" }).first().press("Enter");
   await expect(page.getByRole("button", { name: "Save" }).first()).toBeVisible();
   await expectAccessible(page, "transaction edit form, open");
