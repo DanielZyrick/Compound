@@ -4,6 +4,7 @@ import {
   firstMonth,
   monthCardFor,
   monthGoals,
+  moneyPeriod,
   reviewMonth,
   reviewMonthFor,
   sameDayLastMonth,
@@ -265,5 +266,66 @@ describe("monthGoals", () => {
     const review = reviewMonth(input({ goals: [goal({ milestones: [{ title: "Plan", weight: 1, steps: steps("2026-12-03", null) }] })] }));
     expect(review.goals).toHaveLength(1);
     expect(reviewMonth(input()).goals).toEqual([]);
+  });
+});
+
+describe("moneyPeriod", () => {
+  const expense = (occurredOn: string, amountCents: number) => ({ occurredOn, amountCents });
+
+  it("adds up what came in and went out between two days, both counted, and the share saved", () => {
+    const money = moneyPeriod(
+      [expense("2026-11-01", 1_000_00), expense("2026-11-30", 2_260_00), expense("2026-12-01", 5_000_00)],
+      [{ occurredOn: "2026-11-15", amountCents: 4_500_00 }, { occurredOn: "2026-10-31", amountCents: 9_999_00 }],
+      "2026-11-01",
+      "2026-11-30",
+    );
+    expect(money).toEqual({ earnedCents: 4_500_00, spentCents: 3_260_00, savedCents: 1_240_00, savedShare: 1_240_00 / 4_500_00 });
+  });
+
+  it("goes below zero when more went out than came in", () => {
+    const money = moneyPeriod([expense("2026-11-03", 3_210_00)], [{ occurredOn: "2026-11-01", amountCents: 3_000_00 }], "2026-11-01", "2026-11-30");
+    expect(money.savedCents).toBe(-210_00);
+    expect(money.savedShare).toBeCloseTo(-0.07);
+  });
+
+  it("has no share with nothing earned", () => {
+    expect(moneyPeriod([expense("2026-11-03", 500_00)], [], "2026-11-01", "2026-11-30")).toEqual({
+      earnedCents: 0,
+      spentCents: 500_00,
+      savedCents: -500_00,
+      savedShare: null,
+    });
+  });
+});
+
+describe("reviewMonth money", () => {
+  const expense = (occurredOn: string, amountCents: number) => ({ categoryId: "food", categoryName: "Food", occurredOn, amountCents });
+
+  it("compares a month in progress with the same days of last month", () => {
+    const review = reviewMonth(
+      input({
+        // Today is Dec 17: last month counts up to Nov 17.
+        expenses: [expense("2026-12-05", 1_000_00), expense("2026-11-10", 800_00), expense("2026-11-20", 700_00)],
+        income: [
+          { occurredOn: "2026-12-01", amountCents: 3_000_00 },
+          { occurredOn: "2026-11-01", amountCents: 2_000_00 },
+          { occurredOn: "2026-11-25", amountCents: 9_000_00 }, // after Nov 17: not compared
+        ],
+      }),
+    );
+    expect(review.money.current).toMatchObject({ earnedCents: 3_000_00, spentCents: 1_000_00, savedCents: 2_000_00 });
+    expect(review.money.previous).toMatchObject({ earnedCents: 2_000_00, spentCents: 800_00, savedCents: 1_200_00 });
+  });
+
+  it("compares a finished month with the whole month before", () => {
+    const review = reviewMonth(
+      input({
+        month: "2026-11",
+        expenses: [expense("2026-10-31", 400_00)],
+        income: [{ occurredOn: "2026-10-28", amountCents: 1_000_00 }],
+      }),
+    );
+    expect(review.money.previous).toMatchObject({ earnedCents: 1_000_00, spentCents: 400_00, savedShare: 0.6 });
+    expect(review.money.current).toEqual({ earnedCents: 0, spentCents: 0, savedCents: 0, savedShare: null });
   });
 });

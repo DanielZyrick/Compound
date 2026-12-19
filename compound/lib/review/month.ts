@@ -52,7 +52,20 @@ export type MonthGoal = {
   status: Exclude<GoalStatusLevel, "completed"> | null;
 };
 
-export type MonthInput = ReviewRows & { month: Month; budgets: ReviewBudget[]; goals?: ReviewGoal[] };
+/** An income transaction, by the day it came in. */
+export type ReviewIncome = { occurredOn: CalendarDate; amountCents: number };
+
+/** Money in, money out and what was left, for a stretch of days. All in whole cents. */
+export type MoneyPeriod = {
+  earnedCents: number;
+  spentCents: number;
+  /** Earned minus spent: below zero when more went out than came in. */
+  savedCents: number;
+  /** Saved as a share of what was earned (0.28 = 28%), or null with nothing earned. */
+  savedShare: number | null;
+};
+
+export type MonthInput = ReviewRows & { month: Month; budgets: ReviewBudget[]; goals?: ReviewGoal[]; income?: ReviewIncome[] };
 
 export type MonthHabit = {
   id: string;
@@ -79,6 +92,8 @@ export type MonthReview = Omit<PeriodReview, "habits" | "categories"> & {
   previousEnd: CalendarDate;
   habits: MonthHabit[];
   goals: MonthGoal[];
+  /** This month (up to today while it's going) and the same stretch of last month, as the tiles compare them. */
+  money: { current: MoneyPeriod; previous: MoneyPeriod };
   /** Spending by category, biggest first, with each budget; budgeted categories with nothing spent too. */
   categories: MonthCategory[];
   sentence: string;
@@ -123,9 +138,32 @@ export function reviewMonth(input: MonthInput): MonthReview {
     .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
 
   const goals = monthGoals(input.goals ?? [], month, today);
-  const review = { ...period, month, isCurrentMonth, daysElapsed, daysInMonth, previousEnd, habits, goals, categories };
+  const income = input.income ?? [];
+  const money = {
+    current: moneyPeriod(input.expenses, income, start, end),
+    previous: moneyPeriod(input.expenses, income, `${shiftMonth(month, -1)}-01`, previousEnd),
+  };
+  const review = { ...period, month, isCurrentMonth, daysElapsed, daysInMonth, previousEnd, habits, goals, money, categories };
   const sentence = periodSentence({ ...review, unit: "month", isCurrent: isCurrentMonth, length: daysInMonth });
   return { ...review, sentence };
+}
+
+/**
+ * What came in, what went out and what was left between two days (both
+ * counted). Income put toward a goal's savings still counts: it came in.
+ */
+export function moneyPeriod(
+  expenses: { occurredOn: CalendarDate; amountCents: number }[],
+  income: ReviewIncome[],
+  from: CalendarDate,
+  to: CalendarDate,
+): MoneyPeriod {
+  const sum = (rows: { occurredOn: CalendarDate; amountCents: number }[]) =>
+    rows.filter((r) => r.occurredOn >= from && r.occurredOn <= to).reduce((total, r) => total + r.amountCents, 0);
+  const earnedCents = sum(income);
+  const spentCents = sum(expenses);
+  const savedCents = earnedCents - spentCents;
+  return { earnedCents, spentCents, savedCents, savedShare: earnedCents > 0 ? savedCents / earnedCents : null };
 }
 
 /**
