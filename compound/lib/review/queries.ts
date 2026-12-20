@@ -107,7 +107,8 @@ export async function getYearReview(user: User, yearParam: unknown) {
     loadIncome(user.id, from, to),
   ]);
   const review = reviewYear({ ...rows, year, goals: goals.map((g) => ({ ...g, status: g.schedule.status })), income });
-  return { review, today, earliest: firstYear(today, firstDay) };
+  // The first month there is: months before it show as "Before you started".
+  return { review, today, earliest: firstYear(today, firstDay), firstMonth: firstMonth(today, firstDay) };
 }
 
 /** Income between two days, by the day it came in. */

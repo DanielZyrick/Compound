@@ -44,6 +44,7 @@ test("public pages and every main page pass an accessibility scan", async ({ pag
     "/progress",
     "/review",
     "/review/month",
+    "/review/year",
     "/profile",
     "/schedule",
     "/settings",

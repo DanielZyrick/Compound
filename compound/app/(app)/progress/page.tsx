@@ -20,9 +20,14 @@ export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
           <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
           <p className="mt-1 text-muted-foreground">Small steps, added up.</p>
         </div>
-        <Link href="/review" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          Week in review
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/review" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Week in review
+          </Link>
+          <Link href="/review/year" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Year in review
+          </Link>
+        </div>
       </header>
 
       <Suspense fallback={<div aria-hidden className="mt-8 h-96 animate-pulse rounded-2xl bg-muted" />}>

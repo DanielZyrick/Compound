@@ -193,6 +193,18 @@ Rules:
   the month to its last week, or this week). On the 1st, Today's review card is last month's instead of the week's
   (`monthCardFor`, same frame in app/(app)/today/week-review-card.tsx; drawn at once as the month's card, then the week's
   or none for someone who started this month, as the reminder does). In Ctrl+K's pages. `e2e/review-month.spec.ts`.
+- /review/year — Year in review (`?year=YYYY`, kept between the first year and this one; with no value it opens this year,
+  or last year from January 1 to 7: `reviewYearFor`, `LOOK_BACK_DAYS`). Summed up, not listed: the sentence (`periodSentence`
+  with "year"), tiles against the same days of last year (`sameDayLastYear`; a finished year against the whole year before),
+  "Month by month" (days showed up per month as a bar, each linking to its month; "Before you started" before the first
+  month, "Still to come" after today; `bestMonth`, the earlier on a tie, once two months have any), each habit's year ("290
+  of 320 due days (91%)", or weeks met for a weekly target; archived ones marked), Goals (`goalsBetween`, the month's
+  `monthGoals` for any range; today's status on this year only; the month's MonthGoals component), what got done as counts
+  (`YearDone`: steps per goal, lessons per track, to-dos, touchpoints and people, mistakes fixed and learned), and money: the
+  shared `MoneyLines` (app/(app)/review/money-lines.tsx, also the month's) and the top 5 categories (`YEAR_TOP_CATEGORIES`)
+  with their share, linking to /money/year. Pure logic in lib/review/year.ts (`reviewYear` on `reviewPeriod`), loaded by
+  `getYearReview` (this year and last in `loadReviewRows`, goals, income via the shared `loadIncome`). Linked from Month in
+  review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`.
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js

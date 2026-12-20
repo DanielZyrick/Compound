@@ -7,9 +7,10 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/amount";
 import { formatMonth, monthOf, monthRange, shiftMonth } from "@/lib/money/summary";
 import { getMonthReview } from "@/lib/review/queries";
-import type { MonthCategory, MonthReview, MoneyPeriod } from "@/lib/review/month";
+import type { MonthCategory, MonthReview } from "@/lib/review/month";
 import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "../done-list";
+import { MoneyLines } from "../money-lines";
 import { StatTiles } from "../summary";
 import { MonthGoals } from "./month-goals";
 import { MonthHabits } from "./month-habits";
@@ -45,6 +46,10 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
             {" · "}
             <Link href={`/review?week=${week}`} className={inlineLink}>
               Week in review
+            </Link>
+            {" · "}
+            <Link href={`/review/year?year=${review.month.slice(0, 4)}`} className={inlineLink}>
+              Year in review
             </Link>
           </p>
         </div>
@@ -139,7 +144,7 @@ function Spending({ review, currency }: { review: MonthReview; currency: string 
           Open Money
         </Link>
       </div>
-      {review.money.current.earnedCents > 0 && <MoneyLines review={review} currency={currency} />}
+      {review.money.current.earnedCents > 0 && <MoneyLines money={review.money} previousLabel={previousLabel(review)} currency={currency} />}
       {review.categories.length > 0 && (
         <ul className="mt-3 divide-y rounded-xl border">
           {review.categories.map((c) => (
@@ -157,40 +162,12 @@ function Spending({ review, currency }: { review: MonthReview; currency: string 
   );
 }
 
-/**
- * What came in, went out and was left this month, then the same for last month
- * (the same days of it while this month is going, as the tiles compare).
- */
-function MoneyLines({ review, currency }: { review: MonthReview; currency: string }) {
-  const { current, previous } = review.money;
-  const money = (cents: number) => formatMoney(cents, currency);
+/** Last month's name, or "By this point in October" while this month is going (as the tiles compare). */
+function previousLabel(review: MonthReview): string {
   const lastMonth = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
     new Date(`${shiftMonth(review.month, -1)}-01T00:00:00Z`),
   );
-  const inProgress = review.isCurrentMonth && review.daysElapsed < review.daysInMonth;
-  return (
-    <div className="mt-2 text-sm">
-      <p>
-        Earned {money(current.earnedCents)} · Spent {money(current.spentCents)} ·{" "}
-        {current.savedCents >= 0
-          ? `Saved ${money(current.savedCents)} (${percent(current)} of income)`
-          : `${money(-current.savedCents)} more than you earned`}
-      </p>
-      {previous.earnedCents > 0 && (
-        <p className="text-muted-foreground">
-          {inProgress ? `By this point in ${lastMonth}` : lastMonth}:{" "}
-          {previous.savedCents >= 0
-            ? `saved ${money(previous.savedCents)} (${percent(previous)})`
-            : `spent ${money(-previous.savedCents)} more than came in`}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** The share of income saved, as a whole percentage: "28%". */
-function percent(period: MoneyPeriod): string {
-  return `${Math.round((period.savedShare ?? 0) * 100)}%`;
+  return review.isCurrentMonth && review.daysElapsed < review.daysInMonth ? `By this point in ${lastMonth}` : lastMonth;
 }
 
 function BudgetLine({ category, currency }: { category: MonthCategory; currency: string }) {
