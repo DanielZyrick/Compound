@@ -50,6 +50,8 @@ export type ReviewExpense = { categoryId: string; categoryName: string; amountCe
 /** Everything a review is worked out from. Rows may cover more than the period and the one before it; the rest is ignored. */
 export type ReviewRows = {
   today: CalendarDate;
+  /** The user's first day (lib/review/queries.ts firstDayOf): days before it aren't counted as days not shown up. */
+  firstDay?: CalendarDate;
   habits: ReviewHabit[];
   lessons: ReviewLesson[];
   steps: ReviewStep[];
@@ -79,9 +81,11 @@ export type WeekReview = {
   monday: CalendarDate;
   /** Days of the week that have started: 7 for a past week, 1 to 7 for this one. */
   daysElapsed: number;
+  /** Of those, the days on or after the user's first day: what "X of Y days" counts. */
+  daysCounted: number;
   isCurrentWeek: boolean;
-  /** Each day, Monday first: whether the user did anything that day. */
-  days: { date: CalendarDate; active: boolean; future: boolean }[];
+  /** Each day, Monday first: whether the user did anything that day; `before`: before the user's first day. */
+  days: { date: CalendarDate; active: boolean; future: boolean; before: boolean }[];
   activeDays: number;
   /** This week so far, and the same days of the week before, for a fair comparison. */
   totals: Totals;
@@ -187,7 +191,7 @@ export type ReviewPeriod = {
 };
 
 /** What every review shows, whatever its length. */
-export type PeriodReview = Pick<WeekReview, "days" | "activeDays" | "totals" | "previous" | "done" | "categories"> & {
+export type PeriodReview = Pick<WeekReview, "days" | "activeDays" | "daysCounted" | "totals" | "previous" | "done" | "categories"> & {
   /** Habits that existed at some point in the period, as given. */
   habits: ReviewHabit[];
 };
@@ -200,8 +204,10 @@ export function reviewPeriod(rows: ReviewRows, period: ReviewPeriod): PeriodRevi
   const active = activeDates(rows);
   const days: WeekReview["days"] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    days.push({ date, active: date <= today && active.has(date), future: date > today });
+    days.push({ date, active: date <= today && active.has(date), future: date > today, before: rows.firstDay !== undefined && date < rows.firstDay });
   }
+  // Days that have started (up to the period's end, or today), not counting those before the user's first day.
+  const daysCounted = days.filter((d) => d.date <= period.end && !d.future && !d.before).length;
 
   // Habits that existed at some point in the period: made by its last day, and
   // archived after its first, not at all, or with a check-in in it (finishing a
@@ -222,6 +228,7 @@ export function reviewPeriod(rows: ReviewRows, period: ReviewPeriod): PeriodRevi
   return {
     days,
     activeDays: days.filter((d) => d.active).length,
+    daysCounted,
     totals: totalsFor(rows, from, period.end),
     previous: totalsFor(rows, period.previousFrom, period.previousEnd),
     habits,
@@ -295,23 +302,29 @@ function listOf(parts: string[]): string {
  * One plain sentence about the week, e.g. "You showed up 5 of 7 days,
  * finished 3 goal steps and did 4 lessons." Written by code, not the AI.
  */
-export function weekSentence(review: Pick<WeekReview, "activeDays" | "daysElapsed" | "isCurrentWeek" | "totals">): string {
-  return periodSentence({ ...review, unit: "week", isCurrent: review.isCurrentWeek, length: 7 });
+export function weekSentence(
+  review: Pick<WeekReview, "activeDays" | "daysElapsed" | "isCurrentWeek" | "totals"> & Partial<Pick<WeekReview, "daysCounted">>,
+): string {
+  // Without a first day in the week, every day that has started counts.
+  return periodSentence({ ...review, daysCounted: review.daysCounted ?? review.daysElapsed, unit: "week", isCurrent: review.isCurrentWeek, length: 7 });
 }
 
 /**
  * The sentence for any period: a week, a month or a year. `length` is how many
- * days it has, so "so far" shows only while it's going.
+ * days it has, so "so far" shows only while it's going (`daysElapsed`). The
+ * days counted (`daysCounted`) leave out those before the user's first day, so a
+ * first week begun on Wednesday is "1 of 3 days", not "1 of 7".
  */
 export function periodSentence(review: {
   unit: "week" | "month" | "year";
   activeDays: number;
   daysElapsed: number;
+  daysCounted: number;
   isCurrent: boolean;
   length: number;
   totals: Totals;
 }): string {
-  const { unit, activeDays, daysElapsed, isCurrent, length, totals } = review;
+  const { unit, activeDays, daysElapsed, daysCounted, isCurrent, length, totals } = review;
   if (activeDays === 0) {
     return isCurrent
       ? `Nothing logged yet this ${unit}. One small step today gets it started.`
@@ -328,12 +341,16 @@ export function periodSentence(review: {
   ].filter((part): part is string => typeof part === "string");
 
   const soFar = isCurrent && daysElapsed < length ? " so far" : "";
+  // One day counted: today (the period's first day, or the user's), or, in a past
+  // period, the user's first day, when they joined on its last.
   const days =
-    daysElapsed === 1
-      ? "today"
-      : activeDays === daysElapsed
+    daysCounted === 1
+      ? isCurrent
+        ? "today"
+        : "on your first day"
+      : activeDays === daysCounted
         ? `every day${soFar}`
-        : `${activeDays} of ${daysElapsed} days${soFar}`;
+        : `${activeDays} of ${daysCounted} days${soFar}`;
   return `You showed up ${days}${highlights.length > 0 ? `, ${listOf(highlights.slice(0, 2))}` : ""}.`;
 }
 

@@ -173,6 +173,11 @@ Rules:
   and how often the next due day after a miss was done (3+ misses). Each shows only past its threshold; none: "Patterns show up
   after a few weeks of check-ins."
 - /review — Week in review (`?week=YYYY-MM-DD`, Monday to Sunday, kept between the first week and this one; with no value it opens this week, or last week on a Monday). A sentence written by code (no AI), days showed up (habits, lessons, goal steps, to-dos, touchpoints, practice answers; spending doesn't count), mistakes fixed in practice and mistakes learned (right on a check-back: `checkBackIds` in lib/mistakes/queries.ts) in what got done, "Mistakes to review" per track on this week and last, tiles compared with the same days of the week before, habit squares, what got done, spending by category, and "Coming up" (next 7 days) on this week and last. Pure logic in lib/review/week.ts; one load of two weeks in lib/review/queries.ts. On Sundays (this week) and Mondays (last week) Today shows the sentence in its own Suspense with a link (`reviewCardFor`, app/(app)/today/week-review-card.tsx)
+- First days: every review counts from the user's first day (`firstDay` in ReviewRows, from `firstDayOf`: sign-up, or the
+  oldest habit for the demo). `reviewPeriod` marks earlier days `before` and counts `daysCounted` (days started, on or after
+  the first day), which the sentence uses ("You showed up today", "1 of 3 days", "on your first day" for a past period
+  joined on its last day) and the year's month rows; `daysElapsed` still decides "so far" and what's compared. The week's
+  dots and the month's calendar draw those days quietly ("before you started").
 - /review/month — Month in review (`?month=YYYY-MM`, kept between the first month and this one; with no value it opens this
   month, or last month on the 1st: `reviewMonthFor`). The week's pieces for a calendar month: the sentence (`periodSentence`),
   a Monday-first calendar of days showed up, tiles against the same days of last month (`sameDayLastMonth`; a finished month

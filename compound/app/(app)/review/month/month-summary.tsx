@@ -23,7 +23,15 @@ export function MonthSummary({ review, today }: { review: MonthReview; today: st
         <ol aria-label="Days you showed up" className="mt-1.5 grid grid-cols-7 gap-1.5">
           {review.days.map((day, i) => {
             const isToday = day.date === today;
-            const label = day.active ? "showed up" : day.future ? "still to come" : isToday ? "today, nothing yet" : "nothing logged";
+            const label = day.active
+              ? "showed up"
+              : day.future
+                ? "still to come"
+                : isToday
+                  ? "today, nothing yet"
+                  : day.before
+                    ? "before you started"
+                    : "nothing logged";
             return (
               <li
                 key={day.date}
@@ -37,7 +45,9 @@ export function MonthSummary({ review, today }: { review: MonthReview; today: st
                       ? "border-2 border-dashed border-primary font-semibold"
                       : day.future
                         ? "border border-dashed border-muted-foreground/40 text-muted-foreground"
-                        : "border-2 border-border bg-background text-muted-foreground",
+                        : day.before
+                          ? "text-muted-foreground"
+                          : "border-2 border-border bg-background text-muted-foreground",
                 )}
               >
                 <span aria-hidden>{Number(day.date.slice(8))}</span>

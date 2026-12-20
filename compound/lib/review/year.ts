@@ -17,6 +17,8 @@ export type YearMonth = {
   activeDays: number;
   /** Days of the month that have started: 0 for a month still to come. */
   daysElapsed: number;
+  /** Of those, the days on or after the user's first day: what "X of Y days" counts. */
+  daysCounted: number;
   daysInMonth: number;
 };
 
@@ -54,6 +56,8 @@ export type YearReview = {
   isCurrentYear: boolean;
   /** Days of the year that have started: all of them for a past year. */
   daysElapsed: number;
+  /** Of those, the days on or after the user's first day. */
+  daysCounted: number;
   daysInYear: number;
   /** The last day of last year the totals are compared up to. */
   previousEnd: CalendarDate;
@@ -101,6 +105,7 @@ export function reviewYear(input: YearInput): YearReview {
       month,
       activeDays: days.filter((d) => d.active).length,
       daysElapsed: days.filter((d) => !d.future).length,
+      daysCounted: days.filter((d) => !d.future && !d.before).length,
       daysInMonth: days.length,
     };
   });
@@ -129,6 +134,7 @@ export function reviewYear(input: YearInput): YearReview {
     year,
     isCurrentYear,
     daysElapsed: elapsedDays,
+    daysCounted: period.daysCounted,
     daysInYear,
     previousEnd,
     activeDays: period.activeDays,

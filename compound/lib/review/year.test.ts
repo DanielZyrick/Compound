@@ -66,9 +66,9 @@ describe("reviewYear", () => {
       }),
     );
     expect(review.months).toHaveLength(12);
-    expect(review.months[0]).toEqual({ month: "2026-01", activeDays: 5, daysElapsed: 31, daysInMonth: 31 });
-    expect(review.months[2]).toEqual({ month: "2026-03", activeDays: 2, daysElapsed: 15, daysInMonth: 31 });
-    expect(review.months[3]).toEqual({ month: "2026-04", activeDays: 0, daysElapsed: 0, daysInMonth: 30 });
+    expect(review.months[0]).toEqual({ month: "2026-01", activeDays: 5, daysElapsed: 31, daysCounted: 31, daysInMonth: 31 });
+    expect(review.months[2]).toEqual({ month: "2026-03", activeDays: 2, daysElapsed: 15, daysCounted: 15, daysInMonth: 31 });
+    expect(review.months[3]).toEqual({ month: "2026-04", activeDays: 0, daysElapsed: 0, daysCounted: 0, daysInMonth: 30 });
     expect(review.bestMonth?.month).toBe("2026-01"); // a tie with February goes to the earlier month
   });
 
@@ -229,5 +229,22 @@ describe("yearCardFor", () => {
     expect(yearCardFor("2027-01-08")).toBeNull();
     expect(yearCardFor("2026-12-31")).toBeNull();
     expect(yearCardFor("2027-02-01")).toBeNull();
+  });
+});
+
+describe("reviewYear for someone who started during the year", () => {
+  it("counts days from their first day, in the sentence and in that month", () => {
+    const review = reviewYear(
+      input({ firstDay: "2026-12-10", habits: [habit({ createdOn: "2026-12-10", checkins: days(10, 12, "2026-12") })] }),
+    );
+    expect(review).toMatchObject({ daysElapsed: 351, daysCounted: 8 }); // Dec 10-17
+    expect(review.sentence).toBe("You showed up 3 of 8 days so far, checked in 3 times.");
+    expect(review.months[11]).toMatchObject({ daysElapsed: 17, daysCounted: 8 });
+    expect(review.months[10]).toMatchObject({ daysElapsed: 30, daysCounted: 0 });
+  });
+
+  it("says today on their first day", () => {
+    const review = reviewYear(input({ firstDay: "2026-12-17", habits: [habit({ createdOn: "2026-12-17", checkins: ["2026-12-17"] })] }));
+    expect(review.sentence).toBe("You showed up today, checked in 1 time.");
   });
 });

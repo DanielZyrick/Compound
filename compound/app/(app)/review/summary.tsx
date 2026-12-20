@@ -13,7 +13,15 @@ export function ShowedUp({ review }: { review: WeekReview }) {
       <ol className="mt-5 flex gap-2 sm:gap-3">
         {review.days.map((day, i) => {
           const isToday = review.isCurrentWeek && i === review.daysElapsed - 1;
-          const label = day.active ? "showed up" : day.future ? "still to come" : isToday ? "today, nothing yet" : "nothing logged";
+          const label = day.active
+            ? "showed up"
+            : day.future
+              ? "still to come"
+              : isToday
+                ? "today, nothing yet"
+                : day.before
+                  ? "before you started"
+                  : "nothing logged";
           return (
             <li key={day.date} className="flex flex-col items-center gap-1.5" title={`${formatLongDate(day.date)}: ${label}`}>
               <span
@@ -26,7 +34,9 @@ export function ShowedUp({ review }: { review: WeekReview }) {
                       ? "border-2 border-dashed border-primary"
                       : day.future
                         ? "border border-dashed border-muted-foreground/40"
-                        : "border-2 border-border bg-background",
+                        : day.before
+                          ? "bg-muted"
+                          : "border-2 border-border bg-background",
                 )}
               />
               <span aria-hidden className={cn("text-xs text-muted-foreground", isToday && "font-semibold text-foreground")}>

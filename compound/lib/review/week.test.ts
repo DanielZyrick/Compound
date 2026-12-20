@@ -401,3 +401,27 @@ describe("upcoming", () => {
     expect(upcoming(items, "2026-11-19").map((i) => i.title)).toEqual(["tomorrow", "in a week"]);
   });
 });
+
+describe("reviewWeek for someone who started during the week", () => {
+  it("counts days from their first day, and marks the days before it", () => {
+    const review = reviewWeek(
+      input({ today: "2026-11-20", firstDay: "2026-11-18", habits: [habit({ createdOn: "2026-11-18", checkins: ["2026-11-18"] })] }),
+    );
+    expect(review).toMatchObject({ daysElapsed: 5, daysCounted: 3 }); // Wed to Fri
+    expect(review.days.map((d) => d.before)).toEqual([true, true, false, false, false, false, false]);
+    expect(review.sentence).toBe("You showed up 1 of 3 days so far, checked in 1 time.");
+  });
+
+  it("says today on their first day, and on your first day once that week is over", () => {
+    const first = { firstDay: "2026-11-22", habits: [habit({ createdOn: "2026-11-22", checkins: ["2026-11-22"] })] };
+    expect(reviewWeek(input({ ...first, today: "2026-11-22" })).sentence).toBe("You showed up today, checked in 1 time.");
+    expect(reviewWeek(input({ ...first, today: "2026-11-25" })).sentence).toBe("You showed up on your first day, checked in 1 time.");
+  });
+
+  it("changes nothing for someone who started before the week", () => {
+    const review = reviewWeek(input({ today: "2026-11-20", firstDay: "2026-10-01", habits: [habit({ checkins: ["2026-11-18"] })] }));
+    expect(review).toMatchObject({ daysElapsed: 5, daysCounted: 5 });
+    expect(review.days.every((d) => !d.before)).toBe(true);
+    expect(review.sentence).toBe("You showed up 1 of 5 days so far, checked in 1 time.");
+  });
+});

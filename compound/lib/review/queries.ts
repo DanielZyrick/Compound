@@ -40,7 +40,7 @@ export async function getWeekReview(user: User, weekParam: unknown, { withUpcomi
     recent ? getUpcoming(user.id, today) : Promise.resolve([]),
     recent ? getMistakeCounts(user) : Promise.resolve([]),
   ]);
-  const review = reviewWeek({ ...rows, monday });
+  const review = reviewWeek({ ...rows, firstDay, monday });
 
   return {
     review,
@@ -80,6 +80,7 @@ export async function getMonthReview(user: User, monthParam: unknown) {
   ]);
   const review = reviewMonth({
     ...rows,
+    firstDay,
     month,
     budgets: budgets.map((b) => ({ categoryId: b.id, name: b.name, budgetCents: b.monthly_budget_cents! })),
     goals: goals.map((g) => ({ ...g, status: g.schedule.status })),
@@ -106,7 +107,7 @@ export async function getYearReview(user: User, yearParam: unknown) {
     getGoals(user.id, today),
     loadIncome(user.id, from, to),
   ]);
-  const review = reviewYear({ ...rows, year, goals: goals.map((g) => ({ ...g, status: g.schedule.status })), income });
+  const review = reviewYear({ ...rows, firstDay, year, goals: goals.map((g) => ({ ...g, status: g.schedule.status })), income });
   // The first month there is: months before it show as "Before you started".
   return { review, today, earliest: firstYear(today, firstDay), firstMonth: firstMonth(today, firstDay) };
 }

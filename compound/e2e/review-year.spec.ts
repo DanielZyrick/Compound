@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
 import { formatShortDate, todayIn } from "../lib/dates/calendar";
 import { formatMoney } from "../lib/money/amount";
+import { monthRange } from "../lib/money/summary";
 import { reviewYearFor } from "../lib/review/year";
 import { db, open, openSearchWithKeyboard, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
@@ -130,21 +131,31 @@ test("Year in review sums up a year: months, habits, goals, what got done and th
   await expect(page).toHaveURL(/\/review\/year$/);
 });
 
-test("Year in review folds the months before you started into one row", async ({ page, context }) => {
-  await signInFreshUser(context);
+test("a new account's reviews count from its first day, and the year folds the months before it", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read" }] });
   const today = todayIn(TEST_TIMEZONE);
+  const habit = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).executeTakeFirstOrThrow();
+  await db.insertInto("habit_checkins").values({ habit_id: habit.id, date: today }).execute();
   const month = Number(today.slice(5, 7));
   const name = (m: number) => new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, m - 1, 1)));
 
-  await open(page, "/review/year");
+  // Joined today: the days before it in this week, month and year don't count as days not shown up.
+  for (const path of ["/review", "/review/month", "/review/year"]) {
+    await open(page, path);
+    await expect(page.getByRole("region", { name: "Summary" })).toContainText("You showed up today, checked in 1 time.");
+  }
+
   const rows = page.getByRole("list", { name: "Days you showed up, by month" }).getByRole("listitem");
+  const soFar = monthRange(today.slice(0, 7)).end === today ? "" : " so far";
   // This month and the rest of the year, after one row for the months before it (none in January).
   if (month === 1) {
     await expect(rows).toHaveCount(12);
     await expect(page.getByText("Before you started")).toHaveCount(0);
+    await expect(rows.first()).toContainText(`1 of 1 day${soFar}`);
     return;
   }
   await expect(rows).toHaveCount(1 + 13 - month);
   await expect(rows.first()).toHaveText(`${month === 2 ? "January" : `January to ${name(month - 1)}`}Before you started`);
   await expect(rows.nth(1)).toContainText(name(month));
+  await expect(rows.nth(1)).toContainText(`1 of 1 day${soFar}`);
 });

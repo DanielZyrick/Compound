@@ -329,3 +329,16 @@ describe("reviewMonth money", () => {
     expect(review.money.current).toEqual({ earnedCents: 0, spentCents: 0, savedCents: 0, savedShare: null });
   });
 });
+
+describe("reviewMonth for someone who started during the month", () => {
+  it("counts days from their first day, and says so far only while the month is going", () => {
+    const first = { firstDay: "2026-12-10", habits: [habit({ createdOn: "2026-12-10", checkins: days(10, 14) })] };
+    const going = reviewMonth(input(first));
+    expect(going).toMatchObject({ daysElapsed: 17, daysCounted: 8, previousEnd: "2026-11-17" }); // the comparison is unchanged
+    expect(going.days.filter((d) => d.before)).toHaveLength(9);
+    expect(going.sentence).toBe("You showed up 5 of 8 days so far, checked in 5 times.");
+    const over = reviewMonth(input({ ...first, today: "2027-01-05" }));
+    expect(over).toMatchObject({ daysCounted: 22 });
+    expect(over.sentence).toBe("You showed up 5 of 22 days, checked in 5 times.");
+  });
+});

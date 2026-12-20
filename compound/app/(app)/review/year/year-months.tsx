@@ -62,7 +62,10 @@ export function YearMonths({ review, firstMonth }: { review: YearReview; firstMo
   );
 }
 
-/** "18 of 30 days", or "12 of 17 days so far" for the month that's going. */
+/**
+ * "18 of 30 days", or "12 of 17 days so far" for the month that's going. In the
+ * user's first month it counts from their first day.
+ */
 function countLine(m: YearMonth): string {
-  return `${m.activeDays} of ${m.daysElapsed} days${m.daysElapsed < m.daysInMonth ? " so far" : ""}`;
+  return `${m.activeDays} of ${m.daysCounted} ${m.daysCounted === 1 ? "day" : "days"}${m.daysElapsed < m.daysInMonth ? " so far" : ""}`;
 }
