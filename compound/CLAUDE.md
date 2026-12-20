@@ -217,7 +217,9 @@ Rules:
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js
   "demo" Credentials provider (auth.ts) creates a brand-new demo user per click (lib/demo/create.ts) filled with
-  three weeks of sample data (lib/demo/data.ts, pure and tested), in the browser's timezone. Demo users never call
+  twelve weeks of sample data (`DEMO_HISTORY_DAYS`, the window Your patterns looks at; lib/demo/data.ts, pure and tested:
+  Read skips most Saturdays, the gym falls short some weeks, a finished "Run my first 5K" goal, three months of money), in
+  the browser's timezone. Each habit starts on its own day (`startedDaysAgo`: the track's habit with the track). Demo users never call
   the AI (runAiTask) or Google (lib/calendar); old demos (24 h) are deleted whenever a demo starts, at most 50 start
   per hour (?error=CredentialsSignin&code=demo_busy), and a strip at the bottom of every page (components/demo-banner.tsx) offers "Sign in to start your
   own", which deletes the demo account at once.

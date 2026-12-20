@@ -1,12 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { sql } from "kysely";
+import { sql, type Transaction } from "kysely";
 import { todayIn } from "@/lib/dates/calendar";
 import { isValidTimezone } from "@/lib/dates/timezone";
 import { db } from "@/lib/db";
-import type { CalendarDate } from "@/lib/db/types";
+import type { CalendarDate, Database } from "@/lib/db/types";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
-import { DEMO_HOURLY_CAP, DEMO_LIFETIME_HOURS, demoData } from "./data";
+import { DEMO_HOURLY_CAP, DEMO_LIFETIME_HOURS, demoData, type DemoData } from "./data";
 
 // "Try the demo": creates a throwaway account filled with sample data. Called
 // by the demo sign-in provider in auth.ts. Demo users never call the AI or
@@ -78,14 +78,16 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
       })
       .execute();
 
-    // Habits, created three weeks ago so their history counts.
+    // Habits, each made on the day its history starts (the track's habit with the track).
     const habitRows = await trx
       .insertInto("habits")
       .values(data.habits.map((h) => ({ user_id: userId, name: h.name, schedule: h.schedule, weekly_target: h.weeklyTarget })))
       .returning(["id", "name"])
       .execute();
     const habitId = (name: string) => habitRows.find((h) => h.name === name)!.id;
-    await sql`update habits set created_at = now() - interval '21 days' where user_id = ${userId}`.execute(trx);
+    for (const h of data.habits) {
+      await sql`update habits set created_at = now() - make_interval(days => ${h.startedDaysAgo}) where id = ${habitId(h.name)}`.execute(trx);
+    }
     await trx
       .insertInto("habit_checkins")
       .values(
@@ -221,51 +223,13 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
       })
       .execute();
 
-    // The goal, its milestones and steps.
-    const g = data.goal;
-    const goal = await trx
-      .insertInto("goals")
-      .values({
-        user_id: userId,
-        title: g.title,
-        why: g.why,
-        details: g.details,
-        start_date: g.startDate,
-        deadline: g.deadline,
-        buffer_days: g.bufferDays,
-        plan_source: "demo",
-        guide: JSON.stringify(g.guide),
-        target_cents: g.targetCents,
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const milestones = await trx
-      .insertInto("goal_milestones")
-      .values(
-        g.milestones.map((m) => ({
-          goal_id: goal.id,
-          position: m.position,
-          title: m.title,
-          description: m.description,
-          weight: m.weight,
-          planned_due: m.plannedDue,
-        })),
-      )
-      .returning(["id", "position"])
-      .execute();
-    await trx
-      .insertInto("goal_steps")
-      .values(
-        g.milestones.flatMap((m) =>
-          m.steps.map((s) => ({
-            milestone_id: milestones.find((row) => row.position === m.position)!.id,
-            position: s.position,
-            title: s.title,
-            done_on: s.doneOn,
-          })),
-        ),
-      )
-      .execute();
+    // The goals: the one under way, and one finished earlier.
+    const goalId = await saveGoal(trx, userId, data.goal, {
+      guide: JSON.stringify(data.goal.guide),
+      targetCents: data.goal.targetCents,
+      finishedOn: null,
+    });
+    await saveGoal(trx, userId, data.finishedGoal, { guide: null, targetCents: null, finishedOn: data.finishedGoal.finishedOn });
 
     // Money: the default categories (three with a budget), then the entries.
     const categories = await trx
@@ -312,7 +276,7 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
           category_id: categoryId(t.kind, t.category),
           note: t.note,
           occurred_on: t.occurredOn,
-          goal_id: t.toGoal ? goal.id : null,
+          goal_id: t.toGoal ? goalId : null,
           recurring_id: t.recurring ? ruleId.get(t.recurring)! : null,
         })),
       )
@@ -345,7 +309,7 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
           email: c.email,
           notes: c.notes,
           follow_up_on: c.followUpOn,
-          goal_id: c.linkedToGoal ? goal.id : null,
+          goal_id: c.linkedToGoal ? goalId : null,
         })),
       )
       .returning(["id", "name"])
@@ -371,4 +335,60 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
 
     return { id: userId, email: user.email, name: data.user.name };
   });
+}
+
+type DemoGoal = Pick<DemoData["goal"], "title" | "why" | "details" | "startDate" | "deadline" | "bufferDays" | "milestones">;
+
+/** Saves a demo goal with its milestones and steps; a finished one is marked completed on its last step's day. */
+async function saveGoal(
+  trx: Transaction<Database>,
+  userId: string,
+  g: DemoGoal,
+  { guide, targetCents, finishedOn }: { guide: string | null; targetCents: number | null; finishedOn: CalendarDate | null },
+): Promise<string> {
+  const goal = await trx
+    .insertInto("goals")
+    .values({
+      user_id: userId,
+      title: g.title,
+      why: g.why,
+      details: g.details,
+      start_date: g.startDate,
+      deadline: g.deadline,
+      buffer_days: g.bufferDays,
+      plan_source: "demo",
+      guide,
+      target_cents: targetCents,
+      ...(finishedOn ? { status: "completed" as const, completed_at: middayOf(finishedOn) } : {}),
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const milestones = await trx
+    .insertInto("goal_milestones")
+    .values(
+      g.milestones.map((m) => ({
+        goal_id: goal.id,
+        position: m.position,
+        title: m.title,
+        description: m.description,
+        weight: m.weight,
+        planned_due: m.plannedDue,
+      })),
+    )
+    .returning(["id", "position"])
+    .execute();
+  await trx
+    .insertInto("goal_steps")
+    .values(
+      g.milestones.flatMap((m) =>
+        m.steps.map((s) => ({
+          milestone_id: milestones.find((row) => row.position === m.position)!.id,
+          position: s.position,
+          title: s.title,
+          done_on: s.doneOn,
+        })),
+      ),
+    )
+    .execute();
+  return goal.id;
 }

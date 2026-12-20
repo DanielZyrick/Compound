@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates/calendar";
 import { habitStreaks } from "@/lib/habits/streaks";
 import { goalPlanSchema } from "@/lib/goals/plan";
+import { goalRecap } from "@/lib/goals/recap";
 import { scheduleGoal } from "@/lib/goals/schedule";
 import { lessonSchema } from "@/lib/lessons/schema";
 import { collectMistakes } from "@/lib/mistakes/collect";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
+import { shiftMonth } from "@/lib/money/summary";
+import { patterns } from "@/lib/progress/patterns";
 import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
-import { demoData } from "./data";
+import { DEMO_HISTORY_DAYS, demoData } from "./data";
 
 // A few "todays", including month and year boundaries and a leap day.
 const TODAYS = ["2026-11-19", "2026-03-01", "2027-01-01", "2028-02-29"];
@@ -16,13 +19,47 @@ describe.each(TODAYS)("demoData on %s", (today) => {
   const data = demoData(today);
   const yesterday = addDays(today, -1);
 
-  it("only puts check-ins in the past three weeks, never today", () => {
+  it("only puts check-ins in each habit's history (at most 12 weeks), never today", () => {
     for (const habit of data.habits) {
+      expect(habit.startedDaysAgo).toBeLessThanOrEqual(DEMO_HISTORY_DAYS);
       for (const date of habit.checkins) {
         expect(date < today).toBe(true);
-        expect(date >= addDays(today, -21)).toBe(true);
+        expect(date >= addDays(today, -habit.startedDaysAgo)).toBe(true);
       }
     }
+  });
+
+  it("starts the track's habit with the track, so the days before it aren't misses", () => {
+    const learn = data.habits.find((h) => h.linkedToTrack)!;
+    expect(addDays(today, -learn.startedDaysAgo)).toBe(data.skillTrack.startDate);
+  });
+
+  it("has enough history for Your patterns: Saturday is Read's weakest day, and it comes back after misses", () => {
+    const found = patterns(
+      data.habits.map((h, i) => ({
+        id: String(i),
+        name: h.name,
+        schedule: h.schedule,
+        weeklyTarget: h.weeklyTarget,
+        createdOn: addDays(today, -h.startedDaysAgo),
+        archivedOn: null,
+        checkins: new Set(h.checkins),
+        rests: new Set(h.rests),
+      })),
+      today,
+    );
+    expect(found.find((p) => p.kind === "weekday")).toMatchObject({ worst: 6 });
+    expect(found.some((p) => p.kind === "comeback")).toBe(true);
+  });
+
+  it("finished an earlier goal four weeks ago, before its deadline", () => {
+    const g = data.finishedGoal;
+    const steps = g.milestones.flatMap((m) => m.steps);
+    for (const step of steps) expect(step.doneOn > g.startDate && step.doneOn < today).toBe(true);
+    const recap = goalRecap({ ...g, originalDeadline: null, targetCents: null, savedCents: 0 });
+    expect(recap).toMatchObject({ finishedOn: g.finishedOn });
+    expect(g.finishedOn).toBe(addDays(today, -27));
+    expect(g.finishedOn <= g.deadline).toBe(true);
   });
 
   it("gives the habits live streaks, so Today and Habits look used", () => {
@@ -142,6 +179,11 @@ describe.each(TODAYS)("demoData on %s", (today) => {
         const months = added.map((t) => t.occurredOn.slice(0, 7));
         expect(new Set(months).size).toBe(months.length);
         for (const t of added) expect(t.occurredOn <= day).toBe(true);
+      }
+      // Every item was added in each of the two months before this one.
+      for (const rule of sample.recurring) {
+        const months = sample.transactions.filter((t) => t.recurring === rule.key).map((t) => t.occurredOn.slice(0, 7));
+        expect(months).toEqual(expect.arrayContaining([shiftMonth(thisMonth, -2), shiftMonth(thisMonth, -1)]));
       }
       const music = sample.recurring.find((r) => r.key === "music")!;
       expect(sample.transactions.some((t) => t.recurring === "music" && t.occurredOn.startsWith(thisMonth))).toBe(false);

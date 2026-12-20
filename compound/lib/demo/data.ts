@@ -11,14 +11,17 @@ import type { NoteColor } from "@/lib/notes/colors";
 import { findReadingPlan } from "@/lib/reading/plans";
 import { demoPlan } from "@/lib/tracks/plan";
 
-// The sample account behind "Try the demo": about three weeks of realistic
-// activity, every date relative to the visitor's today. Pure (no database),
-// so it can be tested; lib/demo/create.ts saves it.
+// The sample account behind "Try the demo": about twelve weeks of realistic
+// activity (enough for Your patterns, a last month to compare with and a few
+// months on Year in review), every date relative to the visitor's today. Pure
+// (no database), so it can be tested; lib/demo/create.ts saves it.
 
 /** How long a demo account lasts before it's deleted. */
 export const DEMO_LIFETIME_HOURS = 24;
 /** At most this many new demo accounts per hour, across everyone. */
 export const DEMO_HOURLY_CAP = 50;
+/** How far back the demo's history goes: 12 weeks, the window Your patterns looks at. */
+export const DEMO_HISTORY_DAYS = 84;
 
 const peso = (amount: number) => Math.round(amount * 100); // amounts are stored in cents
 
@@ -33,6 +36,8 @@ export type DemoHabit = {
   /** Notes on check-ins ("ran 5 km"); each on one of its check-in dates. */
   notes: { date: CalendarDate; text: string }[];
   linkedToTrack: boolean;
+  /** How many days ago it was made: the start of its history. */
+  startedDaysAgo: number;
 };
 
 export type DemoData = ReturnType<typeof demoData>;
@@ -43,7 +48,8 @@ export function demoData(today: CalendarDate) {
   // Learning: a 14-day Python track, days 1 to 4 done (one a day), day 5 open today.
   const topic = "Python for automating everyday tasks";
   const plan = demoPlan({ topic, type: "skill", level: "beginner", totalDays: 14 });
-  const trackStart = ago(4);
+  const trackDaysAgo = 4;
+  const trackStart = ago(trackDaysAgo);
   // Two wrong multiple-choice picks (exercise index, choice index), so
   // "Mistakes to review" has something to show.
   const misses: Record<number, { exercise: number; choice: number }> = {
@@ -86,29 +92,42 @@ export function demoData(today: CalendarDate) {
     },
   };
 
+  // The history before the last three weeks (84 to 22 days ago), where the
+  // older habits' earlier weeks come from.
+  const earlier = datesBack(today, DEMO_HISTORY_DAYS).slice(0, DEMO_HISTORY_DAYS - 21);
+  const onGymDays = (dates: CalendarDate[]) => dates.filter((d) => [1, 3, 5].includes(weekdayOf(d)));
+  // Read: Saturdays mostly skipped (two kept) and three weekday misses, so Your
+  // patterns has a best and a worst weekday and some comebacks to point out.
+  const earlierSaturdays = earlier.filter((d) => weekdayOf(d) === 6);
+  const keptSaturdays = [earlierSaturdays[1], earlierSaturdays[5]];
+  const earlierRead = earlier.filter((d) =>
+    weekdayOf(d) === 6 ? keptSaturdays.includes(d) : ![ago(30), ago(45), ago(61)].includes(d),
+  );
+
   const habits: DemoHabit[] = [
     {
-      // 3 times a week, any days: done Mon, Wed and Fri for three weeks, with
-      // one missed day, so one week fell short.
+      // 3 times a week, any days: done Mon, Wed and Fri. In the last three weeks
+      // the third gym day was skipped, so one week fell short; two earlier weeks
+      // fell short too.
       name: "Go to the gym",
       schedule: EVERY_DAY,
       weeklyTarget: 3,
-      checkins: datesBack(today, 21).filter((d, i, all) => {
-        if (![1, 3, 5].includes(weekdayOf(d))) return false;
-        const gymDays = all.filter((x) => [1, 3, 5].includes(weekdayOf(x)));
-        return gymDays.indexOf(d) !== 2; // the third gym day was skipped
-      }),
+      checkins: [
+        ...onGymDays(earlier).filter((_, i) => i !== 4 && i !== 14),
+        ...onGymDays(datesBack(today, 21)).filter((_, i) => i !== 2),
+      ],
       rests: [],
       notes: [],
       linkedToTrack: false,
+      startedDaysAgo: DEMO_HISTORY_DAYS,
     },
     {
       // Every day: a current streak of 8, a miss before it, a rest day and a
-      // patchy start.
+      // patchy start to the last three weeks; before that, most days but Saturdays.
       name: "Read 10 pages",
       schedule: EVERY_DAY,
       weeklyTarget: null,
-      checkins: datesBack(today, 20).filter((d) => ![ago(9), ago(13), ago(17)].includes(d)),
+      checkins: [...earlierRead, ...datesBack(today, 20).filter((d) => ![ago(9), ago(13), ago(17)].includes(d))],
       rests: [ago(13)],
       notes: [
         { date: ago(1), text: "Finished the chapter on feedback loops" },
@@ -116,8 +135,10 @@ export function demoData(today: CalendarDate) {
         { date: ago(6), text: "Only 5 pages, but kept the streak" },
       ],
       linkedToTrack: false,
+      startedDaysAgo: DEMO_HISTORY_DAYS,
     },
     {
+      // Made with the track, so its history starts there.
       name: `Learn: ${skillTrack.title}`.slice(0, 60),
       schedule: EVERY_DAY,
       weeklyTarget: null,
@@ -125,6 +146,7 @@ export function demoData(today: CalendarDate) {
       rests: [],
       notes: [],
       linkedToTrack: true,
+      startedDaysAgo: trackDaysAgo,
     },
   ];
 
@@ -158,7 +180,61 @@ export function demoData(today: CalendarDate) {
     })),
   };
 
-  // Money: budgets on three categories and about five weeks of entries.
+  // An earlier goal, finished four weeks ago: from no running at all to a 5K.
+  const fiveKStart = ago(78);
+  const fiveKDeadline = addDays(fiveKStart, 55);
+  const fiveKBuffer = bufferDaysFor(fiveKStart, fiveKDeadline, DEFAULT_BUFFER_PERCENT);
+  const fiveKPlan: { title: string; description: string; weight: number; steps: [string, number][] }[] = [
+    {
+      title: "Build the habit",
+      description: "Running is part of the week, not a special event.",
+      weight: 1,
+      steps: [
+        ["Run 2 km three times in one week", 76],
+        ["Find a safe route near home", 72],
+        ["Run before work for two weeks", 66],
+      ],
+    },
+    {
+      title: "Build up the distance",
+      description: "You can run 5 km in training without stopping.",
+      weight: 2,
+      steps: [
+        ["Run 3 km without stopping", 58],
+        ["Run 4 km", 47],
+        ["Run 5 km in training", 38],
+      ],
+    },
+    {
+      title: "Race day",
+      description: "You've run a real 5K, start to finish.",
+      weight: 1,
+      steps: [
+        ["Sign up for a fun run", 35],
+        ["Run the 5K", 27],
+      ],
+    },
+  ];
+  const fiveKDues = plannedDueDates(fiveKStart, workEndFor(fiveKDeadline, fiveKBuffer), fiveKPlan.map((m) => m.weight));
+  const finishedGoal = {
+    title: "Run my first 5K",
+    why: "To have more energy for work, and to prove I can finish something hard.",
+    details: "From no running at all to a 5K fun run, without getting injured.",
+    startDate: fiveKStart,
+    deadline: fiveKDeadline,
+    bufferDays: fiveKBuffer,
+    finishedOn: ago(27),
+    milestones: fiveKPlan.map((m, i) => ({
+      position: i + 1,
+      title: m.title,
+      description: m.description,
+      weight: m.weight,
+      plannedDue: fiveKDues[i],
+      steps: m.steps.map(([title, daysAgo], j) => ({ position: j + 1, title, doneOn: ago(daysAgo) })),
+    })),
+  };
+
+  // Money: budgets on three categories and about twelve weeks of entries.
   const budgets: Record<string, number> = { Food: peso(8_000), Transport: peso(2_500), Fun: peso(2_000) };
   const entry = (kind: MoneyKind, category: string, amount: number, note: string | null, daysAgo: number, toGoal = false) => ({
     kind,
@@ -170,12 +246,13 @@ export function demoData(today: CalendarDate) {
     recurring: null as string | null,
   });
 
-  // Repeating items, each started last month on its day. Pay and the internet
-  // bill are added for every month whose day has come; the music subscription
-  // is left for this month, so Money shows one to add (or coming up, early in
-  // the month).
+  // Repeating items, each started two months ago on its day and added in each
+  // month since. This month, pay and the internet bill are added once their day
+  // has come; the music subscription is left, so Money shows one to add (or
+  // coming up, early in the month).
   const thisMonth = monthOf(today);
   const lastMonth = shiftMonth(thisMonth, -1);
+  const twoMonthsAgo = shiftMonth(thisMonth, -2);
   const repeating = (
     key: string,
     kind: MoneyKind,
@@ -186,9 +263,10 @@ export function demoData(today: CalendarDate) {
     addThisMonth: boolean,
   ) => {
     const dayOfMonth = Number(ago(daysAgo).slice(8));
-    const startsOn = dueDateIn(dayOfMonth, lastMonth);
+    const startsOn = dueDateIn(dayOfMonth, twoMonthsAgo);
+    const lastOne = dueDateIn(dayOfMonth, lastMonth);
     const thisOne = dueDateIn(dayOfMonth, thisMonth);
-    return { key, kind, category, amountCents: peso(amount), note, dayOfMonth, startsOn, thisOne, addThisMonth };
+    return { key, kind, category, amountCents: peso(amount), note, dayOfMonth, startsOn, lastOne, thisOne, addThisMonth };
   };
   const recurring = [
     repeating("pay", "income", "Salary", 25_000, "Monthly pay", 3, true),
@@ -196,7 +274,7 @@ export function demoData(today: CalendarDate) {
     repeating("music", "expense", "Fun", 279, "Music subscription", 1, false),
   ];
   const fromRepeating = recurring.flatMap((r) =>
-    [r.startsOn, ...(r.addThisMonth && r.thisOne <= today ? [r.thisOne] : [])].map((occurredOn) => ({
+    [r.startsOn, r.lastOne, ...(r.addThisMonth && r.thisOne <= today ? [r.thisOne] : [])].map((occurredOn) => ({
       kind: r.kind,
       category: r.category,
       amountCents: r.amountCents,
@@ -228,6 +306,27 @@ export function demoData(today: CalendarDate) {
     entry("expense", "Fun", 1_200, "Concert ticket", 20),
     entry("expense", "Giving", 500, "Church offering", 21),
     entry("expense", "Food", 1_280, "Groceries", 23),
+    // The weeks before.
+    entry("expense", "Transport", 110, null, 29),
+    entry("expense", "Fun", 420, "Bowling with friends", 31),
+    entry("expense", "Food", 1_350, "Groceries", 33),
+    entry("expense", "Food", 380, "Merienda with the team", 36),
+    entry("expense", "Transport", 280, "Grab in the rain", 39),
+    entry("expense", "Health", 1_500, "Gym membership", 40),
+    entry("expense", "Food", 1_400, "Groceries", 44),
+    entry("income", "Side job", 3_000, "Logo for a cousin's shop", 48),
+    entry("expense", "Giving", 500, "Church offering", 49),
+    entry("expense", "Food", 1_250, "Groceries", 55),
+    entry("expense", "Fun", 900, "Birthday dinner", 57),
+    entry("expense", "Transport", 150, null, 60),
+    entry("expense", "Shopping", 650, "Work shirt", 63),
+    entry("expense", "Food", 1_380, "Groceries", 66),
+    entry("expense", "Food", 300, "Lunch out", 69),
+    entry("expense", "Health", 1_500, "Gym membership", 70),
+    entry("expense", "Transport", 95, null, 73),
+    entry("expense", "Food", 1_300, "Groceries", 77),
+    entry("expense", "Giving", 500, "Church offering", 77),
+    entry("expense", "Education", 350, "Second-hand book on JavaScript", 80),
   ];
 
   const notes: {
@@ -249,6 +348,9 @@ export function demoData(today: CalendarDate) {
     { title: "Renew gym membership", body: null, pinned: false, color: "orange", dueOn: today, doneOn: null },
     { title: "Call Mom on Sunday", body: null, pinned: false, color: "blue", dueOn: addDays(today, 3), doneOn: null },
     { title: "Fix the contact form bug", body: "Emails weren't sending on mobile.", pinned: false, color: "green", dueOn: null, doneOn: ago(1) },
+    { title: "Pay the electricity bill", body: null, pinned: false, color: "pink", dueOn: ago(34), doneOn: ago(33) },
+    { title: "Book a dentist appointment", body: null, pinned: false, color: "blue", dueOn: null, doneOn: ago(46) },
+    { title: "Return the library book", body: null, pinned: false, color: "yellow", dueOn: ago(60), doneOn: ago(61) },
   ];
 
   const contacts = [
@@ -261,7 +363,10 @@ export function demoData(today: CalendarDate) {
       notes: "Offered to review my portfolio once it's live.",
       followUpOn: ago(1), // due: shows on Today
       linkedToGoal: true,
-      touchpoints: [{ happenedOn: ago(20), note: "Coffee chat after the meetup" }],
+      touchpoints: [
+        { happenedOn: ago(52), note: "Met at the meetup; she builds design systems" },
+        { happenedOn: ago(20), note: "Coffee chat about her team's work" },
+      ],
     },
     {
       name: "Marco Santos",
@@ -290,6 +395,7 @@ export function demoData(today: CalendarDate) {
     skillTrack,
     readingTrack,
     goal,
+    finishedGoal,
     budgets,
     recurring,
     transactions,
