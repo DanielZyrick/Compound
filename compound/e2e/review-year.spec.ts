@@ -129,3 +129,22 @@ test("Year in review sums up a year: months, habits, goals, what got done and th
   await box.getByRole("combobox").press("Enter");
   await expect(page).toHaveURL(/\/review\/year$/);
 });
+
+test("Year in review folds the months before you started into one row", async ({ page, context }) => {
+  await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  const month = Number(today.slice(5, 7));
+  const name = (m: number) => new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, m - 1, 1)));
+
+  await open(page, "/review/year");
+  const rows = page.getByRole("list", { name: "Days you showed up, by month" }).getByRole("listitem");
+  // This month and the rest of the year, after one row for the months before it (none in January).
+  if (month === 1) {
+    await expect(rows).toHaveCount(12);
+    await expect(page.getByText("Before you started")).toHaveCount(0);
+    return;
+  }
+  await expect(rows).toHaveCount(1 + 13 - month);
+  await expect(rows.first()).toHaveText(`${month === 2 ? "January" : `January to ${name(month - 1)}`}Before you started`);
+  await expect(rows.nth(1)).toContainText(name(month));
+});

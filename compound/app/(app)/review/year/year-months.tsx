@@ -7,12 +7,18 @@ export function monthName(month: Month): string {
   return new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
+/** Every row's columns: the month, its bar, its count. */
+const ROW = "grid grid-cols-[5.5rem_1fr_8.5rem] items-center gap-3 px-4 py-2 text-sm sm:grid-cols-[6rem_1fr_9rem]";
+
 /**
  * Days showed up in each month, as a bar and a count, each month linking to its
- * own review. Months before the user's first one, and months still to come,
- * have nothing to count.
+ * own review. Months before the user's first one fold into one row ("January to
+ * November"), so a new account isn't a list of empty months; months still to
+ * come have nothing to count yet.
  */
 export function YearMonths({ review, firstMonth }: { review: YearReview; firstMonth: Month }) {
+  const before = review.months.filter((m) => m.month < firstMonth);
+  const months = review.months.filter((m) => m.month >= firstMonth);
   return (
     <>
       {review.bestMonth && (
@@ -21,12 +27,20 @@ export function YearMonths({ review, firstMonth }: { review: YearReview; firstMo
         </p>
       )}
       <ol aria-label="Days you showed up, by month" className="mt-3 divide-y rounded-xl border">
-        {review.months.map((m) => {
-          const before = m.month < firstMonth;
+        {before.length > 0 && (
+          <li className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2 text-sm text-muted-foreground">
+            <span>
+              {monthName(before[0].month)}
+              {before.length > 1 && ` to ${monthName(before.at(-1)!.month)}`}
+            </span>
+            <span>Before you started</span>
+          </li>
+        )}
+        {months.map((m) => {
           const future = m.daysElapsed === 0;
-          const counted = !before && !future;
+          const counted = !future;
           return (
-            <li key={m.month} className="grid grid-cols-[5.5rem_1fr_8.5rem] items-center gap-3 px-4 py-2 text-sm sm:grid-cols-[6rem_1fr_9rem]">
+            <li key={m.month} className={ROW}>
               {counted ? (
                 <Link href={`/review/month?month=${m.month}`} className="font-medium underline-offset-4 hover:underline">
                   {monthName(m.month)}
@@ -38,7 +52,7 @@ export function YearMonths({ review, firstMonth }: { review: YearReview; firstMo
                 {counted && <div className="h-full rounded-full bg-success" style={{ width: `${(m.activeDays / m.daysInMonth) * 100}%` }} />}
               </div>
               <span className="text-right text-muted-foreground tabular-nums">
-                {before ? "Before you started" : future ? "Still to come" : countLine(m)}
+                {future ? "Still to come" : countLine(m)}
               </span>
             </li>
           );

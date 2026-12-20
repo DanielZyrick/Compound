@@ -196,8 +196,9 @@ Rules:
 - /review/year — Year in review (`?year=YYYY`, kept between the first year and this one; with no value it opens this year,
   or last year from January 1 to 7: `reviewYearFor`, `LOOK_BACK_DAYS`). Summed up, not listed: the sentence (`periodSentence`
   with "year"), tiles against the same days of last year (`sameDayLastYear`; a finished year against the whole year before),
-  "Month by month" (days showed up per month as a bar, each linking to its month; "Before you started" before the first
-  month, "Still to come" after today; `bestMonth`, the earlier on a tie, once two months have any), each habit's year ("290
+  "Month by month" (days showed up per month as a bar, each linking to its month; the months before the first one fold
+  into one "January to November · Before you started" row, so a new account or the demo isn't a list of empty months;
+  "Still to come" after today; `bestMonth`, the earlier on a tie, once two months have any), each habit's year ("290
   of 320 due days (91%)", or weeks met for a weekly target; archived ones marked), Goals (`goalsBetween`, the month's
   `monthGoals` for any range; today's status on this year only; the month's MonthGoals component), what got done as counts
   (`YearDone`: steps per goal, lessons per track, to-dos, touchpoints and people, mistakes fixed and learned), and money: the
