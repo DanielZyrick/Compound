@@ -38,8 +38,10 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | ![The Notes page: a board of coloured sticky notes, one pinned](docs/screenshots/notes.png) | ![The Habits page: each habit with streaks and a row of the last seven days](docs/screenshots/habits.png) |
 | **Week in review** | **Answering in the code box** |
 | ![Week in review: a sentence about the week, a dot for each day showed up, four numbers compared with last week, and each habit's week](docs/screenshots/review.png) | ![An exercise answered in the dark code box, with indented JavaScript](docs/screenshots/lesson-answer.png) |
-| **Month in review** | **Year in review** |
-| ![Month in review: a sentence about the month so far, a calendar of the days showed up, four numbers compared with the same days of last month, and the start of each habit's month](docs/screenshots/review-month.png) | ![Year in review: a sentence about the year so far, four tiles marked "Your first year", and days showed up month by month, with the months before the account started folded into one row](docs/screenshots/review-year.png) |
+| **Month in review** | **Each habit's month, with its notes** |
+| ![Month in review: a sentence about the month so far, a calendar of the days showed up, four numbers compared with the same days of last month, and the start of each habit's month](docs/screenshots/review-month.png) | ![Month in review further down: each habit's month as a small calendar with its notes, the goal and how far it got this month, and the start of what got done](docs/screenshots/review-month-habits.png) |
+| **Year in review** | **Progress: your year and your patterns** |
+| ![Year in review: a sentence about the year so far, four tiles marked "Your first year", and days showed up month by month, with the months before the account started folded into one row](docs/screenshots/review-year.png) | ![Progress: four numbers, a year of habits as a grid of weeks shaded by how much got done, and three patterns found in the last 12 weeks](docs/screenshots/progress.png) |
 | **Landing page** | **Today in dark mode** |
 | ![The landing page](docs/screenshots/landing.png) | ![Today in dark mode: the same dashboard on warm near-black paper, with light text and a brighter green](docs/screenshots/today-dark.png) |
 
