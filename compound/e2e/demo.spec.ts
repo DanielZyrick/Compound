@@ -31,8 +31,19 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Python for automating everyday tasks/);
   await expect(page.getByRole("link", { name: "Continue with day 5" })).toBeVisible();
 
+  // Two mistakes: day 4's to review, day 2's fixed in practice yesterday (back in a week for its check-back).
+  await page.getByRole("link", { name: "Mistakes to review · 1" }).click();
+  await expect(page).toHaveURL(/\/mistakes$/);
+  const mistakes = page.getByRole("main").getByRole("article");
+  await expect(mistakes).toHaveCount(1);
+  await expect(mistakes.first()).toContainText("Day 4");
+  await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "All" }).click();
+  await expect(mistakes).toHaveCount(2);
+  await expect(mistakes.filter({ hasText: "Day 2" })).toContainText(/Fixed in practice · back \w{3} \d+/);
+
   // An earlier track, finished: not among the active ones, but under Completed,
-  // opening on its recap (7 days, each with one graded choice and two written answers).
+  // opening on its recap (7 days, each with one graded choice and two written
+  // answers; one choice wrong, fixed in practice, then right on its check-back).
   await open(page, "/tracks");
   await expect(page.getByText(/Problem solving for developers/)).toHaveCount(0);
   await open(page, "/tracks?show=completed");
@@ -41,9 +52,12 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(recap).toContainText(/Finished \w{3} \d+/);
   await expect(recap).toContainText("7 days, from");
   await expect(recap.getByRole("definition").nth(0)).toHaveText("21"); // exercises answered
-  await expect(recap.getByRole("definition").nth(1)).toHaveText("7"); // right first time
-  await expect(recap.getByRole("definition").nth(2)).toHaveText("0"); // no mistakes
+  await expect(recap.getByRole("definition").nth(1)).toHaveText("6"); // right first time
+  await expect(recap.getByRole("definition").nth(2)).toHaveText("1 of 1"); // mistakes fixed
   await expect(recap).toContainText("Its habit, Learn: Problem solving for developers in 7 days, is retired.");
+  await page.getByRole("link", { name: "Mistakes: all fixed" }).click();
+  await expect(mistakes).toHaveCount(1);
+  await expect(mistakes.first()).toContainText("Learned");
 
   // Its habit is under Habits → Archived, with its record and the track it finished with.
   await open(page, "/habits");

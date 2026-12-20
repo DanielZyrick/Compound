@@ -325,7 +325,7 @@ async function saveGoal(
   return goal.id;
 }
 
-/** A demo skill or thinking track: its plan, finished lessons and answers. Completed once every day is done. */
+/** A demo skill or thinking track: its plan, finished lessons, answers and practice. Completed once every day is done. */
 async function saveLessonTrack(trx: Transaction<Database>, userId: string, track: DemoLessonTrack, habitId: string) {
   const saved = await trx
     .insertInto("tracks")
@@ -402,4 +402,25 @@ async function saveLessonTrack(trx: Transaction<Database>, userId: string, track
       }),
     )
     .execute();
+
+  // Practice on its mistakes, at the times it happened (the mistakes page works out each one's stage from them).
+  if (track.practice.length > 0) {
+    await trx
+      .insertInto("practice_exercises")
+      .values(
+        track.practice.map((p) => ({
+          user_id: userId,
+          lesson_id: lessons.find((l) => l.track_day_id === days.find((row) => row.day_number === p.day)!.id)!.id,
+          exercise_index: p.exercise,
+          content: JSON.stringify(p.content),
+          source: "demo" as const,
+          answer: p.answer,
+          is_correct: true,
+          feedback: p.content.explanation,
+          created_at: middayOf(p.writtenOn),
+          answered_at: middayOf(p.answeredOn),
+        })),
+      )
+      .execute();
+  }
 }

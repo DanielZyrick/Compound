@@ -5,6 +5,7 @@ import { EVERY_DAY } from "@/lib/habits/weekly";
 import { bufferDaysFor, DEFAULT_BUFFER_PERCENT, plannedDueDates, workEndFor } from "@/lib/goals/schedule";
 import { demoLesson } from "@/lib/lessons/demo";
 import type { LessonContent } from "@/lib/lessons/schema";
+import { demoPractice } from "@/lib/mistakes/practice";
 import { dueDateIn } from "@/lib/money/recurring";
 import { monthOf, shiftMonth } from "@/lib/money/summary";
 import type { NoteColor } from "@/lib/notes/colors";
@@ -44,6 +45,8 @@ export type DemoHabit = {
 };
 
 type Miss = { exercise: number; choice: number };
+/** A practice exercise for a mistake (day, exercise), written and answered right on those days. */
+type PracticeSpec = { day: number; exercise: number; writtenOn: CalendarDate; answeredOn: CalendarDate };
 
 export type DemoData = ReturnType<typeof demoData>;
 
@@ -59,9 +62,11 @@ export function demoData(today: CalendarDate) {
     totalDays: 14,
     startDate: ago(trackDaysAgo),
     daysDone: 4,
-    // Two wrong multiple-choice picks (exercise index, choice index), so
-    // "Mistakes to review" has something to show.
+    // Two wrong multiple-choice picks (exercise index, choice index). Day 2's
+    // was fixed in practice yesterday (its check-back comes in a week); day 4's
+    // is still to review.
     misses: { 2: { exercise: 1, choice: 1 }, 4: { exercise: 0, choice: 3 } },
+    practice: [{ day: 2, exercise: 1, writtenOn: ago(1), answeredOn: ago(1) }],
   });
   const lessonDates = skillTrack.days.flatMap((d) => (d.completedOn ? [d.completedOn] : []));
 
@@ -76,7 +81,13 @@ export function demoData(today: CalendarDate) {
     totalDays: 7,
     startDate: ago(finishedDaysAgo),
     daysDone: 7,
-    misses: {},
+    // One mistake through the whole loop: wrong on day 3, fixed in practice the
+    // next day, then right on its check-back a week after that: learned.
+    misses: { 3: { exercise: 0, choice: 2 } },
+    practice: [
+      { day: 3, exercise: 0, writtenOn: ago(37), answeredOn: ago(37) },
+      { day: 3, exercise: 0, writtenOn: ago(30), answeredOn: ago(30) },
+    ],
   });
 
   // Reading: John, day 1 read yesterday with a reflection, day 2 open today.
@@ -437,6 +448,7 @@ function lessonTrack({
   startDate,
   daysDone,
   misses,
+  practice,
 }: {
   topic: string;
   type: "skill" | "thinking";
@@ -446,8 +458,19 @@ function lessonTrack({
   daysDone: number;
   /** Wrong multiple-choice first picks, by day number. */
   misses: Record<number, Miss>;
+  /** Practice for those mistakes (multiple choice, so graded even in demo mode), oldest first. */
+  practice: PracticeSpec[];
 }) {
   const plan = demoPlan({ topic, type, level: "beginner", totalDays });
+  const days = plan.days.map((d) => {
+    const done = d.day <= daysDone;
+    return {
+      ...d,
+      completedOn: done ? addDays(startDate, d.day - 1) : null,
+      missed: misses[d.day] ?? null,
+      lesson: done ? (demoLesson({ type, topic, dayTitle: d.title, daySummary: d.summary }) satisfies LessonContent) : null,
+    };
+  });
   return {
     title: plan.title,
     topic,
@@ -455,14 +478,14 @@ function lessonTrack({
     details,
     level: "beginner" as const,
     startDate,
-    days: plan.days.map((d) => {
-      const done = d.day <= daysDone;
-      return {
-        ...d,
-        completedOn: done ? addDays(startDate, d.day - 1) : null,
-        missed: misses[d.day] ?? null,
-        lesson: done ? (demoLesson({ type, topic, dayTitle: d.title, daySummary: d.summary }) satisfies LessonContent) : null,
-      };
+    days,
+    practice: practice.map((p, i) => {
+      const original = days[p.day - 1].lesson!.exercises[p.exercise];
+      // Numbered per mistake, as the app numbers them (the demo exercise moves its right answer each time).
+      const number = practice.slice(0, i + 1).filter((q) => q.day === p.day && q.exercise === p.exercise).length;
+      const { exercise } = demoPractice(original, number);
+      if (exercise.type !== "multiple_choice") throw new Error("demo practice is multiple choice only");
+      return { ...p, content: exercise, answer: String(exercise.answerIndex) };
     }),
   };
 }

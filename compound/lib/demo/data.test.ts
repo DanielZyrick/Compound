@@ -6,12 +6,37 @@ import { goalRecap } from "@/lib/goals/recap";
 import { scheduleGoal } from "@/lib/goals/schedule";
 import { lessonSchema } from "@/lib/lessons/schema";
 import { collectMistakes } from "@/lib/mistakes/collect";
+import { practiceSchema } from "@/lib/mistakes/practice";
+import { reviewStage } from "@/lib/mistakes/review";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
 import { shiftMonth } from "@/lib/money/summary";
 import { patterns } from "@/lib/progress/patterns";
 import { trackRecap } from "@/lib/tracks/recap";
 import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
-import { DEMO_HISTORY_DAYS, demoData } from "./data";
+import { DEMO_HISTORY_DAYS, demoData, type DemoData } from "./data";
+
+type LessonTrack = DemoData["skillTrack"];
+
+// What lib/demo/create.ts saves, in the shapes the app's mistake logic reads.
+const lessonId = (day: number) => `lesson-${day}`;
+const lessonDays = (track: LessonTrack) =>
+  track.days.filter((d) => d.lesson).map((d) => ({ lessonId: lessonId(d.day), dayNumber: d.day, dayTitle: d.title, lesson: d.lesson! }));
+/** Each exercise's one saved answer: multiple choice graded, written answers not (demo). */
+const firstAttempts = (track: LessonTrack) =>
+  track.days.flatMap((d) =>
+    (d.lesson?.exercises ?? []).map((exercise, index) => ({
+      dayNumber: d.day,
+      exerciseIndex: index,
+      answer: exercise.type === "multiple_choice" ? String(d.missed?.exercise === index ? d.missed.choice : exercise.answerIndex) : exercise.sampleAnswer,
+      isCorrect: exercise.type === "multiple_choice" ? d.missed?.exercise !== index : null,
+      feedback: null,
+      betterVersion: null,
+      createdAt: new Date(),
+    })),
+  );
+const practiceResults = (track: LessonTrack) =>
+  track.practice.map((p) => ({ lessonId: lessonId(p.day), exerciseIndex: p.exercise, isCorrect: true }));
+const midday = (date: string) => new Date(`${date}T12:00:00Z`);
 
 // A few "todays", including month and year boundaries and a leap day.
 const TODAYS = ["2026-11-19", "2026-03-01", "2027-01-01", "2028-02-29"];
@@ -19,6 +44,17 @@ const TODAYS = ["2026-11-19", "2026-03-01", "2027-01-01", "2028-02-29"];
 describe.each(TODAYS)("demoData on %s", (today) => {
   const data = demoData(today);
   const yesterday = addDays(today, -1);
+  const stageOf = (track: LessonTrack, day: number, exercise: number) =>
+    reviewStage(
+      {
+        fixedLaterAt: null,
+        practice: track.practice
+          .filter((p) => p.day === day && p.exercise === exercise)
+          .map((p, i) => ({ id: String(i), createdAt: midday(p.writtenOn), answered: true, answeredAt: midday(p.answeredOn), isCorrect: true })),
+      },
+      today,
+      (time) => time.toISOString().slice(0, 10),
+    ).stage;
 
   it("only puts check-ins in each habit's history (at most 12 weeks), never today", () => {
     for (const habit of data.habits) {
@@ -110,21 +146,24 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     expect(track.type).toBe("thinking");
     expect(track.days).toHaveLength(7);
     expect(track.days.map((d) => d.completedOn)).toEqual(track.days.map((_, i) => addDays(today, -40 + i)));
-    for (const day of track.days) {
-      expect(lessonSchema("thinking").safeParse(day.lesson).success).toBe(true);
-      expect(day.missed).toBeNull();
-    }
-    // Its recap: started 40 days ago, took 7 days.
+    for (const day of track.days) expect(lessonSchema("thinking").safeParse(day.lesson).success).toBe(true);
+    // Its recap: started 40 days ago, took 7 days, one mistake (day 3), fixed.
+    const mistakes = collectMistakes(lessonDays(track), firstAttempts(track), practiceResults(track));
+    expect(mistakes.map((m) => [m.dayNumber, m.exerciseIndex, m.fixedInPractice])).toEqual([[3, 0, true]]);
     const recap = trackRecap({
       type: "thinking",
       startDate: track.startDate,
       finishedOn: track.days.at(-1)!.completedOn!,
       totalDays: track.days.length,
-      firstAnswers: track.days.flatMap((d) => d.lesson!.exercises.map((e) => ({ isCorrect: e.type === "multiple_choice" ? true : null }))),
-      mistakes: [],
+      firstAnswers: firstAttempts(track),
+      mistakes,
       reflections: 0,
     });
-    expect(recap).toMatchObject({ finishedOn: addDays(today, -34), tookDays: 7, exercises: { answered: 21, rightFirstTime: 7, mistakes: 0 } });
+    expect(recap).toMatchObject({
+      finishedOn: addDays(today, -34),
+      tookDays: 7,
+      exercises: { answered: 21, rightFirstTime: 6, mistakes: 1, fixed: 1 },
+    });
   });
 
   it("ticked the finished track's habit with its lessons, then retired it on the last one's day", () => {
@@ -138,31 +177,36 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     expect(habitStreaks(learn, learn.checkins, addDays(today, -learn.retiredDaysAgo!)).current).toBe(7);
   });
 
-  it("got two multiple-choice questions wrong, so Mistakes to review has something to show", () => {
-    const done = data.skillTrack.days.filter((d) => d.lesson);
-    const days = done.map((d) => ({ lessonId: `lesson-${d.day}`, dayNumber: d.day, dayTitle: d.title, lesson: d.lesson! }));
-    // The same answers lib/demo/create.ts saves for multiple choice.
-    const attempts = done.flatMap((d) =>
-      d.lesson!.exercises.flatMap((exercise, index) =>
-        exercise.type === "multiple_choice"
-          ? [
-              {
-                dayNumber: d.day,
-                exerciseIndex: index,
-                answer: String(d.missed?.exercise === index ? d.missed.choice : exercise.answerIndex),
-                isCorrect: d.missed?.exercise !== index,
-                feedback: exercise.explanation,
-                betterVersion: null,
-                createdAt: new Date(),
-              },
-            ]
-          : [],
-      ),
-    );
-    expect(collectMistakes(days, attempts).map((m) => [m.dayNumber, m.exerciseIndex])).toEqual([
-      [4, 0],
-      [2, 1],
+  it("got two multiple-choice questions wrong, and fixed the older one in practice", () => {
+    const track = data.skillTrack;
+    const mistakes = collectMistakes(lessonDays(track), firstAttempts(track), practiceResults(track));
+    expect(mistakes.map((m) => [m.dayNumber, m.exerciseIndex, m.fixedInPractice])).toEqual([
+      [4, 0, false],
+      [2, 1, true],
     ]);
+  });
+
+  it("puts each mistake where it should stand today: fixed and coming back, to review, and learned", () => {
+    // Day 2's fix was yesterday, so its check-back comes in six days; day 4's can be practised now.
+    expect(stageOf(data.skillTrack, 2, 1)).toEqual({ kind: "fixed", fixedOn: yesterday, checkOn: addDays(yesterday, 7) });
+    expect(stageOf(data.skillTrack, 4, 0)).toEqual({ kind: "review", practice: "ready", afterCheck: false });
+    // The finished track's: fixed 37 days ago, right on its check-back a week later.
+    expect(stageOf(data.finishedTrack, 3, 0)).toEqual({ kind: "learned", learnedOn: addDays(today, -30) });
+  });
+
+  it("writes each practice exercise for a real mistake, as a fresh exercise the schema accepts, answered right", () => {
+    for (const track of [data.skillTrack, data.finishedTrack]) {
+      const asked: string[] = [];
+      for (const p of track.practice) {
+        const day = track.days[p.day - 1];
+        expect(day.missed?.exercise).toBe(p.exercise);
+        const original = day.lesson!.exercises[p.exercise];
+        expect(practiceSchema(original, asked).safeParse({ exercise: p.content }).success).toBe(true);
+        expect(p.answer).toBe(String(p.content.answerIndex));
+        expect(p.writtenOn > day.completedOn! && p.answeredOn >= p.writtenOn && p.answeredOn < today).toBe(true);
+        asked.push(p.content.question);
+      }
+    }
   });
 
   it("has a goal plan that passes the AI schema and is on track", () => {
