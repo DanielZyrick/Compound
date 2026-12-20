@@ -61,6 +61,8 @@ async function Review({ searchParams }: Pick<PageProps<"/review/year">, "searchP
           previous={review.previous}
           // A year in progress is compared with the same days of last year.
           versus={inProgress ? "this point last year" : "the year before"}
+          noComparison={review.noComparison}
+          unit="year"
           currency={user.currency}
         />
 
@@ -153,7 +155,7 @@ function Spending({ review, inProgress, currency }: { review: YearReview; inProg
         </Link>
       </div>
       {review.money.current.earnedCents > 0 && (
-        <MoneyLines money={review.money} previousLabel={inProgress ? `By this point in ${lastYear}` : lastYear} currency={currency} />
+        <MoneyLines money={review.money} previousLabel={review.noComparison ? null : inProgress ? `By this point in ${lastYear}` : lastYear} currency={currency} />
       )}
       {review.categories.length > 0 && (
         <ul aria-label="Top categories" className="mt-3 divide-y rounded-xl border">

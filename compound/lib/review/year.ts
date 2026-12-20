@@ -2,7 +2,7 @@ import { addDays } from "@/lib/dates/calendar";
 import type { CalendarDate, TrackType } from "@/lib/db/types";
 import { monthRange, type Month } from "@/lib/money/summary";
 import { goalsBetween, moneyPeriod, weeksMet, type MoneyPeriod, type MonthGoal, type ReviewGoal, type ReviewIncome } from "./month";
-import { habitCounts, periodSentence, reviewPeriod, type ReviewRows, type Totals } from "./week";
+import { habitCounts, periodSentence, reviewPeriod, type NoComparison, type ReviewRows, type Totals } from "./week";
 
 // Year in review: one calendar year across the whole app, compared with the
 // year before (the same days of it while this year is going). Built on the
@@ -64,6 +64,8 @@ export type YearReview = {
   activeDays: number;
   totals: Totals;
   previous: Totals;
+  /** Why there's nothing to compare with last year, or null (see the week's). */
+  noComparison: NoComparison;
   months: YearMonth[];
   /** The month with the most days showed up (the earlier on a tie), once two months have any. */
   bestMonth: YearMonth | null;
@@ -140,6 +142,7 @@ export function reviewYear(input: YearInput): YearReview {
     activeDays: period.activeDays,
     totals: period.totals,
     previous: period.previous,
+    noComparison: period.noComparison,
     months,
     bestMonth,
     habits,

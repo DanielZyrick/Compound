@@ -56,6 +56,8 @@ async function Review({ searchParams }: Pick<PageProps<"/review">, "searchParams
           previous={review.previous}
           // A week in progress is compared with the same days of last week.
           versus={review.isCurrentWeek && review.daysElapsed < 7 ? "this point last week" : "the week before"}
+          noComparison={review.noComparison}
+          unit="week"
           currency={user.currency}
         />
 

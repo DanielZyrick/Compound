@@ -425,3 +425,29 @@ describe("reviewWeek for someone who started during the week", () => {
     expect(review.sentence).toBe("You showed up 1 of 5 days so far, checked in 1 time.");
   });
 });
+
+describe("noComparison: nothing to compare with before the user started", () => {
+  const thisWeek = { today: "2026-11-20" }; // Friday: compared with Mon to Fri of last week
+
+  it("is first for someone who started this week", () => {
+    expect(reviewWeek(input({ ...thisWeek, firstDay: "2026-11-18" })).noComparison).toBe("first");
+  });
+
+  it("is not yet for someone who started last week, after the day compared with", () => {
+    expect(reviewWeek(input({ ...thisWeek, firstDay: "2026-11-14" })).noComparison).toBe("not yet");
+  });
+
+  it("compares as usual once the first day is among the days compared with", () => {
+    expect(reviewWeek(input({ ...thisWeek, firstDay: "2026-11-13" })).noComparison).toBeNull();
+    expect(reviewWeek(input({ ...thisWeek, firstDay: "2026-11-09" })).noComparison).toBeNull();
+  });
+
+  it("compares a finished week with the whole week before", () => {
+    expect(reviewWeek(input({ today: "2026-11-25", firstDay: "2026-11-15" })).noComparison).toBeNull();
+    expect(reviewWeek(input({ today: "2026-11-25", firstDay: "2026-11-16" })).noComparison).toBe("first");
+  });
+
+  it("compares as usual without a first day", () => {
+    expect(reviewWeek(input(thisWeek)).noComparison).toBeNull();
+  });
+});

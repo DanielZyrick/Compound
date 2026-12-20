@@ -4,7 +4,7 @@ import type { MoneyPeriod } from "@/lib/review/month";
 /**
  * What came in, went out and was left, then the same for the period before,
  * named by `previousLabel` ("October", "By this point in 2025"...). Shown only
- * when something came in.
+ * when something came in. A null label leaves the period before out (there was none).
  */
 export function MoneyLines({
   money,
@@ -12,7 +12,7 @@ export function MoneyLines({
   currency,
 }: {
   money: { current: MoneyPeriod; previous: MoneyPeriod };
-  previousLabel: string;
+  previousLabel: string | null;
   currency: string;
 }) {
   const { current, previous } = money;
@@ -25,7 +25,7 @@ export function MoneyLines({
           ? `Saved ${amount(current.savedCents)} (${percent(current)} of income)`
           : `${amount(-current.savedCents)} more than you earned`}
       </p>
-      {previous.earnedCents > 0 && (
+      {previousLabel !== null && previous.earnedCents > 0 && (
         <p className="text-muted-foreground">
           {previousLabel}:{" "}
           {previous.savedCents >= 0

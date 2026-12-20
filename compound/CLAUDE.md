@@ -178,6 +178,9 @@ Rules:
   the first day), which the sentence uses ("You showed up today", "1 of 3 days", "on your first day" for a past period
   joined on its last day) and the year's month rows; `daysElapsed` still decides "so far" and what's compared. The week's
   dots and the month's calendar draw those days quietly ("before you started").
+  The tiles compare only once the days compared with reach the first day (`noComparison`, set by `reviewPeriod`):
+  "first" (started during this period) shows "Your first week/month/year" on every tile, "not yet" (started in the
+  period before, after the point compared with) "Nothing to compare yet"; either hides the money line's period before.
 - /review/month — Month in review (`?month=YYYY-MM`, kept between the first month and this one; with no value it opens this
   month, or last month on the 1st: `reviewMonthFor`). The week's pieces for a calendar month: the sentence (`periodSentence`),
   a Monday-first calendar of days showed up, tiles against the same days of last month (`sameDayLastMonth`; a finished month

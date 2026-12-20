@@ -248,3 +248,24 @@ describe("reviewYear for someone who started during the year", () => {
     expect(review.sentence).toBe("You showed up today, checked in 1 time.");
   });
 });
+
+describe("reviewYear with nothing to compare with", () => {
+  // December 17, 2026: compared with January 1 to December 17, 2025.
+  it("is first for someone who started this year", () => {
+    expect(reviewYear(input({ firstDay: "2026-03-01" })).noComparison).toBe("first");
+  });
+
+  it("is not yet for someone who started late last year, after the day compared with", () => {
+    expect(reviewYear(input({ firstDay: "2025-12-20" })).noComparison).toBe("not yet");
+  });
+
+  it("compares as usual once the account existed at that point last year", () => {
+    expect(reviewYear(input({ firstDay: "2025-06-01" })).noComparison).toBeNull();
+  });
+
+  it("compares a finished year with the whole year before", () => {
+    const january = { today: "2027-01-03" };
+    expect(reviewYear(input({ ...january, firstDay: "2025-12-20" })).noComparison).toBeNull();
+    expect(reviewYear(input({ ...january, firstDay: "2026-03-01" })).noComparison).toBe("first");
+  });
+});

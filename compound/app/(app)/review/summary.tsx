@@ -1,6 +1,6 @@
 import { formatLongDate } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
-import { change, type Totals, type WeekReview } from "@/lib/review/week";
+import { change, type NoComparison, type Totals, type WeekReview } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -61,14 +61,20 @@ export function StatTiles({
   totals,
   previous,
   versus,
+  noComparison,
+  unit,
   currency,
 }: {
   totals: Totals;
   previous: Totals;
   versus: string;
+  /** Set when the days compared with came before the user started: every tile says so instead of a change. */
+  noComparison: NoComparison;
+  unit: "week" | "month" | "year";
   currency: string;
 }) {
   const learned = totals.lessons + totals.readings;
+  const instead = noComparison === "first" ? `Your first ${unit}` : noComparison === "not yet" ? "Nothing to compare yet" : null;
 
   const tiles = [
     {
@@ -99,7 +105,7 @@ export function StatTiles({
         <div key={tile.label} className="min-w-0 rounded-xl border p-4">
           <dt className="text-xs text-muted-foreground">{tile.label}</dt>
           <dd className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">{tile.value}</dd>
-          <dd className="mt-0.5 text-xs text-muted-foreground">{tile.note}</dd>
+          <dd className="mt-0.5 text-xs text-muted-foreground">{instead ?? tile.note}</dd>
         </div>
       ))}
     </dl>

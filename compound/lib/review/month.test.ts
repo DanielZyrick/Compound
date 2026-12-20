@@ -342,3 +342,19 @@ describe("reviewMonth for someone who started during the month", () => {
     expect(over.sentence).toBe("You showed up 5 of 22 days, checked in 5 times.");
   });
 });
+
+describe("reviewMonth with nothing to compare with", () => {
+  // December 17: compared with November 1 to 17.
+  it("is first for someone who started this month", () => {
+    expect(reviewMonth(input({ firstDay: "2026-12-05" })).noComparison).toBe("first");
+  });
+
+  it("is not yet for someone who started last month, after the 17th", () => {
+    expect(reviewMonth(input({ firstDay: "2026-11-20" })).noComparison).toBe("not yet");
+  });
+
+  it("compares as usual from the first day on", () => {
+    expect(reviewMonth(input({ firstDay: "2026-11-17" })).noComparison).toBeNull();
+    expect(reviewMonth(input({ firstDay: "2026-11-20", month: "2026-11" })).noComparison).toBe("first");
+  });
+});

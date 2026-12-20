@@ -139,10 +139,12 @@ test("a new account's reviews count from its first day, and the year folds the m
   const month = Number(today.slice(5, 7));
   const name = (m: number) => new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, m - 1, 1)));
 
-  // Joined today: the days before it in this week, month and year don't count as days not shown up.
-  for (const path of ["/review", "/review/month", "/review/year"]) {
+  // Joined today: the days before it in this week, month and year don't count as days not shown up,
+  // and there's no period before to compare the tiles with.
+  for (const [path, unit] of [["/review", "week"], ["/review/month", "month"], ["/review/year", "year"]]) {
     await open(page, path);
     await expect(page.getByRole("region", { name: "Summary" })).toContainText("You showed up today, checked in 1 time.");
+    await expect(page.getByText(`Your first ${unit}`, { exact: true })).toHaveCount(4);
   }
 
   const rows = page.getByRole("list", { name: "Days you showed up, by month" }).getByRole("listitem");

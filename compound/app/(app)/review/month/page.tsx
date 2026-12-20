@@ -63,6 +63,8 @@ async function Review({ searchParams }: Pick<PageProps<"/review/month">, "search
           previous={review.previous}
           // A month in progress is compared with the same days of last month.
           versus={review.isCurrentMonth && review.daysElapsed < review.daysInMonth ? "this point last month" : "the month before"}
+          noComparison={review.noComparison}
+          unit="month"
           currency={user.currency}
         />
 
@@ -144,7 +146,7 @@ function Spending({ review, currency }: { review: MonthReview; currency: string 
           Open Money
         </Link>
       </div>
-      {review.money.current.earnedCents > 0 && <MoneyLines money={review.money} previousLabel={previousLabel(review)} currency={currency} />}
+      {review.money.current.earnedCents > 0 && <MoneyLines money={review.money} previousLabel={review.noComparison ? null : previousLabel(review)} currency={currency} />}
       {review.categories.length > 0 && (
         <ul className="mt-3 divide-y rounded-xl border">
           {review.categories.map((c) => (

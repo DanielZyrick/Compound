@@ -90,6 +90,11 @@ export type WeekReview = {
   /** This week so far, and the same days of the week before, for a fair comparison. */
   totals: Totals;
   previous: Totals;
+  /**
+   * Why the tiles have nothing to compare with: "first" (the user started during this period), "not yet" (they
+   * started in the period before, but after the point compared with), or null (there's something to compare).
+   */
+  noComparison: NoComparison;
   /** done of due: due days, or the weekly target for a habit that has one. */
   habits: {
     id: string;
@@ -191,7 +196,7 @@ export type ReviewPeriod = {
 };
 
 /** What every review shows, whatever its length. */
-export type PeriodReview = Pick<WeekReview, "days" | "activeDays" | "daysCounted" | "totals" | "previous" | "done" | "categories"> & {
+export type PeriodReview = Pick<WeekReview, "days" | "activeDays" | "daysCounted" | "totals" | "previous" | "noComparison" | "done" | "categories"> & {
   /** Habits that existed at some point in the period, as given. */
   habits: ReviewHabit[];
 };
@@ -231,6 +236,7 @@ export function reviewPeriod(rows: ReviewRows, period: ReviewPeriod): PeriodRevi
     daysCounted,
     totals: totalsFor(rows, from, period.end),
     previous: totalsFor(rows, period.previousFrom, period.previousEnd),
+    noComparison: noComparison(rows.firstDay, period),
     habits,
     done: {
       steps: inPeriod(rows.steps, (s) => s.doneOn),
@@ -248,6 +254,14 @@ export function reviewPeriod(rows: ReviewRows, period: ReviewPeriod): PeriodRevi
     },
     categories: [...byCategory.values()].sort((a, b) => b.cents - a.cents),
   };
+}
+
+export type NoComparison = "first" | "not yet" | null;
+
+/** The days compared with all came before the user's first day: there's nothing to compare. */
+export function noComparison(firstDay: CalendarDate | undefined, period: ReviewPeriod): NoComparison {
+  if (firstDay === undefined || period.previousEnd >= firstDay) return null;
+  return firstDay >= period.from ? "first" : "not yet";
 }
 
 /** A habit's notes between two dates, oldest first. A note belongs to a check-in, so only done days have one. */
