@@ -208,3 +208,14 @@ export function reviewYearFor(param: unknown, today: CalendarDate, firstDay: Cal
   const wanted = valid ? Number(param) : lookingBack ? current - 1 : current;
   return Math.min(Math.max(wanted, earliest), current);
 }
+
+/**
+ * The Year in review card on Today: in the first week of January (the days the
+ * page opens on last year) it looks back on the year just gone. It takes the
+ * month card's place on the 1st, and the week card's on a Sunday or Monday.
+ */
+export function yearCardFor(today: CalendarDate): { year: number; title: string } | null {
+  if (today.slice(5, 7) !== "01" || Number(today.slice(8)) > LOOK_BACK_DAYS) return null;
+  const year = Number(today.slice(0, 4)) - 1;
+  return { year, title: `${year}, looking back` };
+}

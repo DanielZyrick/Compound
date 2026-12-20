@@ -102,14 +102,23 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   };
   const first = await check();
   expect(first).toMatchObject({ due: 1, sent: 1 });
-  // The 1st looks back on last month, Sundays on the week so far (both with what's still left); other days the
-  // usual reminder.
+  // January 1 looks back on last year, the 1st on last month, Sundays on the week so far (all with what's still
+  // left); other days the usual reminder.
   const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
   const lastMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
   lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
   const still = / Still today: 1 habit left, 1 follow-up and 1 to-do due\.$/;
+  const lastYear = Number(today.slice(0, 4)) - 1;
   expect(first.messages).toEqual([
-    today.endsWith("-01")
+    today.endsWith("-01-01")
+      ? {
+          userId: user.id,
+          title: `${lastYear}, looking back`,
+          body: expect.stringMatching(still),
+          url: `/review/year?year=${lastYear}`,
+          markDone,
+        }
+      : today.endsWith("-01")
       ? {
           userId: user.id,
           title: `${lastMonth.toLocaleString("en-US", { month: "long", timeZone: "UTC" })}, looking back`,

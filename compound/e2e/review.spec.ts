@@ -4,25 +4,43 @@ import { addDays, todayIn } from "../lib/dates/calendar";
 import { weekStart } from "../lib/habits/week";
 import { monthCardFor } from "../lib/review/month";
 import { reviewCardFor } from "../lib/review/week";
+import { yearCardFor } from "../lib/review/year";
 import { db, open, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
-test("Today shows the week in review card on Sundays and Mondays, and the month's on the 1st", async ({ page, context }) => {
+test("Today shows the week in review card on Sundays and Mondays, the month's on the 1st and the year's in early January", async ({
+  page,
+  context,
+}) => {
   const user = await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
   const today = todayIn(TEST_TIMEZONE);
+  const yearCard = yearCardFor(today);
   const monthCard = monthCardFor(today);
+  const yearRegion = page.getByRole("region", { name: "Year in review" });
   const monthRegion = page.getByRole("region", { name: "Month in review" });
-  if (monthCard) {
-    // Joined today, so on the 1st there's no last month to look back on: the week's card on a Monday or Sunday, or none.
+  if (yearCard || monthCard) {
+    // Joined today, so there's no last year or last month to look back on: the week's card on a Monday or Sunday, or none.
     await open(page, "/today");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(yearRegion).toHaveCount(0);
     await expect(monthRegion).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(reviewCardFor(today) ? 1 : 0);
   }
 
-  // Joined 40 days ago, so there's a last month.
+  // Joined 40 days ago, so there's a last month (and, in early January, a last year).
   await sql`update users set created_at = now() - interval '40 days' where id = ${user.id}`.execute(db);
   await open(page, "/today");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  // In the first week of January the year's card takes the place of the month's and the week's.
+  if (yearCard) {
+    await expect(monthRegion).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(0);
+    await expect(yearRegion).toContainText(yearCard.title);
+    await yearRegion.getByRole("link", { name: "Year in review" }).click();
+    await expect(page).toHaveURL(new RegExp(`/review/year\\?year=${yearCard.year}$`));
+    return;
+  }
+  await expect(yearRegion).toHaveCount(0);
 
   // On the 1st the month's card takes the place of the week's.
   if (monthCard) {

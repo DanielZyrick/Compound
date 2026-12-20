@@ -4,10 +4,11 @@ import { db } from "@/lib/db";
 import { getDueFollowUps } from "@/lib/contacts/queries";
 import { getTodayHabits } from "@/lib/habits/queries";
 import { getDueNotes } from "@/lib/notes/queries";
-import { getMonthReview, getWeekReview } from "@/lib/review/queries";
+import { getMonthReview, getWeekReview, getYearReview } from "@/lib/review/queries";
 import type { CalendarDate } from "@/lib/db/types";
 import { monthCardFor } from "@/lib/review/month";
-import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, weekMessage, type ReminderMessage } from "./due";
+import { yearCardFor } from "@/lib/review/year";
+import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, weekMessage, yearMessage, type ReminderMessage } from "./due";
 import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
 
@@ -94,11 +95,19 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
 type ReminderUser = { id: string; timezone: string; created_at: Date };
 
 /**
- * The look back that replaces the day's reminder: on the 1st, last month (the
- * same rule as Today's card, `monthCardFor`, so it wins over a Sunday and there's
- * still one notification a day); on Sundays, the week so far. Null on other days.
+ * The look back that replaces the day's reminder: on January 1, last year; on
+ * the 1st, last month (the same rule as Today's card, `monthCardFor`, so it wins
+ * over a Sunday and there's still one notification a day); on Sundays, the week
+ * so far. Null on other days. Today shows the year's card all week, but the
+ * notification looks back on the year once.
  */
 async function lookBack(user: ReminderUser, today: CalendarDate, left: ReminderMessage | null): Promise<PushMessage | null> {
+  const year = yearCardFor(today);
+  if (year && today.endsWith("-01-01")) {
+    const { review } = await getYearReview(user, String(year.year));
+    // Someone who started this year has no last year: getYearReview keeps them in their first one.
+    if (review.year === year.year) return yearMessage(year.year, review.sentence, left);
+  }
   const card = monthCardFor(today);
   if (card) {
     const { review } = await getMonthReview(user, card.month);

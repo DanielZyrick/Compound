@@ -97,6 +97,14 @@ export function monthMessage(month: Month, sentence: string, left: ReminderMessa
   return { title: `${name}, looking back`, body: `${sentence}${stillToday(left)}`, url: `/review/month?month=${month}` };
 }
 
+/**
+ * On January 1: last year, looking back (Year in review's sentence), with
+ * what's still left today. Sent even when nothing is left; tapping it opens that year.
+ */
+export function yearMessage(year: number, sentence: string, left: ReminderMessage | null): ReminderMessage & { url: string } {
+  return { title: `${year}, looking back`, body: `${sentence}${stillToday(left)}`, url: `/review/year?year=${year}` };
+}
+
 function stillToday(left: ReminderMessage | null): string {
   return left ? ` Still today: ${left.title.replace(/ today$/, "")}.` : "";
 }

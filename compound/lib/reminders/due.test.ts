@@ -9,6 +9,7 @@ import {
   reminderDue,
   reminderMessage,
   weekMessage,
+  yearMessage,
 } from "./due";
 
 // 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
@@ -205,5 +206,18 @@ describe("markDoneFor", () => {
 
   it("ignores habits that aren't due today", () => {
     expect(markDoneFor({ habits: [habit("h1", "Gym"), habit("h2", "Swim", { due: false })], followUps: none, dueNotes: none }, day)?.name).toBe("Gym");
+  });
+});
+
+describe("yearMessage", () => {
+  const sentence = "You showed up 212 of 365 days, finished 48 goal steps and did 60 lessons.";
+
+  it("is last year's sentence, named, opening that year's review", () => {
+    expect(yearMessage(2026, sentence, null)).toEqual({ title: "2026, looking back", body: sentence, url: "/review/year?year=2026" });
+  });
+
+  it("adds what's still left today", () => {
+    const left = { title: "2 habits left today", body: "Read and Gym" };
+    expect(yearMessage(2026, sentence, left).body).toBe(`${sentence} Still today: 2 habits left.`);
   });
 });

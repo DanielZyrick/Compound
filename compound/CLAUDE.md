@@ -204,7 +204,9 @@ Rules:
   shared `MoneyLines` (app/(app)/review/money-lines.tsx, also the month's) and the top 5 categories (`YEAR_TOP_CATEGORIES`)
   with their share, linking to /money/year. Pure logic in lib/review/year.ts (`reviewYear` on `reviewPeriod`), loaded by
   `getYearReview` (this year and last in `loadReviewRows`, goals, income via the shared `loadIncome`). Linked from Month in
-  review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`.
+  review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`. January 1 to 7, Today's review card
+  is last year's (`yearCardFor`, "2026, looking back"; `YearCard` in app/(app)/today/week-review-card.tsx, drawn at once,
+  sentence streamed), instead of the month's or the week's; someone who started this year gets those (`MonthOrWeekCard`).
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js
@@ -254,6 +256,9 @@ Rules:
 - "Mark done" (`markDoneFor`, lib/reminders/due.ts): only when exactly one habit is left and it isn't a track's habit, the message carries `markDone` { habitId, name, date, then } and sw.js adds a "Mark Gym done" action. Tapping it POSTs { habitId, date } as JSON to `/api/reminders/done` with the session cookie (Origin must be this site, JSON only, onboarded user, date must be the user's today: 409 otherwise), which ticks it through `setHabitDoneToday` (lib/habits/checkin.ts, shared with Today's `setCheckin`). Then sw.js shows a quiet notification (same tag) with `then` (what's still left) or "Gym done for today", and an Undo action: it POSTs { habitId, date, done: false } to the same route (same checks; `markDoneSchema`'s `done` defaults to true), which unticks it, and re-shows the original reminder (kept in the notification's data as `reminder`) with its Mark done button. On any failure it opens Today. In sw.js, `openPage` is the page loader (offline); the notification's helper is `showPage`.
 - Sundays (`isWeekDay`): the day's one notification is "Your week so far" instead (`weekMessage`): Week in review's sentence
   (`getWeekReview`) plus "Still today: …" if anything's left, opening /review. Sent even when nothing is left.
+- January 1 (`yearCardFor` and the date, so once, though Today's card shows all week): "2026, looking back" instead
+  (`yearMessage`): Year in review's sentence for last year (`getYearReview`) plus "Still today: …", opening
+  /review/year?year=YYYY. It wins over the month; someone who started this year gets the month, week or usual reminder.
 - The 1st (`monthCardFor`, the rule Today's card uses, so it wins over a Sunday): "November, looking back" instead
   (`monthMessage`): Month in review's sentence for last month (`getMonthReview`) plus "Still today: …", opening
   /review/month?month=YYYY-MM, sent even when nothing is left. Someone who started this month has no last month, so they

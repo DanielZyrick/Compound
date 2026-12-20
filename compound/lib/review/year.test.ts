@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
 import type { ReviewGoal } from "./month";
 import type { ReviewHabit } from "./week";
-import { firstYear, reviewYear, reviewYearFor, sameDayLastYear, type YearInput } from "./year";
+import { firstYear, reviewYear, reviewYearFor, sameDayLastYear, yearCardFor, type YearInput } from "./year";
 
 // 2026: January 1 is a Thursday, January 5 a Monday. December 17 is day 351 of 365.
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -216,5 +216,18 @@ describe("firstYear", () => {
   it("is the year of the first day, never after today", () => {
     expect(firstYear("2026-12-17", "2024-05-10")).toBe(2024);
     expect(firstYear("2026-12-17", "2027-01-01")).toBe(2026);
+  });
+});
+
+describe("yearCardFor", () => {
+  it("looks back on last year in the first week of January", () => {
+    expect(yearCardFor("2027-01-01")).toEqual({ year: 2026, title: "2026, looking back" });
+    expect(yearCardFor("2027-01-07")).toEqual({ year: 2026, title: "2026, looking back" });
+  });
+
+  it("is null the rest of the year", () => {
+    expect(yearCardFor("2027-01-08")).toBeNull();
+    expect(yearCardFor("2026-12-31")).toBeNull();
+    expect(yearCardFor("2027-02-01")).toBeNull();
   });
 });
