@@ -31,6 +31,27 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Python for automating everyday tasks/);
   await expect(page.getByRole("link", { name: "Continue with day 5" })).toBeVisible();
 
+  // An earlier track, finished: not among the active ones, but under Completed,
+  // opening on its recap (7 days, each with one graded choice and two written answers).
+  await open(page, "/tracks");
+  await expect(page.getByText(/Problem solving for developers/)).toHaveCount(0);
+  await open(page, "/tracks?show=completed");
+  await page.getByText(/Problem solving for developers/).first().click();
+  const recap = page.getByRole("region", { name: "Recap" });
+  await expect(recap).toContainText(/Finished \w{3} \d+/);
+  await expect(recap).toContainText("7 days, from");
+  await expect(recap.getByRole("definition").nth(0)).toHaveText("21"); // exercises answered
+  await expect(recap.getByRole("definition").nth(1)).toHaveText("7"); // right first time
+  await expect(recap.getByRole("definition").nth(2)).toHaveText("0"); // no mistakes
+  await expect(recap).toContainText("Its habit, Learn: Problem solving for developers in 7 days, is retired.");
+
+  // Its habit is under Habits → Archived, with its record and the track it finished with.
+  await open(page, "/habits");
+  await page.locator("summary", { hasText: "Archived" }).click();
+  const retired = page.getByRole("listitem").filter({ hasText: "Learn: Problem solving for developers in 7 days" });
+  await expect(retired).toContainText("7-day streak · best 7 · 7 days done");
+  await expect(retired).toContainText("Finished with Problem solving for developers in 7 days");
+
   // Money lists the repeating items: pay and the internet bill, plus a music
   // subscription still to add (due, or coming up early in the month).
   await open(page, "/money");

@@ -6,7 +6,7 @@ import { isValidTimezone } from "@/lib/dates/timezone";
 import { db } from "@/lib/db";
 import type { CalendarDate, Database } from "@/lib/db/types";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
-import { DEMO_HOURLY_CAP, DEMO_LIFETIME_HOURS, demoData, type DemoData } from "./data";
+import { DEMO_HOURLY_CAP, DEMO_LIFETIME_HOURS, demoData, type DemoData, type DemoLessonTrack } from "./data";
 
 // "Try the demo": creates a throwaway account filled with sample data. Called
 // by the demo sign-in provider in auth.ts. Demo users never call the AI or
@@ -87,6 +87,10 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
     const habitId = (name: string) => habitRows.find((h) => h.name === name)!.id;
     for (const h of data.habits) {
       await sql`update habits set created_at = now() - make_interval(days => ${h.startedDaysAgo}) where id = ${habitId(h.name)}`.execute(trx);
+      // A finished track's habit, retired the day the track finished.
+      if (h.retiredDaysAgo !== null) {
+        await sql`update habits set archived_at = now() - make_interval(days => ${h.retiredDaysAgo}) where id = ${habitId(h.name)}`.execute(trx);
+      }
     }
     await trx
       .insertInto("habit_checkins")
@@ -105,83 +109,11 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
       .values(data.habits.flatMap((h) => h.rests.map((date) => ({ habit_id: habitId(h.name), date }))))
       .execute();
 
-    // The Python track: its plan, finished lessons and answers.
-    const skill = data.skillTrack;
-    const learnHabit = data.habits.find((h) => h.linkedToTrack)!;
-    const skillTrack = await trx
-      .insertInto("tracks")
-      .values({
-        user_id: userId,
-        title: skill.title,
-        topic: skill.topic,
-        details: skill.details,
-        type: "skill",
-        level: skill.level,
-        reading_plan: null,
-        total_days: skill.days.length,
-        start_date: skill.startDate,
-        habit_id: habitId(learnHabit.name),
-        plan_source: "demo",
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const skillDays = await trx
-      .insertInto("track_days")
-      .values(
-        skill.days.map((d) => ({
-          track_id: skillTrack.id,
-          day_number: d.day,
-          title: d.title,
-          summary: d.summary,
-          completed_at: d.completedOn ? middayOf(d.completedOn) : null,
-        })),
-      )
-      .returning(["id", "day_number"])
-      .execute();
-    const finished = skill.days.filter((d) => d.lesson);
-    const lessons = await trx
-      .insertInto("lessons")
-      .values(
-        finished.map((d) => ({
-          track_day_id: skillDays.find((row) => row.day_number === d.day)!.id,
-          content: JSON.stringify(d.lesson),
-          source: "demo" as const,
-        })),
-      )
-      .returning(["id", "track_day_id"])
-      .execute();
-    await trx
-      .insertInto("attempts")
-      .values(
-        finished.flatMap((d) => {
-          const dayId = skillDays.find((row) => row.day_number === d.day)!.id;
-          const lessonId = lessons.find((l) => l.track_day_id === dayId)!.id;
-          return d.lesson!.exercises.map((exercise, index) =>
-            exercise.type === "multiple_choice"
-              ? {
-                  lesson_id: lessonId,
-                  user_id: userId,
-                  exercise_index: index,
-                  answer: String(d.missed?.exercise === index ? d.missed.choice : exercise.answerIndex),
-                  is_correct: d.missed?.exercise !== index,
-                  feedback: exercise.explanation,
-                  better_version: null,
-                  source: "auto" as const,
-                }
-              : {
-                  lesson_id: lessonId,
-                  user_id: userId,
-                  exercise_index: index,
-                  answer: exercise.sampleAnswer,
-                  is_correct: null, // demo answers aren't graded
-                  feedback: "This is a demo account, so this answer wasn't sent to the AI for feedback.",
-                  better_version: null,
-                  source: "demo" as const,
-                },
-          );
-        }),
-      )
-      .execute();
+    // The lesson tracks (the Python one going now, and the thinking one finished
+    // earlier), each with its habit, finished lessons and answers.
+    const trackHabit = (track: "skill" | "finished") => habitId(data.habits.find((h) => h.track === track)!.name);
+    await saveLessonTrack(trx, userId, data.skillTrack, trackHabit("skill"));
+    await saveLessonTrack(trx, userId, data.finishedTrack, trackHabit("finished"));
 
     // The reading track and its first reflection.
     const reading = data.readingTrack;
@@ -391,4 +323,83 @@ async function saveGoal(
     )
     .execute();
   return goal.id;
+}
+
+/** A demo skill or thinking track: its plan, finished lessons and answers. Completed once every day is done. */
+async function saveLessonTrack(trx: Transaction<Database>, userId: string, track: DemoLessonTrack, habitId: string) {
+  const saved = await trx
+    .insertInto("tracks")
+    .values({
+      user_id: userId,
+      title: track.title,
+      topic: track.topic,
+      details: track.details,
+      type: track.type,
+      level: track.level,
+      reading_plan: null,
+      total_days: track.days.length,
+      start_date: track.startDate,
+      habit_id: habitId,
+      status: track.days.every((d) => d.completedOn) ? "completed" : "active",
+      plan_source: "demo",
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const days = await trx
+    .insertInto("track_days")
+    .values(
+      track.days.map((d) => ({
+        track_id: saved.id,
+        day_number: d.day,
+        title: d.title,
+        summary: d.summary,
+        completed_at: d.completedOn ? middayOf(d.completedOn) : null,
+      })),
+    )
+    .returning(["id", "day_number"])
+    .execute();
+  const finished = track.days.filter((d) => d.lesson);
+  const lessons = await trx
+    .insertInto("lessons")
+    .values(
+      finished.map((d) => ({
+        track_day_id: days.find((row) => row.day_number === d.day)!.id,
+        content: JSON.stringify(d.lesson),
+        source: "demo" as const,
+      })),
+    )
+    .returning(["id", "track_day_id"])
+    .execute();
+  await trx
+    .insertInto("attempts")
+    .values(
+      finished.flatMap((d) => {
+        const dayId = days.find((row) => row.day_number === d.day)!.id;
+        const lessonId = lessons.find((l) => l.track_day_id === dayId)!.id;
+        return d.lesson!.exercises.map((exercise, index) =>
+          exercise.type === "multiple_choice"
+            ? {
+                lesson_id: lessonId,
+                user_id: userId,
+                exercise_index: index,
+                answer: String(d.missed?.exercise === index ? d.missed.choice : exercise.answerIndex),
+                is_correct: d.missed?.exercise !== index,
+                feedback: exercise.explanation,
+                better_version: null,
+                source: "auto" as const,
+              }
+            : {
+                lesson_id: lessonId,
+                user_id: userId,
+                exercise_index: index,
+                answer: exercise.sampleAnswer,
+                is_correct: null, // demo answers aren't graded
+                feedback: "This is a demo account, so this answer wasn't sent to the AI for feedback.",
+                better_version: null,
+                source: "demo" as const,
+              },
+        );
+      }),
+    )
+    .execute();
 }

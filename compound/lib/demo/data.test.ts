@@ -9,6 +9,7 @@ import { collectMistakes } from "@/lib/mistakes/collect";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
 import { shiftMonth } from "@/lib/money/summary";
 import { patterns } from "@/lib/progress/patterns";
+import { trackRecap } from "@/lib/tracks/recap";
 import { MAX_HABIT_NOTE } from "@/lib/validation/limits";
 import { DEMO_HISTORY_DAYS, demoData } from "./data";
 
@@ -30,8 +31,10 @@ describe.each(TODAYS)("demoData on %s", (today) => {
   });
 
   it("starts the track's habit with the track, so the days before it aren't misses", () => {
-    const learn = data.habits.find((h) => h.linkedToTrack)!;
-    expect(addDays(today, -learn.startedDaysAgo)).toBe(data.skillTrack.startDate);
+    for (const [kind, track] of [["skill", data.skillTrack], ["finished", data.finishedTrack]] as const) {
+      const learn = data.habits.find((h) => h.track === kind)!;
+      expect(addDays(today, -learn.startedDaysAgo)).toBe(track.startDate);
+    }
   });
 
   it("has enough history for Your patterns: Saturday is Read's weakest day, and it comes back after misses", () => {
@@ -42,7 +45,7 @@ describe.each(TODAYS)("demoData on %s", (today) => {
         schedule: h.schedule,
         weeklyTarget: h.weeklyTarget,
         createdOn: addDays(today, -h.startedDaysAgo),
-        archivedOn: null,
+        archivedOn: h.retiredDaysAgo === null ? null : addDays(today, -h.retiredDaysAgo),
         checkins: new Set(h.checkins),
         rests: new Set(h.rests),
       })),
@@ -88,7 +91,7 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     expect(read.rests).toHaveLength(1);
     expect(read.checkins).not.toContain(read.rests[0]);
     expect(habitStreaks(read, read.checkins, today, read.rests).current).toBe(8);
-    expect(data.habits.filter((h) => h.weeklyTarget !== null || h.linkedToTrack).every((h) => h.rests.length === 0)).toBe(true);
+    expect(data.habits.filter((h) => h.weeklyTarget !== null || h.track !== null).every((h) => h.rests.length === 0)).toBe(true);
   });
 
   it("has finished the Python track's first four days, one a day up to yesterday, with valid lessons", () => {
@@ -98,8 +101,41 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     for (const day of done) expect(lessonSchema("skill").safeParse(day.lesson).success).toBe(true);
     // Day 5 opens today, and the linked habit was ticked by those lessons.
     expect(data.skillTrack.days[4]).toMatchObject({ day: 5, completedOn: null, lesson: null });
-    const learn = data.habits.find((h) => h.linkedToTrack)!;
+    const learn = data.habits.find((h) => h.track === "skill")!;
     expect(learn.checkins).toEqual(done.map((d) => d.completedOn));
+  });
+
+  it("finished a seven-day thinking track 34 days ago, one day a day, with valid lessons", () => {
+    const track = data.finishedTrack;
+    expect(track.type).toBe("thinking");
+    expect(track.days).toHaveLength(7);
+    expect(track.days.map((d) => d.completedOn)).toEqual(track.days.map((_, i) => addDays(today, -40 + i)));
+    for (const day of track.days) {
+      expect(lessonSchema("thinking").safeParse(day.lesson).success).toBe(true);
+      expect(day.missed).toBeNull();
+    }
+    // Its recap: started 40 days ago, took 7 days.
+    const recap = trackRecap({
+      type: "thinking",
+      startDate: track.startDate,
+      finishedOn: track.days.at(-1)!.completedOn!,
+      totalDays: track.days.length,
+      firstAnswers: track.days.flatMap((d) => d.lesson!.exercises.map((e) => ({ isCorrect: e.type === "multiple_choice" ? true : null }))),
+      mistakes: [],
+      reflections: 0,
+    });
+    expect(recap).toMatchObject({ finishedOn: addDays(today, -34), tookDays: 7, exercises: { answered: 21, rightFirstTime: 7, mistakes: 0 } });
+  });
+
+  it("ticked the finished track's habit with its lessons, then retired it on the last one's day", () => {
+    const learn = data.habits.find((h) => h.track === "finished")!;
+    const lessonDays = data.finishedTrack.days.map((d) => d.completedOn);
+    expect(learn.checkins).toEqual(lessonDays);
+    expect(addDays(today, -learn.retiredDaysAgo!)).toBe(lessonDays.at(-1));
+    // Only that habit is archived.
+    expect(data.habits.filter((h) => h.retiredDaysAgo !== null)).toEqual([learn]);
+    // Its record when archived: a 7-day streak.
+    expect(habitStreaks(learn, learn.checkins, addDays(today, -learn.retiredDaysAgo!)).current).toBe(7);
   });
 
   it("got two multiple-choice questions wrong, so Mistakes to review has something to show", () => {

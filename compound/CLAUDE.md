@@ -221,7 +221,8 @@ Rules:
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js
   "demo" Credentials provider (auth.ts) creates a brand-new demo user per click (lib/demo/create.ts) filled with
   twelve weeks of sample data (`DEMO_HISTORY_DAYS`, the window Your patterns looks at; lib/demo/data.ts, pure and tested:
-  Read skips most Saturdays, the gym falls short some weeks, a finished "Run my first 5K" goal, three months of money), in
+  Read skips most Saturdays, the gym falls short some weeks, a finished "Run my first 5K" goal, a finished
+  7-day thinking track whose habit was retired that day (`finishedTrack`, saved by `saveLessonTrack` like the Python one), three months of money), in
   the browser's timezone. Each habit starts on its own day (`startedDaysAgo`: the track's habit with the track). Demo users never call
   the AI (runAiTask) or Google (lib/calendar); old demos (24 h) are deleted whenever a demo starts, at most 50 start
   per hour (?error=CredentialsSignin&code=demo_busy), and a strip at the bottom of every page (components/demo-banner.tsx) offers "Sign in to start your

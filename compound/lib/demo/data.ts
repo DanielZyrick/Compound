@@ -35,10 +35,15 @@ export type DemoHabit = {
   rests: CalendarDate[];
   /** Notes on check-ins ("ran 5 km"); each on one of its check-in dates. */
   notes: { date: CalendarDate; text: string }[];
-  linkedToTrack: boolean;
+  /** The track whose lessons tick it: the Python one going now, or the one finished earlier. */
+  track: "skill" | "finished" | null;
   /** How many days ago it was made: the start of its history. */
   startedDaysAgo: number;
+  /** How many days ago it was archived; null while active. */
+  retiredDaysAgo: number | null;
 };
+
+type Miss = { exercise: number; choice: number };
 
 export type DemoData = ReturnType<typeof demoData>;
 
@@ -46,33 +51,33 @@ export function demoData(today: CalendarDate) {
   const ago = (days: number) => addDays(today, -days);
 
   // Learning: a 14-day Python track, days 1 to 4 done (one a day), day 5 open today.
-  const topic = "Python for automating everyday tasks";
-  const plan = demoPlan({ topic, type: "skill", level: "beginner", totalDays: 14 });
   const trackDaysAgo = 4;
-  const trackStart = ago(trackDaysAgo);
-  // Two wrong multiple-choice picks (exercise index, choice index), so
-  // "Mistakes to review" has something to show.
-  const misses: Record<number, { exercise: number; choice: number }> = {
-    2: { exercise: 1, choice: 1 },
-    4: { exercise: 0, choice: 3 },
-  };
-  const skillTrack = {
-    title: plan.title,
-    topic,
+  const skillTrack = lessonTrack({
+    topic: "Python for automating everyday tasks",
+    type: "skill",
     details: "I want to rename files and clean up spreadsheets at work. I know what variables are already.",
-    level: "beginner" as const,
-    startDate: trackStart,
-    days: plan.days.map((d) => ({
-      ...d,
-      completedOn: d.day <= 4 ? addDays(trackStart, d.day - 1) : null,
-      missed: misses[d.day] ?? null,
-      lesson:
-        d.day <= 4
-          ? (demoLesson({ type: "skill", topic, dayTitle: d.title, daySummary: d.summary }) satisfies LessonContent)
-          : null,
-    })),
-  };
+    totalDays: 14,
+    startDate: ago(trackDaysAgo),
+    daysDone: 4,
+    // Two wrong multiple-choice picks (exercise index, choice index), so
+    // "Mistakes to review" has something to show.
+    misses: { 2: { exercise: 1, choice: 1 }, 4: { exercise: 0, choice: 3 } },
+  });
   const lessonDates = skillTrack.days.flatMap((d) => (d.completedOn ? [d.completedOn] : []));
+
+  // An earlier thinking track, finished one day a day (40 to 34 days ago), so
+  // Learn's Completed list and a track recap have something to show. Its habit
+  // was retired the day it finished, as finishing a real track does.
+  const finishedDaysAgo = 40;
+  const finishedTrack = lessonTrack({
+    topic: "Problem solving for developers",
+    type: "thinking",
+    details: null,
+    totalDays: 7,
+    startDate: ago(finishedDaysAgo),
+    daysDone: 7,
+    misses: {},
+  });
 
   // Reading: John, day 1 read yesterday with a reflection, day 2 open today.
   const john = findReadingPlan("john-21")!;
@@ -118,8 +123,9 @@ export function demoData(today: CalendarDate) {
       ],
       rests: [],
       notes: [],
-      linkedToTrack: false,
+      track: null,
       startedDaysAgo: DEMO_HISTORY_DAYS,
+      retiredDaysAgo: null,
     },
     {
       // Every day: a current streak of 8, a miss before it, a rest day and a
@@ -134,8 +140,9 @@ export function demoData(today: CalendarDate) {
         { date: ago(3), text: "Read on the bus, 15 pages" },
         { date: ago(6), text: "Only 5 pages, but kept the streak" },
       ],
-      linkedToTrack: false,
+      track: null,
       startedDaysAgo: DEMO_HISTORY_DAYS,
+      retiredDaysAgo: null,
     },
     {
       // Made with the track, so its history starts there.
@@ -145,8 +152,21 @@ export function demoData(today: CalendarDate) {
       checkins: lessonDates,
       rests: [],
       notes: [],
-      linkedToTrack: true,
+      track: "skill",
       startedDaysAgo: trackDaysAgo,
+      retiredDaysAgo: null,
+    },
+    {
+      // The finished track's: ticked by its seven lessons, retired on the last one's day.
+      name: `Learn: ${finishedTrack.title}`.slice(0, 60),
+      schedule: EVERY_DAY,
+      weeklyTarget: null,
+      checkins: finishedTrack.days.map((d) => d.completedOn!),
+      rests: [],
+      notes: [],
+      track: "finished",
+      startedDaysAgo: finishedDaysAgo,
+      retiredDaysAgo: finishedDaysAgo - (finishedTrack.days.length - 1),
     },
   ];
 
@@ -393,6 +413,7 @@ export function demoData(today: CalendarDate) {
     },
     habits,
     skillTrack,
+    finishedTrack,
     readingTrack,
     goal,
     finishedGoal,
@@ -403,6 +424,50 @@ export function demoData(today: CalendarDate) {
     contacts,
   };
 }
+
+/**
+ * A demo skill or thinking track from the demo plan: the first `daysDone` days
+ * done one a day from `startDate`, each with its demo lesson.
+ */
+function lessonTrack({
+  topic,
+  type,
+  details,
+  totalDays,
+  startDate,
+  daysDone,
+  misses,
+}: {
+  topic: string;
+  type: "skill" | "thinking";
+  details: string | null;
+  totalDays: number;
+  startDate: CalendarDate;
+  daysDone: number;
+  /** Wrong multiple-choice first picks, by day number. */
+  misses: Record<number, Miss>;
+}) {
+  const plan = demoPlan({ topic, type, level: "beginner", totalDays });
+  return {
+    title: plan.title,
+    topic,
+    type,
+    details,
+    level: "beginner" as const,
+    startDate,
+    days: plan.days.map((d) => {
+      const done = d.day <= daysDone;
+      return {
+        ...d,
+        completedOn: done ? addDays(startDate, d.day - 1) : null,
+        missed: misses[d.day] ?? null,
+        lesson: done ? (demoLesson({ type, topic, dayTitle: d.title, daySummary: d.summary }) satisfies LessonContent) : null,
+      };
+    }),
+  };
+}
+
+export type DemoLessonTrack = ReturnType<typeof lessonTrack>;
 
 /** The last `count` days before today, oldest first. */
 function datesBack(today: CalendarDate, count: number): CalendarDate[] {
