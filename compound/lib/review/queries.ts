@@ -8,6 +8,7 @@ import { checkBackIds, getMistakeCounts } from "@/lib/mistakes/queries";
 import { monthRange, shiftMonth } from "@/lib/money/summary";
 import { firstMonth, reviewMonth, reviewMonthFor } from "./month";
 import { firstWeek, reviewWeek, reviewWeekFor, upcoming, type ReviewRows, type UpcomingItem } from "./week";
+import { firstYear, reviewYear, reviewYearFor } from "./year";
 
 type User = { id: string; timezone: string; created_at: Date };
 
@@ -75,23 +76,51 @@ export async function getMonthReview(user: User, monthParam: unknown) {
       .where("monthly_budget_cents", "is not", null)
       .execute(),
     getGoals(user.id, today),
-    db
-      .selectFrom("transactions")
-      .select(["occurred_on", "amount_cents"])
-      .where("user_id", "=", user.id)
-      .where("kind", "=", "income")
-      .where("occurred_on", ">=", from)
-      .where("occurred_on", "<=", to)
-      .execute(),
+    loadIncome(user.id, from, to),
   ]);
   const review = reviewMonth({
     ...rows,
     month,
     budgets: budgets.map((b) => ({ categoryId: b.id, name: b.name, budgetCents: b.monthly_budget_cents! })),
     goals: goals.map((g) => ({ ...g, status: g.schedule.status })),
-    income: income.map((i) => ({ occurredOn: i.occurred_on, amountCents: i.amount_cents })),
+    income,
   });
   return { review, today, earliest: firstMonth(today, firstDay) };
+}
+
+/**
+ * Year in review for the year a ?year= value opens: that year and the one
+ * before it (to compare), with the goals and income, in the same few queries
+ * as the month.
+ */
+export async function getYearReview(user: User, yearParam: unknown) {
+  const today = todayIn(user.timezone);
+  const habitRows = await loadHabits(user.id);
+  const firstDay = firstDayOf(user, habitRows);
+  const year = reviewYearFor(yearParam, today, firstDay);
+
+  const from = `${year - 1}-01-01`;
+  const to = `${year}-12-31`;
+  const [rows, goals, income] = await Promise.all([
+    loadReviewRows(user, habitRows, from, to),
+    getGoals(user.id, today),
+    loadIncome(user.id, from, to),
+  ]);
+  const review = reviewYear({ ...rows, year, goals: goals.map((g) => ({ ...g, status: g.schedule.status })), income });
+  return { review, today, earliest: firstYear(today, firstDay) };
+}
+
+/** Income between two days, by the day it came in. */
+async function loadIncome(userId: string, from: CalendarDate, to: CalendarDate) {
+  const rows = await db
+    .selectFrom("transactions")
+    .select(["occurred_on", "amount_cents"])
+    .where("user_id", "=", userId)
+    .where("kind", "=", "income")
+    .where("occurred_on", ">=", from)
+    .where("occurred_on", "<=", to)
+    .execute();
+  return rows.map((i) => ({ occurredOn: i.occurred_on, amountCents: i.amount_cents }));
 }
 
 type HabitRow = Awaited<ReturnType<typeof loadHabits>>[number];

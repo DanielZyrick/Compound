@@ -300,11 +300,11 @@ export function weekSentence(review: Pick<WeekReview, "activeDays" | "daysElapse
 }
 
 /**
- * The sentence for any period: a week or a month. `length` is how many days it
- * has, so "so far" shows only while it's going.
+ * The sentence for any period: a week, a month or a year. `length` is how many
+ * days it has, so "so far" shows only while it's going.
  */
 export function periodSentence(review: {
-  unit: "week" | "month";
+  unit: "week" | "month" | "year";
   activeDays: number;
   daysElapsed: number;
   isCurrent: boolean;

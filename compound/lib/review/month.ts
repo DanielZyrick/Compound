@@ -177,7 +177,15 @@ export function moneyPeriod(
  */
 export function monthGoals(goals: ReviewGoal[], month: Month, today: CalendarDate): MonthGoal[] {
   const { start, end } = monthRange(month);
-  const inMonth = (date: CalendarDate | null) => date !== null && date >= start && date <= end;
+  return goalsBetween(goals, start, end, monthOf(today) === month);
+}
+
+/**
+ * The goals going between two days (a month or a year), as monthGoals
+ * describes. `withStatus`: show today's status, for the period that's going now.
+ */
+export function goalsBetween(goals: ReviewGoal[], start: CalendarDate, end: CalendarDate, withStatus: boolean): MonthGoal[] {
+  const inPeriod = (date: CalendarDate | null) => date !== null && date >= start && date <= end;
   return goals
     .filter((goal) => {
       const finished = finishDate(goal.milestones);
@@ -185,16 +193,16 @@ export function monthGoals(goals: ReviewGoal[], month: Month, today: CalendarDat
     })
     .map((goal) => {
       const finished = finishDate(goal.milestones);
-      const finishedOn = inMonth(finished) ? finished : null;
+      const finishedOn = inPeriod(finished) ? finished : null;
       return {
         id: goal.id,
         title: goal.title,
         progressStart: progressBy(goal.milestones, addDays(start, -1)),
         progressEnd: progressBy(goal.milestones, end),
-        stepsDone: goal.milestones.flatMap((m) => m.steps).filter((s) => inMonth(s.doneOn)).length,
-        milestonesFinished: goal.milestones.filter((m) => inMonth(finishDate([m]))).map((m) => m.title),
+        stepsDone: goal.milestones.flatMap((m) => m.steps).filter((s) => inPeriod(s.doneOn)).length,
+        milestonesFinished: goal.milestones.filter((m) => inPeriod(finishDate([m]))).map((m) => m.title),
         finishedOn,
-        status: monthOf(today) === month && !finishedOn && goal.status !== "completed" ? goal.status : null,
+        status: withStatus && !finishedOn && goal.status !== "completed" ? goal.status : null,
       };
     });
 }
