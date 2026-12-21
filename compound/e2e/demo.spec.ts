@@ -66,6 +66,10 @@ test("try the demo from the landing page, then leave it", async ({ page, context
   await expect(retired).toContainText("7-day streak · best 7 · 7 days done");
   await expect(retired).toContainText("Finished with Problem solving for developers in 7 days");
 
+  // Progress counts every lesson and the one reading, each word fitting its number.
+  await open(page, "/progress");
+  await expect(page.getByText("11 lessons · 1 reading", { exact: true })).toBeVisible();
+
   // Money lists the repeating items: pay and the internet bill, plus a music
   // subscription still to add (due, or coming up early in the month).
   await open(page, "/money");

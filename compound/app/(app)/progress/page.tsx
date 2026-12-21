@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { describeHabitSchedule } from "@/lib/habits/weekly";
 import { getProgress, getYear, type Progress } from "@/lib/progress/queries";
+import { plural } from "@/lib/utils";
 import { CheckinGrid, GridLegend } from "./checkin-grid";
 import { PatternsView } from "./patterns-view";
 import { YearView } from "./year-view";
@@ -153,7 +154,7 @@ function StatTiles({ stats }: { stats: Progress["stats"] }) {
     {
       label: "Lessons and readings",
       value: stats.lessonsDone + stats.readingsDone,
-      note: `${stats.lessonsDone} lessons · ${stats.readingsDone} readings`,
+      note: `${plural(stats.lessonsDone, "lesson")} · ${plural(stats.readingsDone, "reading")}`,
     },
     { label: "Reflections", value: stats.reflections, note: "written so far" },
   ];
