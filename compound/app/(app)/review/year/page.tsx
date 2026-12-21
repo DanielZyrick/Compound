@@ -7,11 +7,13 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/amount";
 import { monthOf } from "@/lib/money/summary";
 import { getYearReview } from "@/lib/review/queries";
+import { canShareYear } from "@/lib/review/share";
 import type { YearReview } from "@/lib/review/year";
 import { cn, inlineLink } from "@/lib/utils";
 import { MonthGoals } from "../month/month-goals";
 import { MoneyLines } from "../money-lines";
 import { StatTiles } from "../summary";
+import { ShareYearButton } from "./share-year-button";
 import { YearDone } from "./year-done";
 import { YearHabits } from "./year-habits";
 import { YearMonths } from "./year-months";
@@ -65,6 +67,11 @@ async function Review({ searchParams }: Pick<PageProps<"/review/year">, "searchP
           unit="year"
           currency={user.currency}
         />
+        {canShareYear(review) && (
+          <div className="-mt-6">
+            <ShareYearButton year={review.year} />
+          </div>
+        )}
 
         <section aria-labelledby="months-heading">
           <h2 id="months-heading" className="text-lg font-semibold">

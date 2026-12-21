@@ -216,6 +216,13 @@ Rules:
   review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`. January 1 to 7, Today's review card
   is last year's (`yearCardFor`, "2026, looking back"; `YearCard` in app/(app)/today/week-review-card.tsx, drawn at once,
   sentence streamed), instead of the month's or the week's; someone who started this year gets those (`MonthOrWeekCard`).
+  "Share your year" (`ShareYearButton`, app/(app)/review/year/share-year-button.tsx; under the tiles once a day showed up,
+  `canShareYear`): GET /api/review/year/image?year=YYYY (401 signed out, 400 without a year; same `getYearReview`, so it
+  can't disagree with the page) draws a 1080×1350 PNG with next/og (`ImageResponse`, flexbox only), no-store, nothing saved.
+  Only counts: the sentence, up to 3 numbers and a bar per month (`shareCard`, lib/review/share.ts, pure and tested); never
+  money or names. Fonts are TTF copies of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied
+  from the light theme. On a touch screen that can share files it opens the share sheet, otherwise it downloads.
+  `e2e/review-share.spec.ts`.
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js
