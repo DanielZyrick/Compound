@@ -53,6 +53,12 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
   <img src="docs/screenshots/today-phone-dark.png" alt="Today on a phone in dark mode" width="260">
 </p>
 
+<p>
+  <img src="docs/screenshots/review-month-phone.png" alt="Month in review on a phone: the days showed up as a calendar" width="260">
+  &nbsp;
+  <img src="docs/screenshots/review-year-phone.png" alt="Year in review on a phone: four numbers for the year" width="260">
+</p>
+
 ## Tech stack
 
 - **[Next.js 16](https://nextjs.org)** (App Router, Cache Components, partial prerendering) and **React 19**
