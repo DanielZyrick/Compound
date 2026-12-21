@@ -28,7 +28,9 @@ export default defineConfig({
   // goal saves a whole plan, and slower machines took longer than the defaults.
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  // On GitHub, also "github": each failure becomes a note on the run (test name and error), which the
+  // public API shows without signing in, unlike the job's log.
+  reporter: process.env.CI ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   globalTeardown: "./e2e/global-teardown.ts",
   use: {
     baseURL: `http://localhost:${PORT}`,

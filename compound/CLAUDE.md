@@ -456,6 +456,9 @@ Rules:
 - CI (`.github/workflows/ci.yml`, repo root) runs typecheck, lint, unit tests and e2e on every
   push and PR, e2e against a throwaway Postgres service with dummy secrets (E2E_DB_HOST=localhost).
   It never touches Neon. `npm run typecheck` runs `next typegen` first, so route types exist.
+  On CI, Playwright's `github` reporter also runs (playwright.config.ts): each failing test becomes an annotation with
+  its name and error, readable without signing in (GitHub API: check-runs/<id>/annotations), unlike the job's log.
+  No retries: a test that fails once fails the run.
 - Never print secret values. When inspecting env files, show variable names and hostnames only.
 - E2E tests refuse to run unless DATABASE_URL's host equals E2E_DB_HOST (the dev host, or localhost).
 - Locally, e2e tests use a local Postgres when `compound/.env.e2e` exists (gitignored; `playwright.config.ts` loads it
