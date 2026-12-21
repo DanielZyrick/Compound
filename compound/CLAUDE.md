@@ -351,6 +351,9 @@ Rules:
 - Form actions return `{ errors: string[] }` with messages written for the user.
 - Batch inserts where possible; avoid one round trip per row.
 - Unit tests sit next to the code (`*.test.ts`). E2E tests live in `e2e/`.
+- A link styled as a button uses `className={buttonVariants(...)}` (components/ui/button.tsx). `buttonVariants` returns merged
+  classes (`cn`), so a variant's or size's border and radius win over the base's; before that, outline links showed no
+  border in light mode. `components/ui/button.test.ts` guards it.
 - The `shadcn` package is not installed: its base styles are copied into `app/shadcn.css` (from 4.22.1), and components are added with `npx shadcn@<version> add`. `package.json` overrides `minimatch` to 11 for the ESLint TypeScript tooling (an audit fix); remove the override once typescript-eslint asks for 11 itself.
 
 ## Accessibility

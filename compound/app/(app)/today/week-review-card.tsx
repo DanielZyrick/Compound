@@ -8,7 +8,6 @@ import { getMonthReview, getWeekReview, getYearReview } from "@/lib/review/queri
 import { canShareYear } from "@/lib/review/share";
 import { reviewCardFor } from "@/lib/review/week";
 import { yearCardFor } from "@/lib/review/year";
-import { cn } from "@/lib/utils";
 
 type User = { id: string; timezone: string; created_at: Date };
 
@@ -131,8 +130,7 @@ function CardFrame({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {action}
-        {/* Through cn, so the outline's border wins over the base style's transparent one, like the Share button's. */}
-        <Link href={href} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+        <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <ChartColumn />
           {name}
         </Link>
