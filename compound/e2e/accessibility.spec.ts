@@ -15,6 +15,8 @@ test("public pages and every main page pass an accessibility scan", async ({ pag
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
   await page.waitForLoadState("networkidle");
+  // After the sign-in redirect, the new page's <title> can land a moment after the network goes quiet.
+  await expect(page).toHaveTitle(/^Today/);
   await expectAccessible(page, "/today");
 
   // The sample track, a finished lesson (code, exercises and feedback) and its mistakes.
