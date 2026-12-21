@@ -1,7 +1,6 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { IMAGE_FONTS, INK, Logo, PAPER } from "@/lib/images/brand";
 import {
   SHARE_IMAGE,
   type ShareCalendar,
@@ -14,41 +13,14 @@ import {
 
 /**
  * Draws a share card (lib/review/share.ts) as a PNG with next/og, for the
- * year's, the month's and the week's image routes. Nothing is stored. The fonts are TTF
- * copies of the site's own (assets/fonts, SIL Open Font License), because the
- * image renderer can't read WOFF2. Only flexbox and a subset of CSS work here (Satori).
+ * year's, the month's and the week's image routes. Nothing is stored. Fonts,
+ * colours and the logo are shared with the link preview (lib/images/brand.tsx).
  */
-
-const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
-const [frauncesRegular, frauncesSemiBold, sansRegular, sansSemiBold] = await Promise.all([
-  font("Fraunces-Regular.ttf"),
-  font("Fraunces-SemiBold.ttf"),
-  font("InstrumentSans-Regular.ttf"),
-  font("InstrumentSans-SemiBold.ttf"),
-]);
-
-// The light theme's colours (app/globals.css): the image can't read CSS variables.
-const INK = {
-  paper: "#fbfaf6",
-  ink: "#1b1a17",
-  muted: "#68645a",
-  faint: "#b5b0a5",
-  green: "#1d5c41",
-  leaf: "#2b7449",
-  track: "#f1eee6",
-  border: "#e6e1d6",
-  gridLine: "rgba(27, 26, 23, 0.05)",
-};
 
 export function shareImage(card: ShareCard, fileName: string): ImageResponse {
   return new ImageResponse(<Card card={card} />, {
     ...SHARE_IMAGE,
-    fonts: [
-      { name: "Fraunces", data: frauncesRegular, weight: 400, style: "normal" },
-      { name: "Fraunces", data: frauncesSemiBold, weight: 600, style: "normal" },
-      { name: "Instrument Sans", data: sansRegular, weight: 400, style: "normal" },
-      { name: "Instrument Sans", data: sansSemiBold, weight: 600, style: "normal" },
-    ],
+    fonts: [...IMAGE_FONTS],
     headers: {
       "Content-Disposition": `attachment; filename="${fileName}"`,
       // Personal data: never kept by a browser or shared cache.
@@ -71,22 +43,11 @@ function Card({ card }: { card: ShareCard }) {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: 88,
-        backgroundColor: INK.paper,
-        backgroundImage: `linear-gradient(to right, ${INK.gridLine} 1px, transparent 1px), linear-gradient(to bottom, ${INK.gridLine} 1px, transparent 1px)`,
-        backgroundSize: "36px 36px",
-        color: INK.ink,
-        fontFamily: "Instrument Sans",
+        ...PAPER,
       }}
     >
       <div style={{ display: "flex", flexDirection: "column" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <svg viewBox="0 0 24 24" width="48" height="48">
-            <circle cx="4.5" cy="19" r="2.5" fill={INK.ink} />
-            <circle cx="10.5" cy="13.5" r="3.5" fill={INK.ink} />
-            <circle cx="18" cy="6.5" r="5" fill={INK.green} />
-          </svg>
-          <span style={{ fontFamily: "Fraunces", fontWeight: 600, fontSize: 44 }}>Compound</span>
-        </div>
+        <Logo size={48} />
         <span
           style={{
             marginTop: month ? 40 : 56,

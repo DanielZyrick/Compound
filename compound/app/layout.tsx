@@ -36,10 +36,26 @@ const caveat = Caveat({
   preload: false,
 });
 
+const description = "Small daily steps, compounding growth: habits, daily lessons, goals and money in one place.";
+
 export const metadata: Metadata = {
+  // Link previews need full addresses: the production domain on Vercel (a preview deploy uses its own, set by
+  // Next.js), localhost elsewhere. The same as Next.js's own fallback, set here so builds don't warn about it.
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000",
+  ),
   // Pages set their own name, e.g. "Habits" becomes "Habits · Compound".
   title: { default: "Compound", template: "%s · Compound" },
-  description: "Small daily steps, compounding growth: habits, daily lessons and goals in one place.",
+  description,
+  // The link preview's text; its picture is app/opengraph-image.tsx. X shows it large.
+  openGraph: {
+    title: "Compound · Small daily steps, compounding growth",
+    description,
+    siteName: "Compound",
+    type: "website",
+    locale: "en_US",
+  },
+  twitter: { card: "summary_large_image" },
   // Added to an iPhone's home screen, it opens full screen under this name.
   // The manifest (app/manifest.ts) and icon (app/apple-icon.png) are picked up by file name.
   appleWebApp: { title: "Compound", statusBarStyle: "default" },

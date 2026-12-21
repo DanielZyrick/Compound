@@ -7,7 +7,9 @@ import { authConfig } from "./auth.config";
 // The real check is requireUser() in lib/auth/dal.ts.
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_PATHS = ["/", "/login", "/privacy"];
+// /opengraph-image is the link preview's picture (app/opengraph-image.tsx): link previewers
+// fetch it signed out, and it has no dot, so the matcher below doesn't skip it.
+const PUBLIC_PATHS = ["/", "/login", "/privacy", "/opengraph-image"];
 
 export default auth((req) => {
   const isPublic = PUBLIC_PATHS.includes(req.nextUrl.pathname);

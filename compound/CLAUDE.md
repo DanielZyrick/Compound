@@ -228,7 +228,7 @@ Rules:
   `monthShareCard`, `weekShareCard`, lib/review/share.ts): the sentence, up to 3 numbers, and a bar per month, the
   month's Monday-first calendar or the week's seven days, marked like the page's; never money or names. The week's title
   is the week page's own `weekLabel` ("Dec 14 – 20, 2026"), drawn smaller when it spans two months. Fonts are TTF copies
-  of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied from the light theme. On a touch
+  of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied from the light theme (both in lib/images/brand.tsx, with the logo and the paper). On a touch
   screen that can share files it opens the share sheet, otherwise it downloads (compound-2026.png, compound-2026-12.png,
   compound-week-2026-12-14.png). `e2e/review-share.spec.ts`, `e2e/review-share-month.spec.ts`,
   `e2e/review-share-week.spec.ts`.
@@ -254,6 +254,15 @@ Rules:
   transactions.category_id is `on delete restrict`; everything else cascades from users.
 - Search (Ctrl+K / ⌘K anywhere, the sidebar's Search button, the phone header's icon): `SearchProvider` (components/app-shell/search.tsx, wraps the (app) layout) holds one native `<dialog>` (showModal: focus kept inside, Escape closes, focus returns). Pages and actions match on the device (`matchPages`, lib/search/pages.ts); from 2 characters GET /api/search returns the user's habits, habit notes (newest first: the note, then "Run · Tue, Dec 9", the year only when it isn't this year, `noteDay`; opens `/progress?habit=<id>`, or /habits for an archived habit), goals, tracks, lesson titles (not archived tracks), notes (title and text) and contacts (name, role, company), 5 per kind, names starting with the search first (`searchUserData(user, query)`, lib/search/queries.ts, every query by user_id; habit notes through their habit's user_id). Links, second lines and group order are pure (`toResults`, `orderGroups`, lib/search/results.ts). The input is an ARIA combobox (aria-activedescendant). `e2e/search.spec.ts`.
 - There is no /explore page: AI-recommended tracks are "Recommended for you" on Learn (see /profile above).
+
+## Link preview
+- `app/opengraph-image.tsx`: the picture shown when a Compound link is pasted into LinkedIn, Messenger, Slack, X or email
+  (1200×630, drawn with next/og from lib/images/brand.tsx, the share pictures' fonts and colours; built once, no user data).
+  Its text is `openGraph` and `twitter` (summary_large_image) in app/layout.tsx; `metadataBase` is the Vercel production
+  domain (VERCEL_PROJECT_PRODUCTION_URL), localhost elsewhere, which is Next.js's own fallback, set so builds don't warn.
+  The crawlers are signed out: `/opengraph-image` has no dot, so proxy.ts lists it in PUBLIC_PATHS (without it, a 307 to
+  /login). A new public picture or file without a dot needs the same. `e2e/link-preview.spec.ts` checks the tags on / and
+  /login and fetches the picture signed out.
 
 ## Installing (PWA)
 - Compound can be installed ("Add to Home Screen" / Install app) and opens full screen on Today. `app/manifest.ts`
