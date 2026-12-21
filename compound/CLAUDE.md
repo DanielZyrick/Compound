@@ -360,6 +360,12 @@ Rules:
 - An `aria-label` must start with (or contain) the visible text, for voice control. Where the visible text is a short form
   ("Mon 7", "Mar"), put the full name in an `sr-only` span and mark the visible text `aria-hidden` instead. Don't fade
   text with opacity, and keep `text-subtle` for large text only.
+- Page titles after an in-app navigation: when the page wasn't prefetched (a server action's redirect, such as signing in
+  or leaving the demo, or a link clicked before its prefetch arrived), Next.js shows the page first and adds its `<title>`
+  a moment later (streaming metadata: milliseconds, a few hundred under load). Not our code: every page's metadata is
+  static. The only switch (`htmlLimitedBots: /.*/`) would give every visitor the bot path, losing the prerendered shell.
+  Next's route announcer reads the page's `<h1>` when there's no title yet, so every page keeps an `<h1>`. A test that
+  scans or checks the title after such a navigation waits for it first (`toHaveTitle`), like the accessibility test.
 - A link inside a sentence uses `inlineLink` (lib/utils.ts: underlined, WCAG 1.4.1); a link that stands alone needn't.
 - The only dialog is Search (a native `<dialog>`, scanned open in the keyboard test). "Are you sure?" is inline, replacing the button that asked. `useInlineConfirm`
   (components/use-inline-confirm.ts) moves focus to Cancel when it opens and back to that button when it's cancelled; use
