@@ -31,7 +31,7 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | **A goal that's slipping** | **Money for the month** |
 | ![A goal page with its savings, progress and adjusted dates](docs/screenshots/goal.png) | ![The Money page with the add form and monthly totals](docs/screenshots/money.png) |
 | **Recommended for you** | **About you, with "fill in from your resume"** |
-| ![Learn: a track in progress and three recommended tracks, each with a reason](docs/screenshots/learn.png) | ![The About you form with the resume box and the time-per-day choice](docs/screenshots/profile.png) |
+| ![Learn: a reading plan and a Python track in progress, with Active, Completed and All filters, and three recommended tracks, each with a reason and a Start this button](docs/screenshots/learn.png) | ![The About you form with the resume box and the time-per-day choice](docs/screenshots/profile.png) |
 | **A contact, with touchpoints** | **The week from Google Calendar** |
 | ![A contact page: follow-up date, last contacted, where you met, notes and touchpoints](docs/screenshots/contact.png) | ![The Schedule page: a week grid of calendar events, with each day's load under its date](docs/screenshots/schedule.png) |
 | **Sticky notes** | **Habits, with the last week to fill in** |
@@ -59,9 +59,13 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
   <img src="docs/screenshots/review-year-phone.png" alt="Year in review on a phone: four numbers for the year" width="260">
 </p>
 
-**Share your year**: the picture Year in review makes, with counts only (no money or names).
+**Share your year** and **Share your month**: the pictures Year and Month in review make, with counts only (no money or names).
 
-<img src="docs/screenshots/share-year.png" alt="The Share your year image: Compound's logo, 2026 in large green type, the year's sentence, three numbers (115 of 127 habit check-ins, 12 lessons and readings, 13 goal steps) and a bar per month, with November the best month" width="360">
+<p>
+  <img src="docs/screenshots/share-year.png" alt="The Share your year image: Compound's logo, 2026 in large green type, the year's sentence, three numbers (115 of 127 habit check-ins, 12 lessons and readings, 13 goal steps) and a bar per month, with November the best month" width="360">
+  &nbsp;
+  <img src="docs/screenshots/share-month.png" alt="The Share your month image: Compound's logo, November 2026 in large green type, the month's sentence, three numbers (45 of 50 habit check-ins, 7 lessons, 4 goal steps) and a Monday-first calendar with every day filled green but the 28th" width="360">
+</p>
 
 ## Tech stack
 
