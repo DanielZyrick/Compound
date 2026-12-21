@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
 import { describeFinish, type GoalRecap as Recap } from "@/lib/goals/recap";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 
 /** At the top of a goal once every step is done: when, how it went, and what's next. */
 export function GoalRecap({ recap, currency, year }: { recap: Recap; currency: string; year: string }) {
@@ -61,8 +61,4 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
       {detail && <dd className="text-xs text-muted-foreground">{detail}</dd>}
     </div>
   );
-}
-
-function plural(n: number, word: string) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }

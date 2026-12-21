@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { BookOpen, Flag, ListChecks } from "lucide-react";
 import type { YearDone as Done } from "@/lib/review/year";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { plural } from "@/lib/utils";
 
 type Row = { key: string; href: string; title: string; count: string };
 

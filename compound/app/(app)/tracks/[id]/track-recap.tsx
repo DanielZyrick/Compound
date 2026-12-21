@@ -3,6 +3,7 @@ import { CircleCheck, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/dates/calendar";
 import type { Recap } from "@/lib/tracks/recap";
+import { plural } from "@/lib/utils";
 
 type Reflection = { dayNumber: number; title: string; text: string };
 
@@ -87,8 +88,4 @@ function Stat({ label, value }: { label: string; value: number | string }) {
       <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
     </div>
   );
-}
-
-function plural(n: number, word: string) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
