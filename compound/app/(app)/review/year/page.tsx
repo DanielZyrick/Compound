@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ShareYearButton } from "@/components/share-year-button";
+import { ShareReviewButton } from "@/components/share-review-button";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/amount";
 import { monthOf } from "@/lib/money/summary";
 import { getYearReview } from "@/lib/review/queries";
-import { canShareYear } from "@/lib/review/share";
+import { canShare } from "@/lib/review/share";
 import type { YearReview } from "@/lib/review/year";
 import { cn, inlineLink } from "@/lib/utils";
 import { MonthGoals } from "../month/month-goals";
@@ -67,9 +67,9 @@ async function Review({ searchParams }: Pick<PageProps<"/review/year">, "searchP
           unit="year"
           currency={user.currency}
         />
-        {canShareYear(review) && (
+        {canShare(review) && (
           <div className="-mt-6">
-            <ShareYearButton year={review.year} />
+            <ShareReviewButton period={String(review.year)} />
           </div>
         )}
 

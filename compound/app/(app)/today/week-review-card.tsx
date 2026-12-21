@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
-import { ShareYearButton } from "@/components/share-year-button";
+import { ShareReviewButton } from "@/components/share-review-button";
 import { buttonVariants } from "@/components/ui/button";
 import { monthCardFor } from "@/lib/review/month";
 import { getMonthReview, getWeekReview, getYearReview } from "@/lib/review/queries";
-import { canShareYear } from "@/lib/review/share";
+import { canShare } from "@/lib/review/share";
 import { reviewCardFor } from "@/lib/review/week";
 import { yearCardFor } from "@/lib/review/year";
 
@@ -16,7 +16,7 @@ type User = { id: string; timezone: string; created_at: Date };
  * full Week in review; on the 1st, last month's with a link to Month in review
  * (instead of the week's, when the 1st is a Sunday or Monday); in the first week
  * of January, last year's with a link to Year in review (instead of either) and
- * a Share your year button.
+ * a Share your year button (the month's card a Share your month one).
  * Other days it renders nothing and loads nothing.
  *
  * The card itself is drawn at once and only the sentence streams in, behind a
@@ -31,7 +31,7 @@ export function WeekReviewCard({ user, today }: { user: User; today: string }) {
     return (
       <Suspense
         fallback={
-          <CardFrame name="Year in review" title={year.title} href={href} action={<ShareYearButton year={year.year} />}>
+          <CardFrame name="Year in review" title={year.title} href={href} action={<ShareReviewButton period={String(year.year)} />}>
             <SentencePlaceholder />
           </CardFrame>
         }
@@ -52,7 +52,7 @@ async function YearCard({ user, today, year, title, href }: { user: User; today:
   const { review } = await getYearReview(user, String(year));
   if (review.year !== year) return <MonthOrWeekCard user={user} today={today} />;
   return (
-    <CardFrame name="Year in review" title={title} href={href} action={canShareYear(review) && <ShareYearButton year={year} />}>
+    <CardFrame name="Year in review" title={title} href={href} action={canShare(review) && <ShareReviewButton period={String(year)} />}>
       <Sentence>{review.sentence}</Sentence>
     </CardFrame>
   );
@@ -63,11 +63,11 @@ function MonthOrWeekCard({ user, today }: { user: User; today: string }) {
   const month = monthCardFor(today);
   if (month) {
     const href = `/review/month?month=${month.month}`;
-    // Drawn at once as the month's card, the same as the card that streams in, unless the user has no last month.
+    // Drawn at once as the month's card, Share button included, the same as the card that streams in, unless the user has no last month.
     return (
       <Suspense
         fallback={
-          <CardFrame name="Month in review" title={month.title} href={href}>
+          <CardFrame name="Month in review" title={month.title} href={href} action={<ShareReviewButton period={month.month} />}>
             <SentencePlaceholder />
           </CardFrame>
         }
@@ -89,7 +89,7 @@ async function MonthCard({ user, today, month, title, href }: { user: User; toda
   const { review } = await getMonthReview(user, month);
   if (review.month !== month) return <WeekCard user={user} today={today} />;
   return (
-    <CardFrame name="Month in review" title={title} href={href}>
+    <CardFrame name="Month in review" title={title} href={href} action={canShare(review) && <ShareReviewButton period={month} />}>
       <Sentence>{review.sentence}</Sentence>
     </CardFrame>
   );
@@ -105,7 +105,7 @@ function WeekCard({ user, today }: { user: User; today: string }) {
   );
 }
 
-/** The card, drawn at once; `children` is the sentence, which streams in. `action` goes before the link (the year's Share). */
+/** The card, drawn at once; `children` is the sentence, which streams in. `action` goes before the link (the Share button). */
 function CardFrame({
   name,
   title,

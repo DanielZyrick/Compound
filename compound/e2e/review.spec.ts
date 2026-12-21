@@ -56,6 +56,15 @@ test("Today shows the week in review card on Sundays and Mondays, the month's on
   if (monthCard) {
     await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(0);
     await expect(monthRegion).toContainText(monthCard.title);
+    // A to-do done on the 28th: a day showed up last month, so there's a month to share.
+    await db.insertInto("notes").values({ user_id: user.id, title: "Pay the bills", done_at: new Date(`${monthCard.month}-28T04:00:00Z`) }).execute();
+    await open(page, "/today");
+    const share = monthRegion.getByRole("button", { name: "Share your month" });
+    await expect(share).toBeVisible();
+    if (!isMobile) {
+      const [download] = await Promise.all([page.waitForEvent("download"), share.click()]);
+      expect(download.suggestedFilename()).toBe(`compound-${monthCard.month}.png`);
+    }
     await monthRegion.getByRole("link", { name: "Month in review" }).click();
     await expect(page).toHaveURL(new RegExp(`/review/month\\?month=${monthCard.month}$`));
     return;
