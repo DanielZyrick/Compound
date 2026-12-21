@@ -2,11 +2,19 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { SHARE_IMAGE, type ShareCalendar, type ShareCard, type ShareDay, type ShareMonth, type ShareMonths } from "./share";
+import {
+  SHARE_IMAGE,
+  type ShareCalendar,
+  type ShareCard,
+  type ShareDay,
+  type ShareMonth,
+  type ShareMonths,
+  type ShareWeek,
+} from "./share";
 
 /**
  * Draws a share card (lib/review/share.ts) as a PNG with next/og, for the
- * year's and the month's image routes. Nothing is stored. The fonts are TTF
+ * year's, the month's and the week's image routes. Nothing is stored. The fonts are TTF
  * copies of the site's own (assets/fonts, SIL Open Font License), because the
  * image renderer can't read WOFF2. Only flexbox and a subset of CSS work here (Satori).
  */
@@ -50,7 +58,10 @@ export function shareImage(card: ShareCard, fileName: string): ImageResponse {
 }
 
 function Card({ card }: { card: ShareCard }) {
-  const month = card.chart.kind === "calendar";
+  // The year's title is one big number; a month's or a week's is words, drawn smaller.
+  const month = card.chart.kind !== "months";
+  // A week across two months ("Nov 30 – Dec 6, 2026") needs smaller type to fit on one line.
+  const titleSize = month ? (card.title.length > 17 ? 88 : 104) : 180;
   return (
     <div
       style={{
@@ -81,7 +92,7 @@ function Card({ card }: { card: ShareCard }) {
             marginTop: month ? 40 : 56,
             fontFamily: "Fraunces",
             fontWeight: 600,
-            fontSize: month ? 104 : 180,
+            fontSize: titleSize,
             lineHeight: 1,
             color: INK.green,
           }}
@@ -104,7 +115,13 @@ function Card({ card }: { card: ShareCard }) {
         </div>
       )}
 
-      {card.chart.kind === "months" ? <Months chart={card.chart} /> : <Calendar chart={card.chart} />}
+      {card.chart.kind === "months" ? (
+        <Months chart={card.chart} />
+      ) : card.chart.kind === "calendar" ? (
+        <Calendar chart={card.chart} />
+      ) : (
+        <Week chart={card.chart} />
+      )}
 
       <span style={{ fontSize: 28, color: INK.muted }}>Small daily steps, compounding growth.</span>
     </div>
@@ -168,7 +185,23 @@ function Calendar({ chart }: { chart: ShareCalendar }) {
   );
 }
 
-function Day({ day }: { day: ShareDay }) {
+const WEEK_DAY = 108;
+
+/** The week: seven large days, Monday first, with the weekday under each, like the page's dots. */
+function Week({ chart }: { chart: ShareWeek }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between" }}>
+      {chart.days.map((day, i) => (
+        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+          <Day day={day} size={WEEK_DAY} />
+          <span style={{ fontSize: 28, color: INK.muted }}>{DAY_LETTERS[i]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Day({ day, size = DAY }: { day: ShareDay; size?: number }) {
   const look: Record<ShareDay["state"], React.CSSProperties> = {
     active: { backgroundColor: INK.leaf, color: "#ffffff" },
     none: { border: `3px solid ${INK.border}`, backgroundColor: INK.paper, color: INK.muted },
@@ -179,13 +212,13 @@ function Day({ day }: { day: ShareDay }) {
   return (
     <div
       style={{
-        width: DAY,
-        height: DAY,
-        borderRadius: DAY / 2,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: 28,
+        fontSize: Math.round(size * 0.37),
         ...look[day.state],
       }}
     >

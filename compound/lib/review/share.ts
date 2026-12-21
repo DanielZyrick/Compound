@@ -1,22 +1,23 @@
-import { weekdayOf } from "@/lib/dates/calendar";
+import { weekLabel } from "@/lib/calendar/week";
+import { formatShortDate, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
 import { formatMonth, type Month } from "@/lib/money/summary";
 import type { MonthReview } from "./month";
-import type { Totals } from "./week";
+import type { Totals, WeekReview } from "./week";
 import type { YearReview } from "./year";
 
 /**
- * "Share your year" and "Share your month": what the image shows, worked out
+ * "Share your year", "Share your month" and "Share your week": what the image shows, worked out
  * from the review. Only counts and dates: no money, no names of habits, goals
  * or people, so it's safe to post anywhere. Drawn by lib/review/share-image.tsx.
  */
 export type ShareCard = {
-  /** "2026" or "December 2026". */
+  /** "2026", "December 2026" or "Dec 14 – 20, 2026" (the week page's own label). */
   title: string;
   sentence: string;
   /** Up to three numbers, each with its word ("12" "lessons"); ones at 0 are left out. */
   stats: { value: string; label: string }[];
-  chart: ShareMonths | ShareCalendar;
+  chart: ShareMonths | ShareCalendar | ShareWeek;
 };
 
 /** The year: one bar per month, January to December. */
@@ -40,6 +41,12 @@ export type ShareMonth = {
 export type ShareCalendar = {
   kind: "calendar";
   weeks: (ShareDay | null)[][];
+};
+
+/** The week: its seven days, Monday first. */
+export type ShareWeek = {
+  kind: "week";
+  days: ShareDay[];
 };
 
 export type ShareDay = {
@@ -71,15 +78,22 @@ export function yearShareCard(review: YearReview, firstMonth: Month): ShareCard 
 }
 
 export function monthShareCard(review: MonthReview, today: CalendarDate): ShareCard {
-  const days: ShareDay[] = review.days.map((d) => ({
-    day: Number(d.date.slice(8)),
-    // The same order as the page's calendar (app/(app)/review/month/month-summary.tsx).
-    state: d.active ? "active" : d.date === today ? "today" : d.future ? "future" : d.before ? "before" : "none",
-  }));
+  // Marked like the page's calendar (app/(app)/review/month/month-summary.tsx).
+  const days: ShareDay[] = review.days.map((d) => ({ day: Number(d.date.slice(8)), state: dayState(d, today) }));
   const cells: (ShareDay | null)[] = [...Array<null>(mondayColumn(review.days[0].date)).fill(null), ...days];
   while (cells.length % 7 !== 0) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   return { title: formatMonth(review.month), sentence: review.sentence, stats: stats(review.totals), chart: { kind: "calendar", weeks } };
+}
+
+export function weekShareCard(review: WeekReview, today: CalendarDate): ShareCard {
+  return {
+    title: weekLabel(review.monday),
+    sentence: review.sentence,
+    stats: stats(review.totals),
+    // Marked like the page's dots (app/(app)/review/summary.tsx).
+    chart: { kind: "week", days: review.days.map((d) => ({ day: Number(d.date.slice(8)), state: dayState(d, today) })) },
+  };
 }
 
 /** Whether there's anything to share: at least one day showed up. */
@@ -87,9 +101,41 @@ export function canShare(review: { activeDays: number }): boolean {
   return review.activeDays > 0;
 }
 
-/** The image's file name: compound-2026.png, compound-2026-12.png. */
-export function shareFileName(period: string): string {
-  return `compound-${period}.png`;
+/** What the Share button needs for a period: "2026", "2026-12", or a week's Monday ("2026-12-14"). */
+export type SharePeriod = {
+  unit: "year" | "month" | "week";
+  /** The image route. */
+  src: string;
+  /** The share sheet's title: "My December 2026 in Compound". */
+  title: string;
+  /** compound-2026.png, compound-2026-12.png, compound-week-2026-12-14.png. */
+  fileName: string;
+};
+
+export function sharePeriod(period: string): SharePeriod {
+  if (/^\d{4}$/.test(period)) {
+    return { unit: "year", src: `/api/review/year/image?year=${period}`, title: `My ${period} in Compound`, fileName: `compound-${period}.png` };
+  }
+  if (/^\d{4}-\d{2}$/.test(period)) {
+    return {
+      unit: "month",
+      src: `/api/review/month/image?month=${period}`,
+      title: `My ${formatMonth(period)} in Compound`,
+      fileName: `compound-${period}.png`,
+    };
+  }
+  return {
+    unit: "week",
+    src: `/api/review/week/image?week=${period}`,
+    title: `My week of ${formatShortDate(period)}, ${period.slice(0, 4)} in Compound`,
+    // "week" in the name, so it isn't taken for a single day.
+    fileName: `compound-week-${period}.png`,
+  };
+}
+
+/** As the review pages mark a day: showed up, today (nothing yet), still to come, before you started, nothing logged. */
+function dayState(day: { date: CalendarDate; active: boolean; future: boolean; before: boolean }, today: CalendarDate): ShareDay["state"] {
+  return day.active ? "active" : day.date === today ? "today" : day.future ? "future" : day.before ? "before" : "none";
 }
 
 function stats(totals: Totals): ShareCard["stats"] {

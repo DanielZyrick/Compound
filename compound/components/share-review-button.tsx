@@ -3,19 +3,17 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatMonth } from "@/lib/money/summary";
-import { shareFileName } from "@/lib/review/share";
+import { sharePeriod } from "@/lib/review/share";
 
 /**
- * "Share your year" (period "2026") or "Share your month" (period "2026-12"): fetches the
- * review's image (GET /api/review/year/image or /api/review/month/image) and opens the
- * share sheet on a phone, or downloads it everywhere else.
+ * "Share your year" (period "2026"), "Share your month" ("2026-12") or "Share your week"
+ * (its Monday, "2026-12-14"): fetches the review's image (GET /api/review/year/image,
+ * /month/image or /week/image) and opens the share sheet on a phone, or downloads it
+ * everywhere else.
  */
 export function ShareReviewButton({ period }: { period: string }) {
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
-  const year = period.length === 4;
-  const src = year ? `/api/review/year/image?year=${period}` : `/api/review/month/image?month=${period}`;
-  const title = `My ${year ? period : formatMonth(period)} in Compound`;
+  const { unit, src, title, fileName } = sharePeriod(period);
 
   async function share() {
     setState("busy");
@@ -23,7 +21,7 @@ export function ShareReviewButton({ period }: { period: string }) {
       const response = await fetch(src);
       if (!response.ok) throw new Error(`Image failed: ${response.status}`);
       const blob = await response.blob();
-      const file = new File([blob], shareFileName(period), { type: "image/png" });
+      const file = new File([blob], fileName, { type: "image/png" });
       if (!(await shareSheet(file, title))) download(blob, file.name);
       setState("idle");
     } catch {
@@ -35,7 +33,7 @@ export function ShareReviewButton({ period }: { period: string }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button variant="outline" size="sm" onClick={share} disabled={state === "busy"}>
         <Share2 aria-hidden />
-        {state === "busy" ? "Making your image…" : year ? "Share your year" : "Share your month"}
+        {state === "busy" ? "Making your image…" : `Share your ${unit}`}
       </Button>
       {/* Always there, so screen readers announce the error; out of the layout until it has one. */}
       <p role="status" className={state === "error" ? "text-sm text-muted-foreground" : "sr-only"}>

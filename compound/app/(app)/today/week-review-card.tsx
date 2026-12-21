@@ -15,13 +15,13 @@ type User = { id: string; timezone: string; created_at: Date };
  * On Sundays and Mondays, Today shows the week's sentence with a link to the
  * full Week in review; on the 1st, last month's with a link to Month in review
  * (instead of the week's, when the 1st is a Sunday or Monday); in the first week
- * of January, last year's with a link to Year in review (instead of either) and
- * a Share your year button (the month's card a Share your month one).
+ * of January, last year's with a link to Year in review (instead of either). Each
+ * has a Share button beside its link (Share your year, month or week).
  * Other days it renders nothing and loads nothing.
  *
- * The card itself is drawn at once and only the sentence streams in, behind a
- * placeholder the size of the text, so the cards below it don't jump down
- * when it arrives.
+ * The card is drawn at once, with its buttons and a placeholder the size of
+ * the sentence; the full card then streams in over it, so the cards below it
+ * don't jump down when it arrives.
  */
 export function WeekReviewCard({ user, today }: { user: User; today: string }) {
   const year = yearCardFor(today);
@@ -95,17 +95,35 @@ async function MonthCard({ user, today, month, title, href }: { user: User; toda
   );
 }
 
+/** The week's card on a Sunday or Monday, else nothing. */
 function WeekCard({ user, today }: { user: User; today: string }) {
   const week = reviewCardFor(today);
   if (!week) return null;
+  const href = `/review?week=${week.week}`;
+  // Drawn at once, Share button included; the card that streams in drops it if the week has nothing to share.
   return (
-    <CardFrame name="Week in review" title={week.title} href={`/review?week=${week.week}`}>
-      <WeekSentence user={user} week={week.week} />
+    <Suspense
+      fallback={
+        <CardFrame name="Week in review" title={week.title} href={href} action={<ShareReviewButton period={week.week} />}>
+          <SentencePlaceholder />
+        </CardFrame>
+      }
+    >
+      <WeekSentenceCard user={user} week={week.week} title={week.title} href={href} />
+    </Suspense>
+  );
+}
+
+async function WeekSentenceCard({ user, week, title, href }: { user: User; week: string; title: string; href: string }) {
+  const { review } = await getWeekReview(user, week, { withUpcoming: false });
+  return (
+    <CardFrame name="Week in review" title={title} href={href} action={canShare(review) && <ShareReviewButton period={week} />}>
+      <Sentence>{review.sentence}</Sentence>
     </CardFrame>
   );
 }
 
-/** The card, drawn at once; `children` is the sentence, which streams in. `action` goes before the link (the Share button). */
+/** The card: `children` is the sentence, or its placeholder while the card streams in. `action` goes before the link (the Share button). */
 function CardFrame({
   name,
   title,
@@ -126,7 +144,7 @@ function CardFrame({
     >
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
-        <Suspense fallback={<SentencePlaceholder />}>{children}</Suspense>
+        {children}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {action}
@@ -137,11 +155,6 @@ function CardFrame({
       </div>
     </section>
   );
-}
-
-async function WeekSentence({ user, week }: { user: User; week: string }) {
-  const { review } = await getWeekReview(user, week, { withUpcoming: false });
-  return <Sentence>{review.sentence}</Sentence>;
 }
 
 function Sentence({ children }: { children: string }) {

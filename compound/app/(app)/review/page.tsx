@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ShareReviewButton } from "@/components/share-review-button";
 import { buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { weekLabel } from "@/lib/calendar/week";
@@ -10,6 +11,7 @@ import { weekStart } from "@/lib/habits/week";
 import { formatMoney } from "@/lib/money/amount";
 import { monthOf } from "@/lib/money/summary";
 import { getWeekReview } from "@/lib/review/queries";
+import { canShare } from "@/lib/review/share";
 import type { UpcomingItem, WeekReview } from "@/lib/review/week";
 import { cn, inlineLink } from "@/lib/utils";
 import { DoneList } from "./done-list";
@@ -60,6 +62,11 @@ async function Review({ searchParams }: Pick<PageProps<"/review">, "searchParams
           unit="week"
           currency={user.currency}
         />
+        {canShare(review) && (
+          <div className="-mt-6">
+            <ShareReviewButton period={review.monday} />
+          </div>
+        )}
 
         {review.habits.length > 0 && (
           <section aria-labelledby="habits-heading">

@@ -78,6 +78,18 @@ test("Today shows the week in review card on Sundays and Mondays, the month's on
     return;
   }
   await expect(region).toContainText(card.title);
+  // Nothing done that week: once the sentence is in, the card has no Share button.
+  await expect(region).toContainText(/Nothing logged yet this week|A quiet week/);
+  const share = region.getByRole("button", { name: "Share your week" });
+  await expect(share).toHaveCount(0);
+  // A to-do done on the Monday: a day showed up, so there's a week to share.
+  await db.insertInto("notes").values({ user_id: user.id, title: "Plan the week", done_at: new Date(`${card.week}T04:00:00Z`) }).execute();
+  await open(page, "/today");
+  await expect(share).toBeVisible();
+  if (!isMobile) {
+    const [download] = await Promise.all([page.waitForEvent("download"), share.click()]);
+    expect(download.suggestedFilename()).toBe(`compound-week-${card.week}.png`);
+  }
   await region.getByRole("link", { name: "Week in review" }).click();
   await expect(page).toHaveURL(new RegExp(`/review\\?week=${card.week}$`));
   await expect(page.getByRole("heading", { level: 1, name: "Week in review" })).toBeVisible();

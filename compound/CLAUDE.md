@@ -172,7 +172,7 @@ Rules:
   (15+ points apart; a weekly target scores whole weeks met), this month against the same days of last month (from the 8th),
   and how often the next due day after a miss was done (3+ misses). Each shows only past its threshold; none: "Patterns show up
   after a few weeks of check-ins."
-- /review — Week in review (`?week=YYYY-MM-DD`, Monday to Sunday, kept between the first week and this one; with no value it opens this week, or last week on a Monday). A sentence written by code (no AI), days showed up (habits, lessons, goal steps, to-dos, touchpoints, practice answers; spending doesn't count), mistakes fixed in practice and mistakes learned (right on a check-back: `checkBackIds` in lib/mistakes/queries.ts) in what got done, "Mistakes to review" per track on this week and last, tiles compared with the same days of the week before, habit squares, what got done, spending by category, and "Coming up" (next 7 days) on this week and last. Pure logic in lib/review/week.ts; one load of two weeks in lib/review/queries.ts. On Sundays (this week) and Mondays (last week) Today shows the sentence in its own Suspense with a link (`reviewCardFor`, app/(app)/today/week-review-card.tsx)
+- /review — Week in review (`?week=YYYY-MM-DD`, Monday to Sunday, kept between the first week and this one; with no value it opens this week, or last week on a Monday). A sentence written by code (no AI), days showed up (habits, lessons, goal steps, to-dos, touchpoints, practice answers; spending doesn't count), mistakes fixed in practice and mistakes learned (right on a check-back: `checkBackIds` in lib/mistakes/queries.ts) in what got done, "Mistakes to review" per track on this week and last, tiles compared with the same days of the week before, habit squares, what got done, spending by category, and "Coming up" (next 7 days) on this week and last. Pure logic in lib/review/week.ts; one load of two weeks in lib/review/queries.ts. On Sundays (this week) and Mondays (last week) Today shows the sentence in its own Suspense with a link and Share your week (`reviewCardFor`, app/(app)/today/week-review-card.tsx)
 - First days: every review counts from the user's first day (`firstDay` in ReviewRows, from `firstDayOf`: sign-up, or the
   oldest habit for the demo). `reviewPeriod` marks earlier days `before` and counts `daysCounted` (days started, on or after
   the first day), which the sentence uses ("You showed up today", "1 of 3 days", "on your first day" for a past period
@@ -216,17 +216,22 @@ Rules:
   review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`. January 1 to 7, Today's review card
   is last year's (`yearCardFor`, "2026, looking back"; `YearCard` in app/(app)/today/week-review-card.tsx, drawn at once,
   sentence streamed), instead of the month's or the week's; someone who started this year gets those (`MonthOrWeekCard`).
-  "Share your year" and "Share your month" (`ShareReviewButton period="2026" | "2026-12"`, components/share-review-button.tsx):
-  under the review page's tiles once a day showed up (`canShare`), and on Today's January and 1st-of-month cards beside
-  their link (`CardFrame`'s `action`, drawn at once with the frame). GET /api/review/year/image?year=YYYY and
-  /api/review/month/image?month=YYYY-MM (401 signed out, 400 without a valid period; the page's own `getYearReview` /
-  `getMonthReview`, so they can't disagree) draw a 1080×1350 PNG with next/og (`shareImage`, lib/review/share-image.tsx:
+  "Share your year", "Share your month" and "Share your week" (`ShareReviewButton period="2026" | "2026-12" | "2026-12-14"`
+  (the week's Monday), components/share-review-button.tsx; `sharePeriod` in lib/review/share.ts turns the period into
+  the route, the share sheet's title and the file name): under the review page's tiles once a day showed up (`canShare`),
+  and on Today's January, 1st-of-month and Sunday/Monday cards beside their link (`CardFrame`'s `action`; each card's
+  fallback draws it at once, and the card that streams in drops it if there's nothing to share). GET
+  /api/review/year/image?year=YYYY, /api/review/month/image?month=YYYY-MM and /api/review/week/image?week=YYYY-MM-DD (any
+  day of the week) (401 signed out, 400 without a valid period; the page's own `getYearReview` / `getMonthReview` /
+  `getWeekReview`, so they can't disagree) draw a 1080×1350 PNG with next/og (`shareImage`, lib/review/share-image.tsx:
   `ImageResponse`, flexbox only), no-store, nothing saved. What's on it is pure and tested (`yearShareCard`,
-  `monthShareCard`, lib/review/share.ts): the sentence, up to 3 numbers, and a bar per month or the month's Monday-first
-  calendar marked like the page's; never money or names. Fonts are TTF copies of the site's in assets/fonts (OFL; the
-  renderer can't read WOFF2), colours copied from the light theme. On a touch screen that can share files it opens the
-  share sheet, otherwise it downloads (compound-2026.png, compound-2026-12.png). `e2e/review-share.spec.ts`,
-  `e2e/review-share-month.spec.ts`.
+  `monthShareCard`, `weekShareCard`, lib/review/share.ts): the sentence, up to 3 numbers, and a bar per month, the
+  month's Monday-first calendar or the week's seven days, marked like the page's; never money or names. The week's title
+  is the week page's own `weekLabel` ("Dec 14 – 20, 2026"), drawn smaller when it spans two months. Fonts are TTF copies
+  of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied from the light theme. On a touch
+  screen that can share files it opens the share sheet, otherwise it downloads (compound-2026.png, compound-2026-12.png,
+  compound-week-2026-12-14.png). `e2e/review-share.spec.ts`, `e2e/review-share-month.spec.ts`,
+  `e2e/review-share-week.spec.ts`.
 - /profile — "About you" form; Today shows a prompt until it has an answer. Learn shows "Recommended for you" (3 AI track ideas saved in profiles.recommendations, rewritten when the profile changes or on "Suggest others"; "Start this" opens /tracks/new filled in)
 - /schedule — a Monday–Sunday week grid from Google Calendar (`?week=YYYY-MM-DD`; primary calendar, read-only, fetched live by lib/calendar/queries.ts). Positions, overlaps, visible hours and colours come from lib/calendar/week.ts; phones get a day view. Today shows a Schedule card (a list) in its own Suspense once connected; both point out the longest free block left today (lib/calendar/free.ts: from now to 9 PM, at least 30 minutes, only on days with events), and Today links it to the first lesson not done; errors become a status (revoked → Reconnect), never a broken page.
 - Try the demo — a button on the landing page, header and /login (components/try-demo-button.tsx). The Auth.js
@@ -435,8 +440,8 @@ Rules:
   pulls a package into the browser). Locally the signed-in pages wait on the faraway dev database, so judge load times
   on the live site; JavaScript size and layout shift can be judged locally.
 - Nothing that streams in may sit above content that's already shown with `fallback={null}`: it pushes the page down
-  (layout shift). Give it a placeholder of the same size (Today's week review card draws its frame at once and streams
-  only the sentence), or put it after the content (the demo strip is sticky at the bottom, after the page).
+  (layout shift). Give it a placeholder of the same size (Today's review card draws the same card at once, with a
+  placeholder for the sentence, and swaps in the full card), or put it after the content (the demo strip is sticky at the bottom, after the page).
 - Browser code imports limits from `lib/validation/limits.ts` (no imports), never from a Zod schema file, which would
   pull Zod (about 33 KiB) into the page. Pages that validate in the browser (onboarding, new goal, new track, habits)
   still load Zod.

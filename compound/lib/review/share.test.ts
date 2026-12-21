@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Weekday } from "@/lib/db/types";
-import type { ReviewHabit, ReviewLesson } from "./week";
+import { reviewWeek, type ReviewHabit, type ReviewInput, type ReviewLesson } from "./week";
 import { reviewMonth, type MonthInput } from "./month";
-import { canShare, monthShareCard, shareFileName, yearShareCard, type ShareCalendar, type ShareMonths } from "./share";
+import {
+  canShare,
+  monthShareCard,
+  sharePeriod,
+  weekShareCard,
+  yearShareCard,
+  type ShareCalendar,
+  type ShareMonths,
+  type ShareWeek,
+} from "./share";
 import { reviewYear, type YearInput } from "./year";
 
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -48,6 +57,23 @@ function monthReview(overrides: Partial<MonthInput> = {}) {
     ...overrides,
   });
 }
+
+function weekReview(overrides: Partial<ReviewInput> = {}) {
+  return reviewWeek({
+    monday: "2026-12-14",
+    today: "2026-12-17",
+    habits: [],
+    lessons: [],
+    steps: [],
+    todos: [],
+    touchpoints: [],
+    practice: [],
+    expenses: [],
+    ...overrides,
+  });
+}
+
+const week = (card: ReturnType<typeof weekShareCard>) => card.chart as ShareWeek;
 
 const days = (from: number, to: number, month: string) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${month}-${String(from + i).padStart(2, "0")}`);
@@ -137,6 +163,43 @@ describe("monthShareCard", () => {
   });
 });
 
+describe("weekShareCard", () => {
+  it("draws the week as seven days, Monday first, marked like the page's dots", () => {
+    // Monday the 14th to Sunday the 20th; today is Thursday the 17th, with Tuesday and Wednesday showed up.
+    const review = weekReview({ habits: [habit(["2026-12-15", "2026-12-16"], "2026-11-01")], lessons: [lesson("2026-12-16")] });
+    const card = weekShareCard(review, "2026-12-17");
+    expect(card.title).toBe("Dec 14 – 20, 2026");
+    expect(card.sentence).toBe(review.sentence);
+    expect(card.stats).toEqual([
+      // Today counts only once it is done, so Monday to Wednesday are due.
+      { value: "2 of 3", label: "habit check-ins" },
+      { value: "1", label: "lesson" },
+    ]);
+    expect(week(card).days).toEqual([
+      { day: 14, state: "none" },
+      { day: 15, state: "active" },
+      { day: 16, state: "active" },
+      { day: 17, state: "today" },
+      { day: 18, state: "future" },
+      { day: 19, state: "future" },
+      { day: 20, state: "future" },
+    ]);
+  });
+
+  it("marks days before the first day, and names a week across the new year by both years", () => {
+    const review = weekReview({
+      monday: "2026-12-28",
+      today: "2027-01-05",
+      firstDay: "2026-12-30",
+      habits: [habit(["2026-12-31"], "2026-12-30")],
+    });
+    const card = weekShareCard(review, "2027-01-05");
+    expect(card.title).toBe("Dec 28 – Jan 3, 2027");
+    expect(week(card).days.map((d) => d.state)).toEqual(["before", "before", "none", "active", "none", "none", "none"]);
+    expect(week(card).days.map((d) => d.day)).toEqual([28, 29, 30, 31, 1, 2, 3]);
+  });
+});
+
 describe("canShare", () => {
   it("needs at least one day showed up", () => {
     expect(canShare(review())).toBe(false);
@@ -144,9 +207,25 @@ describe("canShare", () => {
   });
 });
 
-describe("shareFileName", () => {
-  it("names the file after the year or the month", () => {
-    expect(shareFileName("2026")).toBe("compound-2026.png");
-    expect(shareFileName("2026-12")).toBe("compound-2026-12.png");
+describe("sharePeriod", () => {
+  it("knows a year, a month and a week by the period's shape", () => {
+    expect(sharePeriod("2026")).toEqual({
+      unit: "year",
+      src: "/api/review/year/image?year=2026",
+      title: "My 2026 in Compound",
+      fileName: "compound-2026.png",
+    });
+    expect(sharePeriod("2026-12")).toEqual({
+      unit: "month",
+      src: "/api/review/month/image?month=2026-12",
+      title: "My December 2026 in Compound",
+      fileName: "compound-2026-12.png",
+    });
+    expect(sharePeriod("2026-12-14")).toEqual({
+      unit: "week",
+      src: "/api/review/week/image?week=2026-12-14",
+      title: "My week of Dec 14, 2026 in Compound",
+      fileName: "compound-week-2026-12-14.png",
+    });
   });
 });

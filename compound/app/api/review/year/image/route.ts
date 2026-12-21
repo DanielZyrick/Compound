@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getYearReview } from "@/lib/review/queries";
-import { shareFileName, yearShareCard } from "@/lib/review/share";
+import { sharePeriod, yearShareCard } from "@/lib/review/share";
 import { shareImage } from "@/lib/review/share-image";
 
 /**
@@ -17,5 +17,5 @@ export async function GET(request: NextRequest) {
 
   // The same review the page shows, kept between the user's first year and this one.
   const { review, firstMonth } = await getYearReview(user, year);
-  return shareImage(yearShareCard(review, firstMonth), shareFileName(String(review.year)));
+  return shareImage(yearShareCard(review, firstMonth), sharePeriod(String(review.year)).fileName);
 }
