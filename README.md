@@ -59,6 +59,10 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
   <img src="docs/screenshots/review-year-phone.png" alt="Year in review on a phone: four numbers for the year" width="260">
 </p>
 
+**Share your year**: the picture Year in review makes, with counts only (no money or names).
+
+<img src="docs/screenshots/share-year.png" alt="The Share your year image: Compound's logo, 2026 in large green type, the year's sentence, three numbers (115 of 127 habit check-ins, 12 lessons and readings, 13 goal steps) and a bar per month, with November the best month" width="360">
+
 ## Tech stack
 
 - **[Next.js 16](https://nextjs.org)** (App Router, Cache Components, partial prerendering) and **React 19**
