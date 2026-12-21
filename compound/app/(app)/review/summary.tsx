@@ -1,6 +1,7 @@
 import { formatLongDate } from "@/lib/dates/calendar";
 import { formatMoney } from "@/lib/money/amount";
-import { change, type NoComparison, type Totals, type WeekReview } from "@/lib/review/week";
+import { countNote, moneyNote } from "@/lib/review/tile-notes";
+import { type NoComparison, type Totals, type WeekReview } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -80,47 +81,38 @@ export function StatTiles({
     {
       label: "Habit check-ins",
       value: totals.checkinsDue > 0 ? `${totals.checkinsDone} of ${totals.checkinsDue}` : String(totals.checkinsDone),
-      note: countChange(totals.checkinsDone, previous.checkinsDone, versus),
+      note: countNote(totals.checkinsDone, previous.checkinsDone, versus),
     },
     {
       label: "Lessons and readings",
       value: String(learned),
-      note: countChange(learned, previous.lessons + previous.readings, versus),
+      note: countNote(learned, previous.lessons + previous.readings, versus),
     },
     {
       label: "Goal steps",
       value: String(totals.steps),
-      note: countChange(totals.steps, previous.steps, versus),
+      note: countNote(totals.steps, previous.steps, versus),
     },
     {
       label: "Spent",
       value: formatMoney(totals.spentCents, currency),
-      note: moneyChange(totals.spentCents, previous.spentCents, versus, currency),
+      note: moneyNote(totals.spentCents, previous.spentCents, versus, currency),
     },
   ];
 
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="min-w-0 rounded-xl border p-4">
-          <dt className="text-xs text-muted-foreground">{tile.label}</dt>
-          <dd className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">{tile.value}</dd>
-          <dd className="mt-0.5 text-xs text-muted-foreground">{instead ?? tile.note}</dd>
-        </div>
-      ))}
+      {tiles.map((tile) => {
+        // No line at all when there's nothing to say (0 against 0).
+        const note = instead ?? tile.note;
+        return (
+          <div key={tile.label} className="min-w-0 rounded-xl border p-4">
+            <dt className="text-xs text-muted-foreground">{tile.label}</dt>
+            <dd className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">{tile.value}</dd>
+            {note && <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>}
+          </div>
+        );
+      })}
     </dl>
   );
-}
-
-function countChange(now: number, before: number, versus: string): string {
-  const { direction, amount } = change(now, before);
-  if (direction === "same") return `Same as ${versus}`;
-  return `${direction === "up" ? "+" : "−"}${amount} on ${versus}`;
-}
-
-// Spending isn't good or bad by itself, so it reads as more or less, never as a win.
-function moneyChange(now: number, before: number, versus: string, currency: string): string {
-  const { direction, amount } = change(now, before);
-  if (direction === "same") return `Same as ${versus}`;
-  return `${formatMoney(amount, currency)} ${direction === "up" ? "more" : "less"} than ${versus}`;
 }
