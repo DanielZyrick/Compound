@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
+import { ShareYearButton } from "@/components/share-year-button";
 import { buttonVariants } from "@/components/ui/button";
 import { monthCardFor } from "@/lib/review/month";
 import { getMonthReview, getWeekReview, getYearReview } from "@/lib/review/queries";
+import { canShareYear } from "@/lib/review/share";
 import { reviewCardFor } from "@/lib/review/week";
 import { yearCardFor } from "@/lib/review/year";
+import { cn } from "@/lib/utils";
 
 type User = { id: string; timezone: string; created_at: Date };
 
@@ -13,7 +16,8 @@ type User = { id: string; timezone: string; created_at: Date };
  * On Sundays and Mondays, Today shows the week's sentence with a link to the
  * full Week in review; on the 1st, last month's with a link to Month in review
  * (instead of the week's, when the 1st is a Sunday or Monday); in the first week
- * of January, last year's with a link to Year in review (instead of either).
+ * of January, last year's with a link to Year in review (instead of either) and
+ * a Share your year button.
  * Other days it renders nothing and loads nothing.
  *
  * The card itself is drawn at once and only the sentence streams in, behind a
@@ -24,11 +28,11 @@ export function WeekReviewCard({ user, today }: { user: User; today: string }) {
   const year = yearCardFor(today);
   if (year) {
     const href = `/review/year?year=${year.year}`;
-    // Drawn at once as the year's card, unless the user has no last year.
+    // Drawn at once as the year's card, Share button included, unless the user has no last year.
     return (
       <Suspense
         fallback={
-          <CardFrame name="Year in review" title={year.title} href={href}>
+          <CardFrame name="Year in review" title={year.title} href={href} action={<ShareYearButton year={year.year} />}>
             <SentencePlaceholder />
           </CardFrame>
         }
@@ -49,7 +53,7 @@ async function YearCard({ user, today, year, title, href }: { user: User; today:
   const { review } = await getYearReview(user, String(year));
   if (review.year !== year) return <MonthOrWeekCard user={user} today={today} />;
   return (
-    <CardFrame name="Year in review" title={title} href={href}>
+    <CardFrame name="Year in review" title={title} href={href} action={canShareYear(review) && <ShareYearButton year={year} />}>
       <Sentence>{review.sentence}</Sentence>
     </CardFrame>
   );
@@ -102,8 +106,20 @@ function WeekCard({ user, today }: { user: User; today: string }) {
   );
 }
 
-/** The card, drawn at once; `children` is the sentence, which streams in. */
-function CardFrame({ name, title, href, children }: { name: string; title: string; href: string; children: React.ReactNode }) {
+/** The card, drawn at once; `children` is the sentence, which streams in. `action` goes before the link (the year's Share). */
+function CardFrame({
+  name,
+  title,
+  href,
+  action,
+  children,
+}: {
+  name: string;
+  title: string;
+  href: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section
       aria-label={name}
@@ -113,10 +129,14 @@ function CardFrame({ name, title, href, children }: { name: string; title: strin
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
         <Suspense fallback={<SentencePlaceholder />}>{children}</Suspense>
       </div>
-      <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        <ChartColumn />
-        {name}
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        {action}
+        {/* Through cn, so the outline's border wins over the base style's transparent one, like the Share button's. */}
+        <Link href={href} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+          <ChartColumn />
+          {name}
+        </Link>
+      </div>
     </section>
   );
 }

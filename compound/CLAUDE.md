@@ -216,8 +216,8 @@ Rules:
   review's subtitle (and back), Progress's header and Ctrl+K. `e2e/review-year.spec.ts`. January 1 to 7, Today's review card
   is last year's (`yearCardFor`, "2026, looking back"; `YearCard` in app/(app)/today/week-review-card.tsx, drawn at once,
   sentence streamed), instead of the month's or the week's; someone who started this year gets those (`MonthOrWeekCard`).
-  "Share your year" (`ShareYearButton`, app/(app)/review/year/share-year-button.tsx; under the tiles once a day showed up,
-  `canShareYear`): GET /api/review/year/image?year=YYYY (401 signed out, 400 without a year; same `getYearReview`, so it
+  "Share your year" (`ShareYearButton`, components/share-year-button.tsx; under the tiles once a day showed up,
+  `canShareYear`, and on Today's January card beside its link: `CardFrame`'s `action`, drawn at once with the frame): GET /api/review/year/image?year=YYYY (401 signed out, 400 without a year; same `getYearReview`, so it
   can't disagree with the page) draws a 1080×1350 PNG with next/og (`ImageResponse`, flexbox only), no-store, nothing saved.
   Only counts: the sentence, up to 3 numbers and a bar per month (`shareCard`, lib/review/share.ts, pure and tested); never
   money or names. Fonts are TTF copies of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied

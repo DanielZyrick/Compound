@@ -10,6 +10,7 @@ import { db, open, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 test("Today shows the week in review card on Sundays and Mondays, the month's on the 1st and the year's in early January", async ({
   page,
   context,
+  isMobile,
 }) => {
   const user = await signInFreshUser(context, { habits: [{ name: "Drink water" }] });
   const today = todayIn(TEST_TIMEZONE);
@@ -36,6 +37,15 @@ test("Today shows the week in review card on Sundays and Mondays, the month's on
     await expect(monthRegion).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Week in review" })).toHaveCount(0);
     await expect(yearRegion).toContainText(yearCard.title);
+    // A to-do done on December 31: a day showed up last year, so there's a year to share.
+    await db.insertInto("notes").values({ user_id: user.id, title: "Plan the new year", done_at: new Date(`${yearCard.year}-12-31T04:00:00Z`) }).execute();
+    await open(page, "/today");
+    const share = yearRegion.getByRole("button", { name: "Share your year" });
+    await expect(share).toBeVisible();
+    if (!isMobile) {
+      const [download] = await Promise.all([page.waitForEvent("download"), share.click()]);
+      expect(download.suggestedFilename()).toBe(`compound-${yearCard.year}.png`);
+    }
     await yearRegion.getByRole("link", { name: "Year in review" }).click();
     await expect(page).toHaveURL(new RegExp(`/review/year\\?year=${yearCard.year}$`));
     return;

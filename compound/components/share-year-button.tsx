@@ -32,7 +32,8 @@ export function ShareYearButton({ year }: { year: number }) {
         <Share2 aria-hidden />
         {state === "busy" ? "Making your image…" : "Share your year"}
       </Button>
-      <p role="status" className="text-sm text-muted-foreground">
+      {/* Always there, so screen readers announce the error; out of the layout until it has one. */}
+      <p role="status" className={state === "error" ? "text-sm text-muted-foreground" : "sr-only"}>
         {state === "error" ? "Couldn't make the image. Try again in a moment." : ""}
       </p>
     </div>
