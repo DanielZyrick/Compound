@@ -40,7 +40,7 @@ export default function PrivacyPage() {
               are never sent to the AI).
             </li>
             <li>
-              <strong>Settings:</strong> your timezone and currency.
+              <strong>Settings:</strong> your timezone and currency, and your reminder time if you turn reminders on.
             </li>
             <li>
               <strong>AI usage:</strong> a log of AI requests (when, which model, and how many tokens) to enforce a daily
@@ -89,11 +89,36 @@ export default function PrivacyPage() {
               <strong>Google</strong> or <strong>GitHub</strong> handle sign-in.
             </li>
             <li>
+              <strong>Your browser&apos;s push service</strong> (Google, Mozilla, Apple or Microsoft, depending on the
+              browser) delivers reminders if you turn them on. Each message is encrypted for your device, so the push
+              service can&apos;t read it.
+            </li>
+            <li>
               <strong>Sentry</strong> receives error reports when something breaks: the error, the page it happened on
               (without anything after a &quot;?&quot; in the address) and your account&apos;s internal ID. Never your
               email, name, IP address, cookies or anything you&apos;ve written.
             </li>
           </ul>
+        </section>
+
+        <section>
+          <h2>Reminders</h2>
+          <p>
+            Reminders are optional and off until you turn them on in Settings. Turning them on stores your
+            device&apos;s notification address, which comes from your browser&apos;s push service, and the keys used to
+            encrypt messages for that device, along with the time you chose and the date of your last reminder.
+          </p>
+          <p className="mt-2">
+            A reminder names what&apos;s left for the day: your habits, to-dos that are due, and the people you planned
+            to follow up with. On Sundays, the 1st of the month and January 1 it carries your review&apos;s sentence
+            instead, plus what&apos;s left. Each message is encrypted for your device before it leaves Compound, so the
+            push service delivers it without being able to read it, and drops it if your device doesn&apos;t pick it up
+            within 4 hours.
+          </p>
+          <p className="mt-2">
+            Turning notifications off on a device deletes its address. A device that no longer accepts them is
+            forgotten the next time a reminder is sent, and deleting your account deletes them all.
+          </p>
         </section>
 
         <section>

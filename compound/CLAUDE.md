@@ -284,6 +284,8 @@ Rules:
   `public/sw.js` (shows the message, opens a same-site page on tap; also Offline Today, see Installing) and saves the browser's push subscription
   (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test".
   iPhone/iPad need the app on the Home Screen first; the section says so.
+- The privacy page's "Reminders" section describes what's stored, what a message says, the push services (the hosts
+  `isPushServiceUrl` allows), encryption, the 4-hour TTL and how devices are removed: change it with any of those.
 - Sending: `web-push` 4 (ESM, no types of its own: `types/web-push.d.ts`), keys VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /
   VAPID_SUBJECT (`pushKeys`, lib/reminders/push.ts; without them Settings says "not set up"). PUSH_DEMO_MODE=1 (e2e, CI)
   sends nothing. The endpoint must be a browser push service (`isPushServiceUrl`, lib/validation/reminders.ts), so the

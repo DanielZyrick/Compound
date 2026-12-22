@@ -36,6 +36,7 @@ test("the privacy policy is public and linked from the login page", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
   await expect(page.getByText("Anthropic")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Share pictures" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Reminders" })).toBeVisible();
 });
 
 test("the login page explains sign-in errors", async ({ page }) => {
