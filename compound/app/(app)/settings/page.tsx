@@ -7,10 +7,13 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { signOutAction } from "@/lib/auth/actions";
 import { getConnection } from "@/lib/calendar/google";
+import { todayIn } from "@/lib/dates/calendar";
 import { isPushDemo, pushKeys } from "@/lib/reminders/push";
 import { listDeviceEndpoints } from "@/lib/reminders/queries";
+import { todaysReminder } from "@/lib/reminders/send";
 import { CalendarSection } from "./calendar-section";
 import { DataSection } from "./data-section";
+import { ReminderPreview } from "./reminder-preview";
 import { RemindersSection } from "./reminders-section";
 import { CurrencyForm, DisplayNameForm, TimezoneForm } from "./settings-forms";
 
@@ -30,10 +33,12 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
 
 async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   const user = await requireOnboardedUser();
-  const [calendar, params, endpoints] = await Promise.all([
+  const [calendar, params, endpoints, reminder] = await Promise.all([
     getConnection(user),
     searchParams,
     user.is_demo ? [] : listDeviceEndpoints(user.id),
+    // Today's reminder, as the hourly check would send it: shown as a preview, demo accounts included.
+    todaysReminder(user, todayIn(user.timezone)),
   ]);
   const displayName = user.name ?? user.email;
   // Demo mode (e2e) has no real keys; the page still shows, but a browser can't subscribe.
@@ -77,16 +82,26 @@ async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "s
         />
       </Section>
 
-      {/* Demo accounts last a day and never get notifications. */}
-      {!user.is_demo && (
-        <Section title="Reminders">
-          {pushPublicKey === null ? (
-            <p className="text-sm text-muted-foreground">Reminders aren&apos;t set up on this server yet.</p>
-          ) : (
-            <RemindersSection publicKey={pushPublicKey} reminderHour={user.reminder_hour} endpoints={endpoints} />
-          )}
-        </Section>
-      )}
+      <Section title="Reminders">
+        {/* Demo accounts last a day and never get notifications, but they can see what one says. */}
+        {user.is_demo || pushPublicKey === null ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {user.is_demo
+                ? "Compound can remind you once a day about what's left. Notifications can't be turned on in the demo, but here's what today's would say."
+                : "Reminders aren't set up on this server yet."}
+            </p>
+            <ReminderPreview message={reminder} hour={null} />
+          </>
+        ) : (
+          <RemindersSection
+            publicKey={pushPublicKey}
+            reminderHour={user.reminder_hour}
+            endpoints={endpoints}
+            preview={<ReminderPreview message={reminder} hour={user.reminder_hour} />}
+          />
+        )}
+      </Section>
 
       <Section title="Time">
         <TimezoneForm initial={user.timezone} />

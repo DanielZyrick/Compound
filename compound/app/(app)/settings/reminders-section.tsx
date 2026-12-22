@@ -21,12 +21,15 @@ export function RemindersSection({
   publicKey,
   reminderHour,
   endpoints,
+  preview,
 }: {
   /** The server's VAPID public key, which the browser needs to subscribe. */
   publicKey: string;
   reminderHour: number | null;
   /** The push addresses of the devices this account turned on. */
   endpoints: string[];
+  /** Today's reminder (ReminderPreview, drawn on the server), shown under the explanation. */
+  preview: React.ReactNode;
 }) {
   const [device, setDevice] = useState<DeviceState>("checking");
   const [errors, setErrors] = useState<string[]>([]);
@@ -97,6 +100,8 @@ export function RemindersSection({
         A notification at the time you pick if habits, follow-ups or to-dos are still left that day. Nothing is sent once
         you&apos;re done. On Sundays, a look at your week instead, and on the 1st, at last month.
       </p>
+
+      {preview}
 
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">This device</p>

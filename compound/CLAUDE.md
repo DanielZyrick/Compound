@@ -282,10 +282,14 @@ Rules:
   `e2e/offline.spec.ts`.
 
 ## Reminders (notifications)
-- Settings → Reminders (app/(app)/settings/reminders-section.tsx, hidden for demo users): "Turn on notifications" registers
+- Settings → Reminders (app/(app)/settings/reminders-section.tsx): "Turn on notifications" registers
   `public/sw.js` (shows the message, opens a same-site page on tap; also Offline Today, see Installing) and saves the browser's push subscription
   (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test".
   iPhone/iPad need the app on the Home Screen first; the section says so.
+- "Today's reminder" (app/(app)/settings/reminder-preview.tsx, a group named by its heading): the message drawn like a
+  notification, from `todaysReminder` (lib/reminders/send.ts), the function the hourly check sends, so they can't
+  disagree; with the Mark done button as a label, or "Everything's done for today" when nothing would be sent. Demo accounts
+  and servers without keys get only a sentence and the preview (no Turn on, no hour). `e2e/reminders.spec.ts`.
 - The privacy page's "Reminders" section describes what's stored, what a message says, the push services (the hosts
   `isPushServiceUrl` allows), encryption, the 4-hour TTL and how devices are removed: change it with any of those.
 - Sending: `web-push` 4 (ESM, no types of its own: `types/web-push.d.ts`), keys VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /

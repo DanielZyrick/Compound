@@ -63,26 +63,8 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
     if (!claimed) continue;
     summary.due++;
 
-    const [{ habits }, followUps, dueNotes] = await Promise.all([
-      getTodayHabits(user.id, today),
-      getDueFollowUps(user.id, today),
-      getDueNotes(user.id, today),
-    ]);
-    const input = {
-      habits,
-      followUps: { names: followUps.contacts.map((c) => c.name), total: followUps.total },
-      dueNotes,
-    };
-    const left = reminderMessage(input);
-
-    // The 1st: last month. Sundays: the week so far. Both always sent. Other days: only if something's left.
-    let message: PushMessage | null = await lookBack(user, today, left);
-    if (!message && left) message = { ...left, url: "/today" };
+    const message = await todaysReminder(user, today);
     if (!message) continue; // everything's done: nothing to say
-
-    // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
-    const markDone = markDoneFor(input, today);
-    if (markDone) message = { ...message, markDone };
 
     const { sent } = await sendToUser(user.id, message);
     summary.sent += sent;
@@ -93,6 +75,34 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
 
 /** What the reviews need to know about a user. */
 type ReminderUser = { id: string; timezone: string; created_at: Date };
+
+/**
+ * What today's reminder says, or null when there'd be none (an ordinary day with
+ * everything done). The hourly check sends it; Settings shows it as a preview
+ * (demo accounts too), so the preview is always what would arrive.
+ */
+export async function todaysReminder(user: ReminderUser, today: CalendarDate): Promise<PushMessage | null> {
+  const [{ habits }, followUps, dueNotes] = await Promise.all([
+    getTodayHabits(user.id, today),
+    getDueFollowUps(user.id, today),
+    getDueNotes(user.id, today),
+  ]);
+  const input = {
+    habits,
+    followUps: { names: followUps.contacts.map((c) => c.name), total: followUps.total },
+    dueNotes,
+  };
+  const left = reminderMessage(input);
+
+  // January 1: last year. The 1st: last month. Sundays: the week so far. All always sent. Other days: only if something's left.
+  let message: PushMessage | null = await lookBack(user, today, left);
+  if (!message && left) message = { ...left, url: "/today" };
+  if (!message) return null;
+
+  // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
+  const markDone = markDoneFor(input, today);
+  return markDone ? { ...message, markDone } : message;
+}
 
 /**
  * The look back that replaces the day's reminder: on January 1, last year; on

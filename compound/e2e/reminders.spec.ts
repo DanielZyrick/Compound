@@ -1,6 +1,7 @@
 ﻿import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
-import { alerts, changeUntilEnabled, db, open, signInFreshUser, TEST_TIMEZONE } from "./support";
+import { todayIn } from "../lib/dates/calendar";
+import { alerts, changeUntilEnabled, db, open, signedInUserId, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 /** The test server's CRON_SECRET (playwright.config.ts), a dummy. */
 const CRON_SECRET = "e2e-cron-secret";
@@ -52,6 +53,80 @@ test("reminders: pick the hour, see your devices, send a test", async ({ page, c
   await expect(section.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   const off = await db.selectFrom("users").select("reminder_hour").where("id", "=", user.id).executeTakeFirstOrThrow();
   expect(off.reminder_hour).toBeNull();
+});
+
+/**
+ * The look back that replaces the day's reminder (lib/reminders/send.ts), for someone with a last year and month:
+ * January 1 last year, the 1st last month, Sundays the week so far. Null on other days.
+ */
+function lookBackTitle(today: string): string | null {
+  if (today.endsWith("-01-01")) return `${Number(today.slice(0, 4)) - 1}, looking back`;
+  if (today.endsWith("-01")) {
+    const lastMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+    return `${lastMonth.toLocaleString("en-US", { month: "long", timeZone: "UTC" })}, looking back`;
+  }
+  return new Date(`${today}T00:00:00Z`).getUTCDay() === 0 ? "Your week so far" : null;
+}
+
+test("Settings previews today's reminder, as the hourly check would send it", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }, { name: "Walk" }] });
+  const today = todayIn(TEST_TIMEZONE);
+  // Joined 40 days ago (so there's a last month to look back on), reminders at 7 PM, Walk done today.
+  await db.updateTable("users").set({ reminder_hour: 19, created_at: sql`now() - interval '40 days'` }).where("id", "=", user.id).execute();
+  const walk = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Walk").executeTakeFirstOrThrow();
+  await db.insertInto("habit_checkins").values({ habit_id: walk.id, date: today }).execute();
+
+  await open(page, "/settings");
+  const preview = page.getByRole("region", { name: "Reminders" }).getByRole("group", { name: "Today's reminder" });
+  const lookBack = lookBackTitle(today);
+  await expect(preview).toContainText("Compound · 7 PM");
+  await expect(preview).toContainText(lookBack ?? "1 habit left today");
+  await expect(preview).toContainText(lookBack ? "Still today: 1 habit left." : "Read 10 pages");
+  // One habit left that can be ticked by hand: the notification's Mark done button, shown as a label.
+  await expect(preview).toContainText("Mark Read 10 pages done");
+
+  // All done: on an ordinary day there's nothing to send; a look back is sent anyway, with nothing still to do.
+  const read = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Read 10 pages").executeTakeFirstOrThrow();
+  await db.insertInto("habit_checkins").values({ habit_id: read.id, date: today }).execute();
+  await open(page, "/settings");
+  if (lookBack) {
+    await expect(preview).toContainText(lookBack);
+    await expect(preview).not.toContainText("Still today");
+  } else {
+    await expect(preview).toHaveText(/Everything's done for today, so no reminder would be sent\./);
+  }
+  await expect(preview).not.toContainText("Mark Read 10 pages done");
+});
+
+test("a demo account sees what today's reminder would say, but can't turn notifications on", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).first().click();
+  await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
+  // The demo is made in the browser's timezone: its today decides what's left.
+  const id = await signedInUserId(context);
+  const { timezone } = await db.selectFrom("users").select("timezone").where("id", "=", id!).executeTakeFirstOrThrow();
+  const today = todayIn(timezone);
+
+  await open(page, "/settings");
+  const section = page.getByRole("region", { name: "Reminders" });
+  await expect(section).toContainText("Notifications can't be turned on in the demo");
+  await expect(section.getByRole("button", { name: "Turn on notifications" })).toHaveCount(0);
+  await expect(section.getByLabel("Remind me at")).toHaveCount(0);
+  // The demo's habits aren't done today, and a to-do is due: a look back says so in a line, other days name them.
+  const preview = section.getByRole("group", { name: "Today's reminder" });
+  const lookBack = lookBackTitle(today);
+  if (lookBack) {
+    await expect(preview).toContainText(lookBack);
+    await expect(preview).toContainText("Still today:");
+  } else {
+    await expect(preview).toContainText("Read 10 pages");
+    await expect(preview).toContainText("To-do: Renew gym membership");
+  }
+
+  // Leaving deletes the demo account at once.
+  await page.getByRole("button", { name: "Sign in to start your own" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("the hourly check reminds you when your hour comes, once a day, and only when asked with the secret", async ({ page, context }) => {
