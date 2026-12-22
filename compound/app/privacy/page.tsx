@@ -7,7 +7,7 @@ import { inlineLink } from "@/lib/utils";
 export const metadata: Metadata = { title: "Privacy" };
 
 const CONTACT = "daniel.gayao7@gmail.com";
-const UPDATED = "December 11, 2026";
+const UPDATED = "December 22, 2026";
 
 // Fully static, and public in proxy.ts: Google's sign-in setup links here.
 export default function PrivacyPage() {
@@ -54,6 +54,18 @@ export default function PrivacyPage() {
           <p>
             Only to run the app for you: to show your days, progress, goals and spending, and to create lessons, plans
             and feedback. There are no ads, no tracking scripts, and your data is never sold or shared for marketing.
+          </p>
+        </section>
+
+        <section>
+          <h2>Share pictures</h2>
+          <p>
+            Week, Month and Year in review can turn a review into a picture (Share your week, Share your month, Share
+            your year). It&apos;s drawn when you press the button and isn&apos;t saved. It holds only counts and dates,
+            such as the days you showed up and how many lessons you did: never amounts of money, and never the names of
+            your habits, goals, tracks or the people you keep in touch with. Compound doesn&apos;t post it anywhere: it
+            comes to you through your device&apos;s share sheet or as a download, and where it goes from there is up to
+            you.
           </p>
         </section>
 

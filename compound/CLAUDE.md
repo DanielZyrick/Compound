@@ -226,7 +226,7 @@ Rules:
   `getWeekReview`, so they can't disagree) draw a 1080×1350 PNG with next/og (`shareImage`, lib/review/share-image.tsx:
   `ImageResponse`, flexbox only), no-store, nothing saved. What's on it is pure and tested (`yearShareCard`,
   `monthShareCard`, `weekShareCard`, lib/review/share.ts): the sentence, up to 3 numbers, and a bar per month, the
-  month's Monday-first calendar or the week's seven days, marked like the page's; never money or names. The week's title
+  month's Monday-first calendar or the week's seven days, marked like the page's; never money or names. The privacy page ("Share pictures") promises exactly this: change both together. The week's title
   is the week page's own `weekLabel` ("Dec 14 – 20, 2026"), drawn smaller when it spans two months. Fonts are TTF copies
   of the site's in assets/fonts (OFL; the renderer can't read WOFF2), colours copied from the light theme (both in lib/images/brand.tsx, with the logo and the paper). On a touch
   screen that can share files it opens the share sheet, otherwise it downloads (compound-2026.png, compound-2026-12.png,
