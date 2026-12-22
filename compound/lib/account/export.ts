@@ -1,5 +1,6 @@
 import type { ExportRows } from "./queries";
 import { centsToInput } from "@/lib/money/amount";
+import { pushServiceOf } from "@/lib/validation/reminders";
 
 // "Download my data": shapes the raw rows into one readable JSON file. Pure,
 // so it's tested without a database. Internal ids are only used here to put
@@ -199,6 +200,12 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
     googleCalendar: rows.calendar && {
       connectedAs: rows.calendar.google_email,
       connectedAt: rows.calendar.connected_at,
+    },
+    reminders: {
+      // "20:00" in the user's timezone, or null when reminders are off.
+      time: user.reminder_hour === null ? null : `${String(user.reminder_hour).padStart(2, "0")}:00`,
+      lastReminderOn: user.reminded_on,
+      devices: rows.devices.map((d) => ({ pushService: pushServiceOf(d.endpoint), addedAt: d.created_at })),
     },
     aiUsage: rows.aiCalls.map((a) => ({
       day: a.day,

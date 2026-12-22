@@ -14,6 +14,8 @@ function rows(): ExportRows {
       currency: "PHP",
       created_at: at,
       onboarded_at: at,
+      reminder_hour: 8,
+      reminded_on: "2026-11-19",
     },
     focusAreas: [{ goal: "career", custom_label: null, description: "Ship side projects", created_at: at }],
     profile: {
@@ -182,6 +184,10 @@ function rows(): ExportRows {
         created_at: at,
       },
     ],
+    devices: [
+      { endpoint: "https://fcm.googleapis.com/fcm/send/device-secret-abc", created_at: at },
+      { endpoint: "https://web.push.apple.com/QGx3-device-secret", created_at: at },
+    ],
   } as ExportRows;
 }
 
@@ -240,6 +246,20 @@ describe("buildExport", () => {
     expect(data.googleCalendar).toEqual({ connectedAs: "dan@gmail.com", connectedAt: at });
   });
 
+  it("includes reminders: the time, the last one's date and each device's push service, never its address", () => {
+    expect(data.reminders).toEqual({
+      time: "08:00",
+      lastReminderOn: "2026-11-19",
+      devices: [
+        { pushService: "Google", addedAt: at },
+        { pushService: "Apple", addedAt: at },
+      ],
+    });
+    const json = JSON.stringify(data);
+    expect(json).not.toContain("device-secret");
+    expect(json).not.toContain("fcm.googleapis.com");
+  });
+
   it("handles a brand-new account with nothing saved", () => {
     const empty = {
       ...rows(),
@@ -266,11 +286,14 @@ describe("buildExport", () => {
       touchpoints: [],
       calendar: null,
       aiCalls: [],
+      devices: [],
+      user: { ...rows().user, reminder_hour: null, reminded_on: null },
     };
     const result = buildExport(empty, at);
     expect(result.account.email).toBe("dan@example.com");
     expect(result.aboutYou).toBeNull();
     expect(result.googleCalendar).toBeNull();
+    expect(result.reminders).toEqual({ time: null, lastReminderOn: null, devices: [] });
     expect(result.habits).toEqual([]);
     expect(result.exportedAt).toBe("2026-11-20T10:00:00.000Z");
   });

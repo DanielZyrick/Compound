@@ -35,10 +35,11 @@ export async function loadExportRows(userId: string) {
     touchpoints,
     calendar,
     aiCalls,
+    devices,
   ] = await Promise.all([
     db
       .selectFrom("users")
-      .select(["email", "name", "timezone", "currency", "created_at", "onboarded_at"])
+      .select(["email", "name", "timezone", "currency", "created_at", "onboarded_at", "reminder_hour", "reminded_on"])
       .where("id", "=", userId)
       .executeTakeFirstOrThrow(),
     db
@@ -251,6 +252,14 @@ export async function loadExportRows(userId: string) {
       .where("user_id", "=", userId)
       .orderBy("created_at")
       .execute(),
+    // Devices that get reminders. The endpoint is only read to name its push service (buildExport): it and the
+    // keys never go in the file, since together they're what lets a message reach the device.
+    db
+      .selectFrom("push_subscriptions")
+      .select(["endpoint", "created_at"])
+      .where("user_id", "=", userId)
+      .orderBy("created_at")
+      .execute(),
   ]);
 
   return {
@@ -278,6 +287,7 @@ export async function loadExportRows(userId: string) {
     touchpoints,
     calendar: calendar ?? null,
     aiCalls,
+    devices,
   };
 }
 

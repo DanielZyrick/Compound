@@ -15,7 +15,7 @@ export function DataSection() {
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
           A copy of everything you&apos;ve saved in Compound, as one JSON file: habits and check-ins, tracks and lessons
-          with your answers, goals, money, notes, contacts, About you and your AI usage.
+          with your answers, goals, money, notes, contacts, About you, your reminder settings and your AI usage.
         </p>
         {/* A plain link: the browser downloads the file the route sends back. */}
         <a href="/api/account/export" download className={buttonVariants({ variant: "outline", className: "self-start" })}>

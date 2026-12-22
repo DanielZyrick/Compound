@@ -248,7 +248,9 @@ Rules:
 - /settings — display name, About you link, Reminders after Google Calendar (see Reminders), Google Calendar connect/disconnect (/api/calendar/connect and /callback, state cookie, lib/calendar), timezone, currency, sign out. CALENDAR_DEMO_MODE=1 (e2e) never calls Google.
   "Your data" (hidden for demo users): "Download my data" (GET /api/account/export: one JSON file; rows from
   `loadExportRows` in lib/account/queries.ts with every column listed so tokens never leak, shaped by the pure
-  `buildExport` in lib/account/export.ts: no internal ids, money as amount + cents) and "Delete my account" (type
+  `buildExport` in lib/account/export.ts: no internal ids, money as amount + cents; `reminders` has the time, the last
+  reminder's date and each device as its push service only (`pushServiceOf`, lib/validation/reminders.ts), never its endpoint
+  or keys) and "Delete my account" (type
   "delete"; revokes Google Calendar, then `deleteUserData`, then signs out to /login?deleted=1).
   Deleting a user always goes through `deleteUserData` (or the same order): transactions first, because
   transactions.category_id is `on delete restrict`; everything else cascades from users.

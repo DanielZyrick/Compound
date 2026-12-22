@@ -10,20 +10,26 @@ import { z } from "zod";
  * make the server send requests wherever they like.
  */
 export function isPushServiceUrl(endpoint: string): boolean {
+  return pushServiceOf(endpoint) !== null;
+}
+
+export type PushService = "Google" | "Mozilla" | "Apple" | "Microsoft";
+
+/** Who runs the push service behind an endpoint (named in the data export), or null if it isn't one of these. */
+export function pushServiceOf(endpoint: string): PushService | null {
   let url: URL;
   try {
     url = new URL(endpoint);
   } catch {
-    return false;
+    return null;
   }
-  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return false;
+  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return null;
   const host = url.hostname;
-  return (
-    host === "fcm.googleapis.com" ||
-    host === "updates.push.services.mozilla.com" ||
-    host === "web.push.apple.com" ||
-    host.endsWith(".notify.windows.com")
-  );
+  if (host === "fcm.googleapis.com") return "Google";
+  if (host === "updates.push.services.mozilla.com") return "Mozilla";
+  if (host === "web.push.apple.com") return "Apple";
+  if (host.endsWith(".notify.windows.com")) return "Microsoft";
+  return null;
 }
 
 // Keys are base64url: p256dh is a 65-byte public key (87 characters), auth 16 bytes (22).

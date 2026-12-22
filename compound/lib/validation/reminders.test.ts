@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isPushServiceUrl, markDoneSchema, pushSubscriptionSchema, reminderHourSchema } from "./reminders";
+import { isPushServiceUrl, markDoneSchema, pushServiceOf, pushSubscriptionSchema, reminderHourSchema } from "./reminders";
 
 const keys = { p256dh: "B".repeat(87), auth: "a1_-".repeat(5) + "AA" };
+
+describe("pushServiceOf", () => {
+  it("names who runs each push service, and nothing for any other address", () => {
+    expect(pushServiceOf("https://fcm.googleapis.com/fcm/send/abc:def")).toBe("Google");
+    expect(pushServiceOf("https://updates.push.services.mozilla.com/wpush/v2/abc")).toBe("Mozilla");
+    expect(pushServiceOf("https://web.push.apple.com/QGx3abc")).toBe("Apple");
+    expect(pushServiceOf("https://wns2-par02p.notify.windows.com/w/?token=abc")).toBe("Microsoft");
+    expect(pushServiceOf("https://fcm.googleapis.com.evil.example/x")).toBeNull();
+    expect(pushServiceOf("http://fcm.googleapis.com/fcm/send/abc")).toBeNull();
+    expect(pushServiceOf("not a url")).toBeNull();
+  });
+});
 
 describe("isPushServiceUrl", () => {
   it("accepts the browsers' push services", () => {
