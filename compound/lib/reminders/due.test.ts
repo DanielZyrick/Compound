@@ -8,6 +8,8 @@ import {
   REMINDER_HOURS,
   reminderDue,
   reminderMessage,
+  TEST_REMINDER,
+  testReminder,
   weekMessage,
   yearMessage,
 } from "./due";
@@ -219,5 +221,28 @@ describe("yearMessage", () => {
   it("adds what's still left today", () => {
     const left = { title: "2 habits left today", body: "Read and Gym" };
     expect(yearMessage(2026, sentence, left).body).toBe(`${sentence} Still today: 2 habits left.`);
+  });
+});
+
+describe("testReminder", () => {
+  it("sends today's reminder, Mark done included, and says which", () => {
+    const today = {
+      title: "1 habit left today",
+      body: "Read",
+      url: "/today",
+      markDone: { habitId: "h1", name: "Read", date: "2026-12-10", then: null },
+    };
+    expect(testReminder(today)).toEqual({
+      message: today,
+      notice: "Sent today's reminder, “1 habit left today”. It should appear in a few seconds.",
+    });
+  });
+
+  it("sends the fixed test when nothing would be sent today", () => {
+    expect(testReminder(null)).toEqual({
+      message: TEST_REMINDER,
+      notice: "Nothing's left today, so a test was sent. It should appear in a few seconds.",
+    });
+    expect(TEST_REMINDER.url).toBe("/settings");
   });
 });

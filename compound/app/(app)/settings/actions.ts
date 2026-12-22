@@ -5,9 +5,12 @@ import { signOut } from "@/auth";
 import { deleteAccount } from "@/lib/account/queries";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { disconnect } from "@/lib/calendar/google";
+import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
+import { testReminder } from "@/lib/reminders/due";
 import { isPushDemo, pushKeys } from "@/lib/reminders/push";
 import { removeDevice, saveDevice, sendToUser } from "@/lib/reminders/queries";
+import { todaysReminder } from "@/lib/reminders/send";
 import { pushSubscriptionSchema, reminderHourSchema } from "@/lib/validation/reminders";
 import {
   currencySettingSchema,
@@ -113,18 +116,19 @@ export async function setReminderHour(input: unknown): Promise<SettingsResult> {
   return { errors: [] };
 }
 
-/** "Send a test": a notification to every device the user turned on, right now. */
-export async function sendTestReminder(): Promise<SettingsResult & { sent?: number }> {
+/**
+ * "Send a test": today's reminder, the one the preview shows (or a fixed test
+ * when nothing's left), to every device the user turned on, right now. It isn't
+ * the day's reminder: reminded_on stays, so the real one still comes at the hour.
+ */
+export async function sendTestReminder(): Promise<SettingsResult & { sent?: number; notice?: string }> {
   const user = await requireOnboardedUser();
   if (user.is_demo) return { errors: [DEMO_REMINDERS] };
-  const { sent, devices } = await sendToUser(user.id, {
-    title: "Reminders are on",
-    body: "This is how Compound will remind you when habits are left.",
-    url: "/settings",
-  });
+  const { message, notice } = testReminder(await todaysReminder(user, todayIn(user.timezone)));
+  const { sent, devices } = await sendToUser(user.id, message);
   if (devices === 0) return { errors: ["Turn on notifications on a device first."] };
   if (sent === 0) return { errors: ["The test didn't go through. Turn notifications off and on again on this device."] };
-  return { errors: [], sent };
+  return { errors: [], sent, notice };
 }
 
 /**

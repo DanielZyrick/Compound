@@ -152,3 +152,24 @@ export function hourLabel(hour: number): string {
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h} ${suffix}`;
 }
+
+/** What "Send a test" sends when nothing would be sent today. */
+export const TEST_REMINDER = {
+  title: "Reminders are on",
+  body: "This is how Compound will remind you when habits are left.",
+  url: "/settings",
+};
+
+/**
+ * "Send a test" (Settings): today's reminder (`todaysReminder`), so what arrives
+ * is what the preview shows, Mark done included; when nothing would be sent
+ * today, the fixed test message. `notice` is what Settings says once it's sent.
+ */
+export function testReminder<M extends ReminderMessage & { url: string }>(
+  today: M | null,
+): { message: M | typeof TEST_REMINDER; notice: string } {
+  if (!today) {
+    return { message: TEST_REMINDER, notice: "Nothing's left today, so a test was sent. It should appear in a few seconds." };
+  }
+  return { message: today, notice: `Sent today's reminder, “${today.title}”. It should appear in a few seconds.` };
+}

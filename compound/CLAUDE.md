@@ -284,7 +284,9 @@ Rules:
 ## Reminders (notifications)
 - Settings → Reminders (app/(app)/settings/reminders-section.tsx): "Turn on notifications" registers
   `public/sw.js` (shows the message, opens a same-site page on tap; also Offline Today, see Installing) and saves the browser's push subscription
-  (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test".
+  (`turnOnDevice`; the first device sets 8 PM if no hour is set). "Remind me at" (5 AM-11 PM or Off), "Send a test"
+  (`sendTestReminder`): today's reminder, the preview's, or `TEST_REMINDER` when nothing would be sent (`testReminder`,
+  lib/reminders/due.ts, whose `notice` names what went out). It never sets reminded_on, so the real one still comes.
   iPhone/iPad need the app on the Home Screen first; the section says so.
 - "Today's reminder" (app/(app)/settings/reminder-preview.tsx, a group named by its heading): the message drawn like a
   notification, from `todaysReminder` (lib/reminders/send.ts), the function the hourly check sends, so they can't

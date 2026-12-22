@@ -45,14 +45,15 @@ export function RemindersSection({
     };
   }, [endpoints]);
 
-  function run(action: () => Promise<string[] | void>, done?: string) {
+  /** Runs an action; with no problems, shows `done` (or what it returns, read once the action has finished). */
+  function run(action: () => Promise<string[] | void>, done?: string | (() => string)) {
     setErrors([]);
     setNotice(null);
     startTransition(async () => {
       try {
         const problems = (await action()) ?? [];
         setErrors(problems);
-        if (problems.length === 0 && done) setNotice(done);
+        if (problems.length === 0 && done) setNotice(typeof done === "function" ? done() : done);
       } catch {
         setErrors(["That didn't work on this device. Please try again."]);
       }
@@ -88,11 +89,17 @@ export function RemindersSection({
       setDevice("off");
     }, "Notifications are off for this device.");
 
-  const test = () =>
-    run(async () => {
-      const result = await sendTestReminder();
-      return result.errors;
-    }, "Test sent. It should appear in a few seconds.");
+  const test = () => {
+    let notice = "Test sent. It should appear in a few seconds.";
+    run(
+      async () => {
+        const result = await sendTestReminder();
+        if (result.notice) notice = result.notice;
+        return result.errors;
+      },
+      () => notice,
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,7 +124,7 @@ export function RemindersSection({
             Send a test
           </Button>
           <p className="text-xs text-muted-foreground">
-            On for {endpoints.length === 1 ? "1 device" : `${endpoints.length} devices`}.
+            On for {endpoints.length === 1 ? "1 device" : `${endpoints.length} devices`}. A test sends today&apos;s reminder.
           </p>
         </div>
       )}

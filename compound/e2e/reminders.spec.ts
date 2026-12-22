@@ -12,6 +12,8 @@ const CRON_SECRET = "e2e-cron-secret";
 
 test("reminders: pick the hour, see your devices, send a test", async ({ page, context }) => {
   const user = await signInFreshUser(context);
+  // Joined 40 days ago, so on the 1st there's a last month to look back on (see lookBackTitle).
+  await db.updateTable("users").set({ created_at: sql`now() - interval '40 days'` }).where("id", "=", user.id).execute();
   // Without permission a headless browser reports notifications as blocked.
   await context.grantPermissions(["notifications"]);
   await open(page, "/settings");
@@ -42,14 +44,26 @@ test("reminders: pick the hour, see your devices, send a test", async ({ page, c
   // This browser isn't that device, so it can still be turned on here.
   await expect(section.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
 
+  // A test is today's reminder, the one the preview shows. Nothing's left (no habits): a fixed test, except on a
+  // look-back day, which is sent anyway.
+  const lookBack = lookBackTitle(todayIn(TEST_TIMEZONE));
   await section.getByRole("button", { name: "Send a test" }).click();
-  await expect(section.getByRole("status")).toContainText("Test sent");
+  await expect(section.getByRole("status")).toHaveText(
+    lookBack ? `Sent today's reminder, “${lookBack}”. It should appear in a few seconds.` : "Nothing's left today, so a test was sent. It should appear in a few seconds.",
+  );
   await expect(alerts(page)).toHaveCount(0);
+  // With a habit left, the test names it, as the real one would.
+  await db.insertInto("habits").values({ user_id: user.id, name: "Read 10 pages", schedule: [0, 1, 2, 3, 4, 5, 6] }).execute();
+  await section.getByRole("button", { name: "Send a test" }).click();
+  await expect(section.getByRole("status")).toContainText(`Sent today's reminder, “${lookBack ?? "1 habit left today"}”`);
+  // A test isn't the day's reminder: the real one still comes at the hour.
+  const tested = await db.selectFrom("users").select("reminded_on").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(tested.reminded_on).toBeNull();
 
   // Off, on every device.
   await changeUntilEnabled(async () => void (await section.getByLabel("Remind me at").selectOption({ label: "Off, on every device" })), save);
   await save.click();
-  // "Test sent" is still showing too.
+  // The test's notice is still showing too.
   await expect(section.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   const off = await db.selectFrom("users").select("reminder_hour").where("id", "=", user.id).executeTakeFirstOrThrow();
   expect(off.reminder_hour).toBeNull();
