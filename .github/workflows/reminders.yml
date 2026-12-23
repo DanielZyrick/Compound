@@ -1,6 +1,9 @@
-# Sends reminder notifications: once an hour, asks the live app to remind everyone
-# whose reminder hour has come (compound/app/api/reminders/send/route.ts).
-# Vercel's free plan only runs scheduled jobs once a day, so GitHub runs this one.
+# Sends reminder notifications: asks the live app to remind everyone whose
+# reminder hour has come (compound/app/api/reminders/send/route.ts).
+# The hourly call comes from cron-job.org (the same request, set up in its
+# dashboard): GitHub's schedule ran only every 5 to 9 hours. This workflow is
+# for checking by hand ("Run workflow") and a backup; the app claims each
+# user's day before sending, so the two can't remind anyone twice.
 #
 # Needs the repository secret CRON_SECRET, the same value as CRON_SECRET in Vercel.
 # Without it the run says so and stops, without failing.

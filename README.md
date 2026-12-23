@@ -360,7 +360,7 @@ Migrations add to the schema before the code that uses it ships. A migration tha
 | `CALENDAR_DEMO_MODE` | End-to-end tests only. `1` uses a demo calendar instead of calling Google |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Turn on reminder notifications (Settings → Reminders). Generate a pair with `npx web-push generate-vapid-keys`; the subject is a `mailto:` address or the site's URL |
 | `PUSH_DEMO_MODE` | End-to-end tests only. `1` never sends a notification |
-| `CRON_SECRET` | Optional. The secret the hourly reminder check sends (`.github/workflows/reminders.yml` → `/api/reminders/send`). Set the same value in Vercel and in the repository's GitHub secrets |
+| `CRON_SECRET` | Optional. The secret the hourly reminder check sends to `/api/reminders/send`. The live site's check comes from [cron-job.org](https://cron-job.org) every hour, with the header `Authorization: Bearer <CRON_SECRET>`; [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) sends the same by hand and as a backup. Set the same value in Vercel, in the scheduler and in the repository's GitHub secrets |
 | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Turns on error tracking with Sentry; without it nothing is sent |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Optional, on Vercel. Uploads source maps at build time, so errors show the real file and line |
 | `E2E_DB_HOST` | End-to-end tests only: the dev database host they're allowed to use |

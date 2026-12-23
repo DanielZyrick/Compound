@@ -312,9 +312,11 @@ Rules:
   (`monthMessage`): Month in review's sentence for last month (`getMonthReview`) plus "Still today: …", opening
   /review/month?month=YYYY-MM, sent even when nothing is left. Someone who started this month has no last month, so they
   get the week (on a Sunday) or the usual reminder (`lookBack` in lib/reminders/send.ts).
-- The hourly check: `.github/workflows/reminders.yml` (cron at :07, also "Run workflow" by hand) POSTs to
-  `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant time; no CRON_SECRET → 503).
-  Vercel's free plan only schedules once a day, hence GitHub. `sendDueReminders` (lib/reminders/send.ts) claims each
+- The hourly check: a POST to `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant
+  time; no CRON_SECRET → 503). cron-job.org sends it every hour at :07 (set up in its dashboard, not in this repo; its
+  saved responses are off). `.github/workflows/reminders.yml` sends the same: "Run workflow" by hand, plus a backup
+  schedule. GitHub's schedule alone wasn't enough: it ran about every 5 to 9 hours, not hourly. Vercel's free plan only
+  schedules once a day. `sendDueReminders` (lib/reminders/send.ts) claims each
   user's day (`reminded_on`, updated only if different) before sending, so overlapping runs can't send twice. Skips demo
   and un-onboarded users and users with no device. The workflow never prints the response (public logs). In demo mode only,
   `?user=<id>` limits the check to one account (the e2e tests run side by side).
