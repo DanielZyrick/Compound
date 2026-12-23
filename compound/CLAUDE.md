@@ -34,6 +34,8 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
   reminded_on: the local date of the last reminder (see Reminders)
 - push_subscriptions (id, user_id, endpoint unique, p256dh, auth, created_at) — a device that turned notifications on;
   one owner per endpoint, at most 10 per user (`MAX_DEVICES`), dropped when the push service says 404/410
+- scheduler_checks (job PK, checked_at) — when a scheduled job last called; one row, "reminders" (see Reminders: the alarm).
+  Not about any user, so not in the data export or account deletion
 - focus_areas (id, user_id, goal, custom_label, description, created_at) — chosen during
   onboarding: career, business, faith, health, or custom
 - habits (id, user_id, name, schedule, weekly_target nullable, created_at, archived_at) — weekly_target: "N times a week,
@@ -320,6 +322,12 @@ Rules:
   user's day (`reminded_on`, updated only if different) before sending, so overlapping runs can't send twice. Skips demo
   and un-onboarded users and users with no device. The workflow never prints the response (public logs). In demo mode only,
   `?user=<id>` limits the check to one account (the e2e tests run side by side).
+- The alarm: each hourly call is noted (`recordHourlyCheck`, lib/reminders/queries.ts: scheduler_checks "reminders"), except the
+  GitHub backup's, which carry `?from=backup` so they can't hide a stopped cron-job.org. GET /api/reminders/health (same secret,
+  `refuseCron` in lib/reminders/cron-auth.ts, shared with the send route) answers 200, or 503 when no hourly call came in the
+  last 2 hours (`checkIsLate`, lib/reminders/health.ts, pure and tested: two missed calls in a row). The workflow asks it after
+  sending and fails on a 503, so GitHub emails the owner. The e2e test checks only the 200 and the secret: the row is shared
+  by tests running side by side, so "late" is unit tested.
 
 ## Track types
 - skill — lessons with exercises that have right or better answers

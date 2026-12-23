@@ -72,3 +72,21 @@ export async function sendToUser(userId: string, message: PushMessage): Promise<
   if (gone.length) await db.deleteFrom("push_subscriptions").where("id", "in", gone).execute();
   return { sent: results.filter((r) => r === "sent").length, devices: devices.length };
 }
+
+/** The job name the hourly reminder check is saved under in scheduler_checks. */
+const HOURLY_CHECK = "reminders";
+
+/** Notes that the hourly check came now (the backup's calls don't count: see the send route). */
+export async function recordHourlyCheck(): Promise<void> {
+  await db
+    .insertInto("scheduler_checks")
+    .values({ job: HOURLY_CHECK, checked_at: new Date() })
+    .onConflict((oc) => oc.column("job").doUpdateSet({ checked_at: new Date() }))
+    .execute();
+}
+
+/** When the hourly check last came, or null if it never has. */
+export async function lastHourlyCheck(): Promise<Date | null> {
+  const row = await db.selectFrom("scheduler_checks").select("checked_at").where("job", "=", HOURLY_CHECK).executeTakeFirst();
+  return row?.checked_at ?? null;
+}

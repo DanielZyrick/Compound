@@ -4,6 +4,9 @@
 # dashboard): GitHub's schedule ran only every 5 to 9 hours. This workflow is
 # for checking by hand ("Run workflow") and a backup; the app claims each
 # user's day before sending, so the two can't remind anyone twice.
+# It's also the alarm: it asks /api/reminders/health, and fails (so GitHub
+# emails the owner) when cron-job.org hasn't called for over 2 hours. Its own
+# calls carry ?from=backup, so they can't hide that.
 #
 # Needs the repository secret CRON_SECRET, the same value as CRON_SECRET in Vercel.
 # Without it the run says so and stops, without failing.
@@ -24,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ask the app to send due reminders
+      - name: Send due reminders, then check the hourly calls are coming
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL || 'https://compound-nine-chi.vercel.app' }}
@@ -36,5 +39,17 @@ jobs:
           # The repository is public, and so are these logs: the answer (how many were sent) isn't printed.
           curl --fail --silent --show-error --max-time 120 --output /dev/null \
             -X POST -H "Authorization: Bearer $CRON_SECRET" \
-            "$APP_URL/api/reminders/send"
+            "$APP_URL/api/reminders/send?from=backup"
           echo "Checked."
+
+          # Only the answer's status is read: 200 the hourly calls are coming, 503 they've stopped.
+          status=$(curl --silent --max-time 30 --output /dev/null --write-out "%{http_code}" \
+            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/reminders/health")
+          if [ "$status" = "503" ]; then
+            echo "::error::The hourly reminder check hasn't run for over 2 hours. Check the job on cron-job.org."
+            exit 1
+          elif [ "$status" != "200" ]; then
+            echo "::error::Couldn't ask whether the hourly reminder check is running (HTTP $status)."
+            exit 1
+          fi
+          echo "The hourly check is running."

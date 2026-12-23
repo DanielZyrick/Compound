@@ -340,9 +340,16 @@ export interface PushSubscriptionsTable {
   created_at: CreatedAt;
 }
 
+/** When a scheduled job last called the app ("reminders": the hourly check). Not about any user. */
+export interface SchedulerChecksTable {
+  job: string;
+  checked_at: Timestamp;
+}
+
 export interface Database {
   users: UsersTable;
   push_subscriptions: PushSubscriptionsTable;
+  scheduler_checks: SchedulerChecksTable;
   focus_areas: FocusAreasTable;
   habits: HabitsTable;
   habit_checkins: HabitCheckinsTable;

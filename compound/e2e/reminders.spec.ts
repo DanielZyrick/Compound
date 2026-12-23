@@ -239,6 +239,26 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   expect(after.reminded_on).toBe(today);
 });
 
+test("the hourly check is noted, and the health check says it's coming, only with the secret", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const health = "/api/reminders/health";
+  // Without the secret, or with a wrong one, it says nothing.
+  expect((await page.request.get(health)).status()).toBe(401);
+  expect((await page.request.get(health, { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
+
+  // An hourly check (as cron-job.org sends it) is noted with its time. Other tests send checks too, so the time is only
+  // checked to be recent, and "late" (503) is left to the unit tests (lib/reminders/health.test.ts).
+  const before = Date.now();
+  const sent = await page.request.post(`/api/reminders/send?user=${user.id}`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+  expect(sent.status()).toBe(200);
+  const row = await db.selectFrom("scheduler_checks").select("checked_at").where("job", "=", "reminders").executeTakeFirstOrThrow();
+  expect(row.checked_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
+
+  const fresh = await page.request.get(health, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+  expect(fresh.status()).toBe(200);
+  expect(await fresh.json()).toEqual({ ok: true });
+});
+
 test("a reminder's Mark done button ticks the habit for that day, Undo unticks it, and nothing else", async ({ page, context }) => {
   const user = await signInFreshUser(context, { habits: [{ name: "Stretch" }, { name: "Learn: Python" }] });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
