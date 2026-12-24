@@ -315,8 +315,9 @@ Rules:
   /review/month?month=YYYY-MM, sent even when nothing is left. Someone who started this month has no last month, so they
   get the week (on a Sunday) or the usual reminder (`lookBack` in lib/reminders/send.ts).
 - The hourly check: a POST to `/api/reminders/send` with `Authorization: Bearer <CRON_SECRET>` (compared in constant
-  time; no CRON_SECRET → 503). cron-job.org sends it every hour at :07 (set up in its dashboard, not in this repo; its
-  saved responses are off). `.github/workflows/reminders.yml` sends the same: "Run workflow" by hand, plus a backup
+  time; no CRON_SECRET → 503). cron-job.org sends it every hour at :00 (set up in its dashboard, not in this repo; its
+  saved responses are off). Its header is one row, Key `Authorization`, Value `Bearer <CRON_SECRET>`: a 401 in its
+  history means the Value lacks "Bearer " or the secret differs from Vercel's. `.github/workflows/reminders.yml` sends the same: "Run workflow" by hand, plus a backup
   schedule. GitHub's schedule alone wasn't enough: it ran about every 5 to 9 hours, not hourly. Vercel's free plan only
   schedules once a day. `sendDueReminders` (lib/reminders/send.ts) claims each
   user's day (`reminded_on`, updated only if different) before sending, so overlapping runs can't send twice. Skips demo
