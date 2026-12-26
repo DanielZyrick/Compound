@@ -1,6 +1,6 @@
 ﻿import { expect, test } from "@playwright/test";
 import { sql } from "kysely";
-import { todayIn } from "../lib/dates/calendar";
+import { addDays, formatLongDate, todayIn } from "../lib/dates/calendar";
 import { alerts, changeUntilEnabled, db, open, signedInUserId, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 /** The test server's CRON_SECRET (playwright.config.ts), a dummy. */
@@ -312,4 +312,62 @@ test("a reminder's Mark done button ticks the habit for that day, Undo unticks i
   expect((await done({ habitId: stretch, date: today })).status()).toBe(401);
   expect((await done({ habitId: stretch, date: today, done: false })).status()).toBe(401);
   expect(await checkins()).toHaveLength(1);
+});
+
+test("pause reminders until a day: the hourly check skips them, and Resume now brings them back", async ({ page, context }) => {
+  const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }] });
+  // Remind at the hour it is now where the test user lives, with a device turned on.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TEST_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  await db.updateTable("users").set({ reminder_hour: hour, reminded_on: null }).where("id", "=", user.id).execute();
+  await db
+    .insertInto("push_subscriptions")
+    .values({ user_id: user.id, endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${user.id}`, p256dh: "B".repeat(87), auth: "A".repeat(22) })
+    .execute();
+  const today = todayIn(TEST_TIMEZONE);
+  const tomorrow = addDays(today, 1);
+  await open(page, "/settings");
+  const section = page.getByRole("region", { name: "Reminders" });
+
+  // The box suggests a week from today, and Cancel closes it with nothing saved.
+  await section.getByRole("button", { name: "Pause reminders" }).click();
+  const resumeOn = section.getByLabel("Start again on");
+  await expect(resumeOn).toBeFocused();
+  await expect(resumeOn).toHaveValue(addDays(today, 7));
+  await expect(resumeOn).toHaveAttribute("min", tomorrow);
+  await expect(resumeOn).toHaveAttribute("max", addDays(today, 90));
+  await section.getByRole("button", { name: "Cancel" }).click();
+  await expect(section.getByRole("button", { name: "Pause reminders" })).toBeFocused();
+
+  // Pause until tomorrow.
+  await section.getByRole("button", { name: "Pause reminders" }).click();
+  await resumeOn.fill(tomorrow);
+  await section.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(section.getByText(`Paused. Reminders start again on ${formatLongDate(tomorrow)}.`)).toBeVisible();
+  await expect(section.getByRole("button", { name: "Resume now" })).toBeFocused();
+  await expect(alerts(page)).toHaveCount(0);
+  // The preview still shows today's reminder, but says it won't go out.
+  await expect(page.getByRole("group", { name: "Today's reminder" })).toContainText("Reminders are paused, so this won't be sent today.");
+  const paused = await db.selectFrom("users").select("reminders_resume_on").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(paused.reminders_resume_on).toBe(tomorrow);
+  // It's kept on a reload.
+  await page.reload();
+  await expect(section.getByText(`Paused. Reminders start again on ${formatLongDate(tomorrow)}.`)).toBeVisible();
+
+  // The hourly check at the user's hour sends nothing, and doesn't use up the day.
+  const url = `/api/reminders/send?user=${user.id}`;
+  const check = async () => {
+    const response = await page.request.post(url, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  expect(await check()).toMatchObject({ checked: 1, due: 0, sent: 0, messages: [] });
+
+  // Resume now: back on, and the day's reminder goes out at the next check.
+  await section.getByRole("button", { name: "Resume now" }).click();
+  await expect(section.getByRole("status")).toHaveText("Reminders are back on.");
+  await expect(section.getByRole("button", { name: "Pause reminders" })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Today's reminder" })).not.toContainText("paused");
+  const resumed = await db.selectFrom("users").select("reminders_resume_on").where("id", "=", user.id).executeTakeFirstOrThrow();
+  expect(resumed.reminders_resume_on).toBeNull();
+  expect(await check()).toMatchObject({ checked: 1, due: 1, sent: 1 });
 });

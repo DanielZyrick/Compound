@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   hourLabel,
+  isPaused,
   isWeekDay,
   localHour,
   markDoneFor,
   monthMessage,
+  pauseRefusal,
   REMINDER_HOURS,
   reminderDue,
   reminderMessage,
@@ -16,10 +18,11 @@ import {
 
 // 2026-12-10 12:30 UTC is 8:30 PM the same day in Manila (UTC+8).
 const at = (iso: string) => new Date(iso);
-const manila = (reminderHour: number | null, remindedOn: string | null = null) => ({
+const manila = (reminderHour: number | null, remindedOn: string | null = null, resumeOn: string | null = null) => ({
   timezone: "Asia/Manila",
   reminderHour,
   remindedOn,
+  resumeOn,
 });
 
 describe("localHour", () => {
@@ -52,6 +55,16 @@ describe("reminderDue", () => {
 
   it("uses the local date, not the server's: 6 AM in Manila is still the day before in UTC", () => {
     expect(reminderDue(manila(6), at("2026-12-09T22:15:00Z"))).toBe("2026-12-10");
+  });
+
+  it("isn't due while paused, and is again on the day reminders start again", () => {
+    expect(reminderDue(manila(20, null, "2026-12-11"), at("2026-12-10T12:30:00Z"))).toBeNull();
+    expect(reminderDue(manila(20, null, "2026-12-10"), at("2026-12-10T12:30:00Z"))).toBe("2026-12-10");
+    expect(reminderDue(manila(20, null, "2026-11-30"), at("2026-12-10T12:30:00Z"))).toBe("2026-12-10"); // a pause long over
+  });
+
+  it("goes by the user's date when paused: 6 AM in Manila on the resume day is the day before in UTC", () => {
+    expect(reminderDue(manila(6, null, "2026-12-10"), at("2026-12-09T22:15:00Z"))).toBe("2026-12-10");
   });
 
   it("never runs past midnight into the next day", () => {
@@ -244,5 +257,37 @@ describe("testReminder", () => {
       notice: "Nothing's left today, so a test was sent. It should appear in a few seconds.",
     });
     expect(TEST_REMINDER.url).toBe("/settings");
+  });
+});
+
+describe("isPaused", () => {
+  it("is paused before the day reminders start again, not on it or after", () => {
+    expect(isPaused("2026-12-11", "2026-12-10")).toBe(true);
+    expect(isPaused("2026-12-11", "2026-12-11")).toBe(false);
+    expect(isPaused("2026-12-11", "2026-12-12")).toBe(false);
+  });
+
+  it("isn't paused without a date", () => {
+    expect(isPaused(null, "2026-12-10")).toBe(false);
+  });
+
+  it("compares across months and years", () => {
+    expect(isPaused("2027-01-03", "2026-12-31")).toBe(true);
+  });
+});
+
+describe("pauseRefusal", () => {
+  it("takes tomorrow up to 90 days ahead", () => {
+    expect(pauseRefusal("2026-12-11", "2026-12-10")).toBeNull();
+    expect(pauseRefusal("2027-03-10", "2026-12-10")).toBeNull(); // 90 days
+  });
+
+  it("refuses today and earlier", () => {
+    expect(pauseRefusal("2026-12-10", "2026-12-10")).toBe("Choose a day after today.");
+    expect(pauseRefusal("2026-12-01", "2026-12-10")).toBe("Choose a day after today.");
+  });
+
+  it("refuses more than 90 days ahead", () => {
+    expect(pauseRefusal("2027-03-11", "2026-12-10")).toBe("Reminders can be paused for up to 90 days.");
   });
 });

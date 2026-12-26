@@ -205,6 +205,8 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
       // "20:00" in the user's timezone, or null when reminders are off.
       time: user.reminder_hour === null ? null : `${String(user.reminder_hour).padStart(2, "0")}:00`,
       lastReminderOn: user.reminded_on,
+      // The day reminders start again after a pause (kept once it has passed), or null if never paused or resumed.
+      resumesOn: user.reminders_resume_on,
       devices: rows.devices.map((d) => ({ pushService: pushServiceOf(d.endpoint), addedAt: d.created_at })),
     },
     aiUsage: rows.aiCalls.map((a) => ({

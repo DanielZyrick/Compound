@@ -35,7 +35,7 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
   // Only users who could get one: reminders on, a device, a real (non-demo) account that finished onboarding.
   const users = await db
     .selectFrom("users")
-    .select(["id", "timezone", "reminder_hour", "reminded_on", "created_at"])
+    .select(["id", "timezone", "reminder_hour", "reminded_on", "reminders_resume_on", "created_at"])
     .$if(onlyUserId !== undefined, (qb) => qb.where("id", "=", onlyUserId!))
     .where("reminder_hour", "is not", null)
     .where("is_demo", "=", false)
@@ -47,7 +47,7 @@ export async function sendDueReminders(now: Date, { onlyUserId }: { onlyUserId?:
 
   for (const user of users) {
     const today = reminderDue(
-      { timezone: user.timezone, reminderHour: user.reminder_hour, remindedOn: user.reminded_on },
+      { timezone: user.timezone, reminderHour: user.reminder_hour, remindedOn: user.reminded_on, resumeOn: user.reminders_resume_on },
       now,
     );
     if (!today) continue;

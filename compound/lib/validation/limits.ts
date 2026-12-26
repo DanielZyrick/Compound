@@ -28,3 +28,7 @@ export const DELETE_CONFIRMATION = "delete";
 
 /** A habit's note for the day (habit_checkins.note). */
 export const MAX_HABIT_NOTE = 140;
+
+/** Pausing reminders: how far ahead they can start again, and the day the form suggests. */
+export const MAX_PAUSE_DAYS = 90;
+export const DEFAULT_PAUSE_DAYS = 7;

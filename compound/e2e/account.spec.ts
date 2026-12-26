@@ -38,6 +38,7 @@ test("download my data, then delete my account", async ({ page, context }) => {
   expect(data.reminders).toEqual({
     time: "20:00",
     lastReminderOn: null,
+    resumesOn: null,
     devices: [{ pushService: "Google", addedAt: expect.any(String) }],
   });
   const file = JSON.stringify(data);

@@ -47,6 +47,11 @@ export const reminderHourSchema = z.object({
   hour: z.union([z.null(), z.int().min(0).max(23)], { error: "Choose a time." }),
 });
 
+/** "Pause reminders": the day they start again (checked against today by `pauseRefusal`, lib/reminders/due.ts). */
+export const pauseRemindersSchema = z.object({
+  resumeOn: z.iso.date({ error: "Choose the day reminders start again." }),
+});
+
 /**
  * The notification's "Mark done" button (public/sw.js): which habit, and the day the
  * reminder was for, so a tap after midnight can't tick the wrong day. `done: false` is

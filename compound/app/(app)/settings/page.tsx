@@ -8,6 +8,7 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { signOutAction } from "@/lib/auth/actions";
 import { getConnection } from "@/lib/calendar/google";
 import { todayIn } from "@/lib/dates/calendar";
+import { isPaused } from "@/lib/reminders/due";
 import { isPushDemo, pushKeys } from "@/lib/reminders/push";
 import { listDeviceEndpoints } from "@/lib/reminders/queries";
 import { todaysReminder } from "@/lib/reminders/send";
@@ -33,12 +34,15 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
 
 async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   const user = await requireOnboardedUser();
+  const today = todayIn(user.timezone);
+  // A pause whose day has come is over, though the date stays stored.
+  const pausedUntil = isPaused(user.reminders_resume_on, today) ? user.reminders_resume_on : null;
   const [calendar, params, endpoints, reminder] = await Promise.all([
     getConnection(user),
     searchParams,
     user.is_demo ? [] : listDeviceEndpoints(user.id),
     // Today's reminder, as the hourly check would send it: shown as a preview, demo accounts included.
-    todaysReminder(user, todayIn(user.timezone)),
+    todaysReminder(user, today),
   ]);
   const displayName = user.name ?? user.email;
   // Demo mode (e2e) has no real keys; the page still shows, but a browser can't subscribe.
@@ -97,8 +101,10 @@ async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "s
           <RemindersSection
             publicKey={pushPublicKey}
             reminderHour={user.reminder_hour}
+            pausedUntil={pausedUntil}
+            today={today}
             endpoints={endpoints}
-            preview={<ReminderPreview message={reminder} hour={user.reminder_hour} />}
+            preview={<ReminderPreview message={reminder} hour={user.reminder_hour} paused={pausedUntil !== null} />}
           />
         )}
       </Section>

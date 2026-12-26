@@ -29,6 +29,7 @@ import * as m027 from "./027_push_reminders";
 import * as m028 from "./028_habit_rest_days";
 import * as m029 from "./029_checkin_notes";
 import * as m030 from "./030_scheduler_checks";
+import * as m031 from "./031_reminders_resume_on";
 
 // Every migration, listed by name. Kysely runs them in name order and records
 // which ones are done in the kysely_migration table.
@@ -64,4 +65,5 @@ export const migrations: Record<string, Migration> = {
   "028_habit_rest_days": m028,
   "029_checkin_notes": m029,
   "030_scheduler_checks": m030,
+  "031_reminders_resume_on": m031,
 };

@@ -106,7 +106,8 @@ export default function PrivacyPage() {
           <p>
             Reminders are optional and off until you turn them on in Settings. Turning them on stores your
             device&apos;s notification address, which comes from your browser&apos;s push service, and the keys used to
-            encrypt messages for that device, along with the time you chose and the date of your last reminder.
+            encrypt messages for that device, along with the time you chose, the date of your last reminder, and, if
+            you pause them, the day they start again.
           </p>
           <p className="mt-2">
             A reminder names what&apos;s left for the day: your habits, to-dos that are due, and the people you planned

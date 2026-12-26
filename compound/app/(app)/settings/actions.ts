@@ -7,11 +7,11 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { disconnect } from "@/lib/calendar/google";
 import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
-import { testReminder } from "@/lib/reminders/due";
+import { pauseRefusal, testReminder } from "@/lib/reminders/due";
 import { isPushDemo, pushKeys } from "@/lib/reminders/push";
 import { removeDevice, saveDevice, sendToUser } from "@/lib/reminders/queries";
 import { todaysReminder } from "@/lib/reminders/send";
-import { pushSubscriptionSchema, reminderHourSchema } from "@/lib/validation/reminders";
+import { pauseRemindersSchema, pushSubscriptionSchema, reminderHourSchema } from "@/lib/validation/reminders";
 import {
   currencySettingSchema,
   deleteAccountSchema,
@@ -112,6 +112,33 @@ export async function setReminderHour(input: unknown): Promise<SettingsResult> {
   if (!parsed.success) return { errors: messages(parsed.error.issues) };
 
   await db.updateTable("users").set({ reminder_hour: parsed.data.hour }).where("id", "=", user.id).execute();
+  refresh();
+  return { errors: [] };
+}
+
+/**
+ * "Pause reminders": none until `resumeOn` (the user's date), then they start
+ * again on their own. Tomorrow at the earliest, 90 days ahead at the latest.
+ */
+export async function pauseReminders(input: unknown): Promise<SettingsResult> {
+  const user = await requireOnboardedUser();
+  if (user.is_demo) return { errors: [DEMO_REMINDERS] };
+  const parsed = pauseRemindersSchema.safeParse(input);
+  if (!parsed.success) return { errors: messages(parsed.error.issues) };
+  const refusal = pauseRefusal(parsed.data.resumeOn, todayIn(user.timezone));
+  if (refusal) return { errors: [refusal] };
+
+  await db.updateTable("users").set({ reminders_resume_on: parsed.data.resumeOn }).where("id", "=", user.id).execute();
+  refresh();
+  return { errors: [] };
+}
+
+/** "Resume now": ends a pause, so today's reminder comes at the hour if it hasn't been sent. */
+export async function resumeReminders(): Promise<SettingsResult> {
+  const user = await requireOnboardedUser();
+  if (user.is_demo) return { errors: [DEMO_REMINDERS] };
+
+  await db.updateTable("users").set({ reminders_resume_on: null }).where("id", "=", user.id).execute();
   refresh();
   return { errors: [] };
 }

@@ -29,9 +29,10 @@ This is my portfolio project. I am the developer; you are my pair programmer.
 
 ## Database tables
 Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `index.ts`).
-- users (id, email, name, image, timezone, currency, created_at, onboarded_at, is_demo, reminder_hour, reminded_on)
+- users (id, email, name, image, timezone, currency, created_at, onboarded_at, is_demo, reminder_hour, reminded_on, reminders_resume_on)
   — is_demo: a "Try the demo" account (see Pages: Try the demo). reminder_hour: 0-23 in the user's timezone, null = off;
-  reminded_on: the local date of the last reminder (see Reminders)
+  reminded_on: the local date of the last reminder; reminders_resume_on: the local date reminders start again after a
+  pause, null = not paused (see Reminders: pausing)
 - push_subscriptions (id, user_id, endpoint unique, p256dh, auth, created_at) — a device that turned notifications on;
   one owner per endpoint, at most 10 per user (`MAX_DEVICES`), dropped when the push service says 404/410
 - scheduler_checks (job PK, checked_at) — when a scheduled job last called; one row, "reminders" (see Reminders: the alarm).
@@ -290,6 +291,13 @@ Rules:
   (`sendTestReminder`): today's reminder, the preview's, or `TEST_REMINDER` when nothing would be sent (`testReminder`,
   lib/reminders/due.ts, whose `notice` names what went out). It never sets reminded_on, so the real one still comes.
   iPhone/iPad need the app on the Home Screen first; the section says so.
+- Pausing (app/(app)/settings/pause-reminders.tsx, `pauseReminders` / `resumeReminders` in settings/actions.ts): "Pause
+  reminders" opens "Start again on" (a week ahead suggested, `DEFAULT_PAUSE_DAYS`; tomorrow to 90 days, `MAX_PAUSE_DAYS`,
+  lib/validation/limits.ts; `pauseRefusal` checks it on the server). Stored as the day they start again, never the last day
+  off. `isPaused` (lib/reminders/due.ts, pure and tested: before that day, not on it) is checked inside `reminderDue`, so the
+  week, month and year messages pause too; a passed date is simply over (nothing clears it). Shown while on, or while paused:
+  "Paused. Reminders start again on Saturday, January 3." with Resume now (clears it); the preview adds that it won't be sent.
+  Send a test still works. In the data export as `reminders.resumesOn` and on the privacy page.
 - "Today's reminder" (app/(app)/settings/reminder-preview.tsx, a group named by its heading): the message drawn like a
   notification, from `todaysReminder` (lib/reminders/send.ts), the function the hourly check sends, so they can't
   disagree; with the Mark done button as a label, or "Everything's done for today" when nothing would be sent. Demo accounts

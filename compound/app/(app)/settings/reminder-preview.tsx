@@ -8,13 +8,25 @@ import type { PushMessage } from "@/lib/reminders/push";
  * the hourly check sends, so it's exactly what would arrive. Demo accounts see it
  * too: their notifications can't be turned on, but they can see what one says.
  */
-export function ReminderPreview({ message, hour }: { message: PushMessage | null; hour: number | null }) {
+export function ReminderPreview({
+  message,
+  hour,
+  paused = false,
+}: {
+  message: PushMessage | null;
+  hour: number | null;
+  /** Reminders are paused today (Pause reminders): drawn all the same, but it won't be sent. */
+  paused?: boolean;
+}) {
   return (
     // One per page (Settings), so a fixed id names the group.
     <div role="group" aria-labelledby="todays-reminder" className="flex flex-col gap-2">
       <h3 id="todays-reminder" className="text-sm font-medium">
         Today&apos;s reminder
       </h3>
+      {paused && message && (
+        <p className="text-sm text-muted-foreground">Reminders are paused, so this won&apos;t be sent today.</p>
+      )}
       {message ? (
         <div className="flex gap-3 rounded-xl border bg-card p-3 shadow-xs">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">

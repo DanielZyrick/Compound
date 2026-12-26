@@ -39,7 +39,7 @@ export async function loadExportRows(userId: string) {
   ] = await Promise.all([
     db
       .selectFrom("users")
-      .select(["email", "name", "timezone", "currency", "created_at", "onboarded_at", "reminder_hour", "reminded_on"])
+      .select(["email", "name", "timezone", "currency", "created_at", "onboarded_at", "reminder_hour", "reminded_on", "reminders_resume_on"])
       .where("id", "=", userId)
       .executeTakeFirstOrThrow(),
     db

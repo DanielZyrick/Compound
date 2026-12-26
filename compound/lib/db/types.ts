@@ -29,9 +29,10 @@ export interface UsersTable {
   // A throwaway "Try the demo" account: never calls the AI or Google, deleted after 24 hours.
   is_demo: ColumnType<boolean, boolean | undefined, boolean>;
   // Reminders (lib/reminders): the hour (0-23, user's timezone) to send one, or null for off,
-  // and the user's local date of the last one sent.
+  // the user's local date of the last one sent, and the local date they start again after a pause (null: not paused).
   reminder_hour: ColumnType<number | null, number | null | undefined, number | null>;
   reminded_on: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
+  reminders_resume_on: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
 }
 
 export interface FocusAreasTable {

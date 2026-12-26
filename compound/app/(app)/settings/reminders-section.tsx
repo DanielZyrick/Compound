@@ -4,12 +4,14 @@ import { useEffect, useState, useTransition } from "react";
 import { Bell, BellOff, Check, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import type { CalendarDate } from "@/lib/db/types";
 import { hourLabel, REMINDER_HOURS } from "@/lib/reminders/due";
 import { sendTestReminder, setReminderHour, turnOffDevice, turnOnDevice } from "./actions";
+import { PauseReminders } from "./pause-reminders";
 
 // Settings → Reminders: turn notifications on for this device (a service
 // worker, public/sw.js, plus a push subscription saved on the server), pick the
-// hour, and send a test. Each device is turned on separately.
+// hour, pause them for a while, and send a test. Each device is turned on separately.
 
 /** This device: still checking, can't do notifications, blocked in the browser, off, or on. */
 type DeviceState = "checking" | "unsupported" | "needs-home-screen" | "blocked" | "off" | "on";
@@ -20,12 +22,18 @@ const SELECT =
 export function RemindersSection({
   publicKey,
   reminderHour,
+  pausedUntil,
+  today,
   endpoints,
   preview,
 }: {
   /** The server's VAPID public key, which the browser needs to subscribe. */
   publicKey: string;
   reminderHour: number | null;
+  /** The day reminders start again, while paused (see PauseReminders); null when they aren't. */
+  pausedUntil: CalendarDate | null;
+  /** Today in the user's timezone. */
+  today: CalendarDate;
   /** The push addresses of the devices this account turned on. */
   endpoints: string[];
   /** Today's reminder (ReminderPreview, drawn on the server), shown under the explanation. */
@@ -116,6 +124,9 @@ export function RemindersSection({
       </div>
 
       <HourForm initial={reminderHour} />
+
+      {/* Pausing only means something while reminders are on; a pause already set can always be ended. */}
+      {(reminderHour !== null || pausedUntil !== null) && <PauseReminders pausedUntil={pausedUntil} today={today} />}
 
       {endpoints.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">

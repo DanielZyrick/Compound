@@ -16,6 +16,7 @@ function rows(): ExportRows {
       onboarded_at: at,
       reminder_hour: 8,
       reminded_on: "2026-11-19",
+      reminders_resume_on: "2026-11-25",
     },
     focusAreas: [{ goal: "career", custom_label: null, description: "Ship side projects", created_at: at }],
     profile: {
@@ -246,10 +247,11 @@ describe("buildExport", () => {
     expect(data.googleCalendar).toEqual({ connectedAs: "dan@gmail.com", connectedAt: at });
   });
 
-  it("includes reminders: the time, the last one's date and each device's push service, never its address", () => {
+  it("includes reminders: the time, the last one's date, a pause and each device's push service, never its address", () => {
     expect(data.reminders).toEqual({
       time: "08:00",
       lastReminderOn: "2026-11-19",
+      resumesOn: "2026-11-25",
       devices: [
         { pushService: "Google", addedAt: at },
         { pushService: "Apple", addedAt: at },
@@ -287,13 +289,13 @@ describe("buildExport", () => {
       calendar: null,
       aiCalls: [],
       devices: [],
-      user: { ...rows().user, reminder_hour: null, reminded_on: null },
+      user: { ...rows().user, reminder_hour: null, reminded_on: null, reminders_resume_on: null },
     };
     const result = buildExport(empty, at);
     expect(result.account.email).toBe("dan@example.com");
     expect(result.aboutYou).toBeNull();
     expect(result.googleCalendar).toBeNull();
-    expect(result.reminders).toEqual({ time: null, lastReminderOn: null, devices: [] });
+    expect(result.reminders).toEqual({ time: null, lastReminderOn: null, resumesOn: null, devices: [] });
     expect(result.habits).toEqual([]);
     expect(result.exportedAt).toBe("2026-11-20T10:00:00.000Z");
   });

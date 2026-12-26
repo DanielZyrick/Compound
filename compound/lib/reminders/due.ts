@@ -1,6 +1,7 @@
-import { todayIn, weekdayOf } from "@/lib/dates/calendar";
+import { daysBetween, todayIn, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
 import type { Month } from "@/lib/money/summary";
+import { MAX_PAUSE_DAYS } from "@/lib/validation/limits";
 
 // Reminders: once a day, at the hour the user picked (in their timezone), a
 // notification if habits are left. Pure, so the hourly check (app/api/reminders)
@@ -21,17 +22,33 @@ export function localHour(timezone: string, now: Date): number {
 
 /**
  * The user's local date to send today's reminder for, or null when none is due:
- * reminders off, already sent today, or outside the window after their hour.
+ * reminders off, paused today, already sent today, or outside the window after their hour.
  */
 export function reminderDue(
-  user: { timezone: string; reminderHour: number | null; remindedOn: CalendarDate | null },
+  user: { timezone: string; reminderHour: number | null; remindedOn: CalendarDate | null; resumeOn: CalendarDate | null },
   now: Date,
 ): CalendarDate | null {
   if (user.reminderHour === null) return null;
   const today = todayIn(user.timezone, now);
-  if (user.remindedOn === today) return null;
+  if (user.remindedOn === today || isPaused(user.resumeOn, today)) return null;
   const hour = localHour(user.timezone, now);
   return hour >= user.reminderHour && hour < user.reminderHour + REMINDER_WINDOW_HOURS ? today : null;
+}
+
+/**
+ * Whether reminders are paused on a day: `resumeOn` is the day they start again
+ * (users.reminders_resume_on), so the days before it are paused and it isn't.
+ * A date that has passed is simply over: nothing clears it.
+ */
+export function isPaused(resumeOn: CalendarDate | null, today: CalendarDate): boolean {
+  return resumeOn !== null && today < resumeOn;
+}
+
+/** Why reminders can't be paused until `resumeOn` (the user's dates), or null if they can. */
+export function pauseRefusal(resumeOn: CalendarDate, today: CalendarDate): string | null {
+  if (resumeOn <= today) return "Choose a day after today.";
+  if (daysBetween(today, resumeOn) > MAX_PAUSE_DAYS) return `Reminders can be paused for up to ${MAX_PAUSE_DAYS} days.`;
+  return null;
 }
 
 export type ReminderMessage = { title: string; body: string };
