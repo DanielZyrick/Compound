@@ -203,3 +203,39 @@ test("a repeating to-do comes back with its next due date when ticked off, and u
   await expect(main.getByRole("article").filter({ hasText: "Water the plants" })).not.toContainText("Every");
   expect((await rows())[0]).toMatchObject({ due_on: null, repeat: null, repeat_day: null });
 });
+
+test("only open notes count toward the limit, so done ones (a repeating to-do's history) never block a new one", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  // 499 open notes, and 20 done ones that don't count.
+  const old = new Date(Date.now() - 60 * 60_000);
+  await db
+    .insertInto("notes")
+    .values([
+      ...Array.from({ length: 499 }, (_, i) => ({ user_id: user.id, title: `Open ${i + 1}`, updated_at: old })),
+      ...Array.from({ length: 20 }, (_, i) => ({ user_id: user.id, title: `Done ${i + 1}`, done_at: old, updated_at: old })),
+    ])
+    .execute();
+
+  await open(page, "/today");
+  const card = page.getByRole("region", { name: "Notes" });
+  const add = card.getByLabel("New note");
+  // The 500th open note fits.
+  await add.fill("Number 500");
+  await add.press("Enter");
+  await expect(card.getByRole("checkbox", { name: "Number 500" })).toBeVisible();
+  await expect(add).toHaveValue("");
+
+  // The 501st doesn't, and says why.
+  await add.fill("One too many");
+  await add.press("Enter");
+  await expect(card.getByRole("alert")).toHaveText("You can have up to 500 open notes. Tick off or delete some you no longer need.");
+  await expect(add).toHaveValue("One too many");
+
+  // Ticking one off makes room.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/today"));
+  await card.getByRole("checkbox", { name: "Number 500" }).click();
+  await saved;
+  await add.press("Enter");
+  await expect(card.getByRole("checkbox", { name: "One too many" })).toBeVisible();
+  await expect(add).toHaveValue("");
+});

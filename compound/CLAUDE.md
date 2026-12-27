@@ -132,7 +132,9 @@ Rules:
   (`dueDateIn` from lib/money/recurring.ts: 29-31 is a shorter month's last day). Unticking the done one deletes its copy if still
   open and takes the repeat back. A done copy shows no repeat. The Repeat choice (`RepeatSelect`, notes/quick-add.tsx) is in quick
   add and the editor; choosing one with no date fills in today, clearing the date clears it. The demo's "Water the plants" is
-  weekly; the data export has `repeat`. `e2e/notes.spec.ts`.
+  weekly; the data export has `repeat`. `e2e/notes.spec.ts`. Only open notes count toward the limit (`MAX_OPEN_NOTES`, 500, in
+  notes/actions.ts), so that history never blocks a new note; `MAX_NOTES_KEPT` (10,000, done included) stops runaway scripts.
+  A copy made by ticking off is never refused (it replaces an open one).
 - Money is stored in integer cents (`lib/money/amount.ts`), never floats. One currency per
   user, PHP by default.
 - Archived categories stay on old transactions but aren't offered for new ones. Only income

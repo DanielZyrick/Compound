@@ -12,8 +12,14 @@ export type NoteActionResult = { errors: string[] };
 const SOMETHING_WRONG = "Something went wrong. Please refresh and try again.";
 const GONE = "That note no longer exists.";
 
-/** Plenty for notes and to-dos; stops runaway scripts filling the table. */
-const MAX_NOTES = 500;
+/**
+ * Open notes and to-dos one person can have: plenty, and it stops runaway
+ * scripts. Done ones don't count, so the history a repeating to-do leaves
+ * (a done note each time) never gets in the way of writing a new one.
+ */
+const MAX_OPEN_NOTES = 500;
+/** A backstop on everything kept, done included: about 27 years of a daily to-do. */
+const MAX_NOTES_KEPT = 10_000;
 
 /** Adds a note, or edits one when `id` is given. */
 export async function saveNote(input: unknown): Promise<NoteActionResult> {
@@ -45,13 +51,16 @@ export async function saveNote(input: unknown): Promise<NoteActionResult> {
       .executeTakeFirst();
     if (updated.numUpdatedRows === BigInt(0)) return { errors: [GONE] };
   } else {
-    const { count } = await db
+    const counts = await db
       .selectFrom("notes")
-      .select((eb) => eb.fn.countAll<string>().as("count"))
+      .select((eb) => [eb.fn.countAll<string>().filterWhere("done_at", "is", null).as("open"), eb.fn.countAll<string>().as("kept")])
       .where("user_id", "=", user.id)
       .executeTakeFirstOrThrow();
-    if (Number(count) >= MAX_NOTES) {
-      return { errors: [`You can keep up to ${MAX_NOTES} notes. Delete some you no longer need.`] };
+    if (Number(counts.open) >= MAX_OPEN_NOTES) {
+      return { errors: [`You can have up to ${MAX_OPEN_NOTES} open notes. Tick off or delete some you no longer need.`] };
+    }
+    if (Number(counts.kept) >= MAX_NOTES_KEPT) {
+      return { errors: [`You've kept ${MAX_NOTES_KEPT.toLocaleString("en-US")} notes. Delete some old done ones to add more.`] };
     }
     await db
       .insertInto("notes")
