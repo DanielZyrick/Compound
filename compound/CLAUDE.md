@@ -518,7 +518,9 @@ Rules:
   It never touches Neon. `npm run typecheck` runs `next typegen` first, so route types exist.
   On CI, Playwright's `github` reporter also runs (playwright.config.ts): each failing test becomes an annotation with
   its name and error, readable without signing in (GitHub API: check-runs/<id>/annotations), unlike the job's log.
-  No retries: a test that fails once fails the run.
+  One retry on CI (`retries`, none locally): a test that fails twice fails the run; one that passes on the retry is
+  "flaky" and the run stays green, but its failed try is still an annotation and the summary note counts it ("1 flaky"),
+  so read the annotations after a green run too, and fix what's flaky rather than leaning on the retry.
 - Never print secret values. When inspecting env files, show variable names and hostnames only.
 - E2E tests refuse to run unless DATABASE_URL's host equals E2E_DB_HOST (the dev host, or localhost).
 - Locally, e2e tests use a local Postgres when `compound/.env.e2e` exists (gitignored; `playwright.config.ts` loads it

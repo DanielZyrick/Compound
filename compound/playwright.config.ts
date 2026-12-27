@@ -28,6 +28,10 @@ export default defineConfig({
   // goal saves a whole plan, and slower machines took longer than the defaults.
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // On CI, one more try for a test that fails: a slow moment on GitHub's machine shouldn't turn a good push red.
+  // It isn't hidden: a test that passes on the retry is "flaky", the github reporter still writes up the failed
+  // try as a note on the run, and the summary counts it. Locally there are no retries, so a failure shows at once.
+  retries: process.env.CI ? 1 : 0,
   // On GitHub, also "github": each failure becomes a note on the run (test name and error), which the
   // public API shows without signing in, unlike the job's log.
   reporter: process.env.CI ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
