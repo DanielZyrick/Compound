@@ -137,7 +137,8 @@ Rules:
   weekly; the data export has `repeat`. `e2e/notes.spec.ts`. Only open notes count toward the limit (`MAX_OPEN_NOTES`, 500, in
   notes/actions.ts), so that history never blocks a new note; `MAX_NOTES_KEPT` (10,000, done included) stops runaway scripts.
   A copy made by ticking off is never refused (it replaces an open one).
-- Snooze (app/(app)/notes/snooze-menu.tsx, a dropdown: Tomorrow | Next week, `SNOOZE_DAYS` in lib/notes/repeat.ts): on a sticky
+- Snooze (`SnoozeMenu`, components/snooze-menu.tsx, a dropdown: Tomorrow | Next week, `SNOOZE_DAYS` in lib/dates/snooze.ts; also
+  on Today's follow-ups, see /contacts): on a sticky
   note that's open and due today or overdue (`isDue`), on Today's card and the Notes board. `snoozeNote` (notes/actions.ts)
   sets due_on to that many days from the user's today, only on an open note with a due date; `useNotes` shows the new date at
   once. Today's count, the sidebar dot and the reminder follow due_on. `e2e/notes.spec.ts`.
@@ -177,7 +178,7 @@ Rules:
 - /money/categories — add, rename, change icon, set a monthly budget (expenses), archive, restore categories
 - /notes — quick notes and to-dos (`?filter=open|done|all`), with an optional due date; open notes sort pinned first, then by due date. Today's Notes card puts overdue and due-today notes first with a "2 due" count, and the sidebar shows an attention dot on Notes.
 - /contacts — networking contacts (`?filter=all|due|goal`, `?q=` search); /contacts/[id] shows, edits and deletes one. Sidebar only; on phones, sidebar-only pages are in the account menu.
-  A contact page logs touchpoints and sets the next follow-up (lib/contacts/follow-up.ts). Today shows a Follow up card (Done logs a touchpoint, Snooze adds a week); the goal page lists linked contacts.
+  A contact page logs touchpoints and sets the next follow-up (lib/contacts/follow-up.ts). Today shows a Follow up card (Done logs a touchpoint; Snooze is the to-dos' menu, Tomorrow or Next week: `snoozeFollowUp`); the goal page lists linked contacts.
   In the desktop sidebar only; phones reach it from the Today card
 - /progress — overall stats and habit history; links to /review. "Your year" (app/(app)/progress/year-view.tsx; pure logic in
   lib/progress/year.ts, loaded by `getYear`): the last 53 weeks, a column per week (Monday on top), every habit, archived ones

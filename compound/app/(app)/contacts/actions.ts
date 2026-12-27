@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOnboardedUser } from "@/lib/auth/dal";
+import { SNOOZE_DAYS } from "@/lib/dates/snooze";
 import { db } from "@/lib/db";
 import { nextFollowUpDate } from "@/lib/contacts/follow-up";
 import { addDays, todayIn } from "@/lib/dates/calendar";
@@ -136,7 +137,7 @@ export async function deleteTouchpoint(input: unknown): Promise<ContactActionRes
   return { errors: [] };
 }
 
-/** Moves a follow-up to a week from today. */
+/** Snooze on Today's follow-ups card: moves a follow-up to tomorrow or a week from today (the user's dates). */
 export async function snoozeFollowUp(input: unknown): Promise<ContactActionResult> {
   const user = await requireOnboardedUser();
   const parsed = snoozeFollowUpSchema.safeParse(input);
@@ -144,7 +145,7 @@ export async function snoozeFollowUp(input: unknown): Promise<ContactActionResul
 
   const updated = await db
     .updateTable("contacts")
-    .set({ follow_up_on: addDays(todayIn(user.timezone), 7), updated_at: new Date() })
+    .set({ follow_up_on: addDays(todayIn(user.timezone), SNOOZE_DAYS[parsed.data.until]), updated_at: new Date() })
     .where("id", "=", parsed.data.contactId)
     .where("user_id", "=", user.id)
     .executeTakeFirst();

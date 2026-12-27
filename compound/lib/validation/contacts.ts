@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SNOOZE_CHOICES } from "@/lib/dates/snooze";
 import { NEXT_FOLLOW_UPS } from "@/lib/contacts/follow-up";
 
 import { CONTACT_LIMITS, MAX_TOUCHPOINT_NOTE } from "./limits";
@@ -76,4 +77,5 @@ export const logTouchpointSchema = z.object({
 });
 
 export const deleteTouchpointSchema = z.object({ id: z.uuid() });
-export const snoozeFollowUpSchema = z.object({ contactId: z.uuid() });
+/** Snooze on Today's follow-ups card: tomorrow or a week from today. */
+export const snoozeFollowUpSchema = z.object({ contactId: z.uuid(), until: z.enum(SNOOZE_CHOICES) });

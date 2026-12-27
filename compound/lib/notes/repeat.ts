@@ -63,7 +63,3 @@ export function nextDue(
   while (next <= today) next = nextAfter(rule.repeat, rule.repeatDay, next);
   return next;
 }
-
-/** Snooze choices on a due to-do: how many days from today it moves to. */
-export const SNOOZE_DAYS = { tomorrow: 1, week: 7 } as const;
-export type SnoozeUntil = keyof typeof SNOOZE_DAYS;

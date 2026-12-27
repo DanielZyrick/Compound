@@ -93,7 +93,9 @@ test("follow-ups on Today, touchpoints, and contacts on a goal", async ({ page, 
   await open(page, "/today");
   const card = page.getByRole("region", { name: "Follow up" });
   await expect(card.getByRole("link", { name: /Ana Cruz/ })).toBeVisible();
-  await card.getByRole("button", { name: "Snooze Ben Reyes for a week" }).click();
+  // Snooze offers the same menu as a due to-do: Tomorrow or Next week.
+  await card.getByRole("button", { name: "Snooze Ben Reyes" }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
   await expect(card.getByRole("link", { name: /Ben Reyes/ })).toBeHidden();
   await card.getByRole("button", { name: "Done: followed up with Ana Cruz" }).click();
   await expect(page.getByRole("region", { name: "Follow up" })).toBeHidden();
@@ -101,7 +103,7 @@ test("follow-ups on Today, touchpoints, and contacts on a goal", async ({ page, 
   // Ana's page: the touchpoint from Today, and "last contacted".
   await open(page, "/contacts");
   const main = page.getByRole("main");
-  await expect(main.getByText("Follow up: In 7 days")).toBeVisible(); // Ben, snoozed
+  await expect(main.getByText("Follow up: Tomorrow")).toBeVisible(); // Ben, snoozed
   await main.getByRole("link", { name: /Ana Cruz/ }).click();
   await page.waitForLoadState("networkidle");
   await expect(main.getByText("Got in touch")).toBeVisible();

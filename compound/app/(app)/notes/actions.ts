@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { addDays, todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
-import { nextDue, repeatDayFor, SNOOZE_DAYS } from "@/lib/notes/repeat";
+import { SNOOZE_DAYS } from "@/lib/dates/snooze";
+import { nextDue, repeatDayFor } from "@/lib/notes/repeat";
 import {
   deleteNoteSchema,
   saveNoteSchema,

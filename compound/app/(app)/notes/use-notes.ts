@@ -4,7 +4,7 @@ import { startTransition, useOptimistic, useState } from "react";
 import { addDays } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
 import type { Note } from "@/lib/notes/queries";
-import { SNOOZE_DAYS, type SnoozeUntil } from "@/lib/notes/repeat";
+import { SNOOZE_DAYS, type SnoozeUntil } from "@/lib/dates/snooze";
 import { setNoteDone, setNotePinned, snoozeNote } from "./actions";
 
 type Change = { id: string } & Partial<Pick<Note, "done" | "pinned" | "dueOn">>;

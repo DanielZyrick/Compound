@@ -5,9 +5,10 @@ import type { CalendarDate } from "@/lib/db/types";
 import { NOTE_PAPER, tiltFor } from "@/lib/notes/colors";
 import { describeDue, isDue } from "@/lib/notes/due";
 import type { Note } from "@/lib/notes/queries";
-import { REPEAT_LABELS, type SnoozeUntil } from "@/lib/notes/repeat";
+import { SnoozeMenu } from "@/components/snooze-menu";
+import type { SnoozeUntil } from "@/lib/dates/snooze";
+import { REPEAT_LABELS } from "@/lib/notes/repeat";
 import { cn } from "@/lib/utils";
-import { SnoozeMenu } from "./snooze-menu";
 
 /** The paper itself: colour, slight tilt, shadow and a folded corner. */
 export function Paper({
@@ -67,7 +68,7 @@ export function StickyNote({
   today: CalendarDate;
 }) {
   const due = note.dueOn ? describeDue(note.dueOn, today, note.done) : null;
-  const snooze = onSnooze && !note.done && isDue(note.dueOn, today) ? <SnoozeMenu title={note.title} onSnooze={onSnooze} /> : null;
+  const snooze = onSnooze && !note.done && isDue(note.dueOn, today) ? <SnoozeMenu name={note.title} onSnooze={onSnooze} /> : null;
   return (
     <Paper note={note} small={small} className={cn(note.done && "opacity-60")}>
       <h3

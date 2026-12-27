@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { NOTE_COLORS } from "@/lib/notes/colors";
-import { NOTE_REPEATS, SNOOZE_DAYS, type SnoozeUntil } from "@/lib/notes/repeat";
+import { SNOOZE_CHOICES } from "@/lib/dates/snooze";
+import { NOTE_REPEATS } from "@/lib/notes/repeat";
 
 import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "./limits";
 
@@ -44,7 +45,7 @@ export const saveNoteSchema = z
 /** Snooze on a due to-do: tomorrow or a week from today. */
 export const snoozeNoteSchema = z.object({
   id: z.uuid(),
-  until: z.enum(Object.keys(SNOOZE_DAYS) as [SnoozeUntil, ...SnoozeUntil[]]),
+  until: z.enum(SNOOZE_CHOICES),
 });
 
 export const setNoteDoneSchema = z.object({ id: z.uuid(), done: z.boolean() });

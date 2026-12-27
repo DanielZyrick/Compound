@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Check, Clock, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { SnoozeMenu } from "@/components/snooze-menu";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { describeFollowUp } from "@/lib/contacts/follow-up";
 import type { DueFollowUp } from "@/lib/contacts/queries";
 import { logTouchpoint, snoozeFollowUp } from "../contacts/actions";
 
 /**
  * Contacts to follow up with today or earlier. Done logs a touchpoint for
- * today and clears the follow-up; Snooze moves it a week.
+ * today and clears the follow-up; Snooze moves it to tomorrow or next week (the same menu as a due to-do's).
  */
 export function FollowUpsCard({ contacts, total, today }: { contacts: DueFollowUp[]; total: number; today: string }) {
   const [error, setError] = useState<string | null>(null);
@@ -59,16 +60,15 @@ export function FollowUpsCard({ contacts, total, today }: { contacts: DueFollowU
                 <Check />
                 Done
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
+              <SnoozeMenu
+                name={contact.name}
                 disabled={pending}
-                aria-label={`Snooze ${contact.name} for a week`}
-                onClick={() => run(() => snoozeFollowUp({ contactId: contact.id }))}
+                onSnooze={(until) => run(() => snoozeFollowUp({ contactId: contact.id, until }))}
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 <Clock />
                 Snooze
-              </Button>
+              </SnoozeMenu>
             </div>
           </li>
         ))}
