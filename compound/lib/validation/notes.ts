@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { NOTE_COLORS } from "@/lib/notes/colors";
-import { NOTE_REPEATS } from "@/lib/notes/repeat";
+import { NOTE_REPEATS, SNOOZE_DAYS, type SnoozeUntil } from "@/lib/notes/repeat";
 
 import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "./limits";
 
@@ -40,6 +40,12 @@ export const saveNoteSchema = z
     error: "A repeating to-do needs a due date.",
     path: ["dueOn"],
   });
+
+/** Snooze on a due to-do: tomorrow or a week from today. */
+export const snoozeNoteSchema = z.object({
+  id: z.uuid(),
+  until: z.enum(Object.keys(SNOOZE_DAYS) as [SnoozeUntil, ...SnoozeUntil[]]),
+});
 
 export const setNoteDoneSchema = z.object({ id: z.uuid(), done: z.boolean() });
 export const setNotePinnedSchema = z.object({ id: z.uuid(), pinned: z.boolean() });

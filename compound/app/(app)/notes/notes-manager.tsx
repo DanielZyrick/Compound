@@ -19,7 +19,7 @@ const ICON_BUTTON = "text-foreground/60 hover:bg-black/5 hover:text-foreground";
 
 /** The Notes page board: tick, pin, recolour, edit and delete. */
 export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarDate }) {
-  const { shown, error, toggleDone, togglePinned } = useNotes(notes);
+  const { shown, error, toggleDone, togglePinned, snooze } = useNotes(notes);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const focus = useInlineConfirm("delete-note", confirming);
@@ -60,6 +60,7 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
                 note={note}
                 today={today}
                 onToggle={() => toggleDone(note)}
+                onSnooze={(until) => snooze(note, until, today)}
                 actions={
                   <>
                     <Button

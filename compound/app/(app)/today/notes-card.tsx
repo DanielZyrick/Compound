@@ -21,7 +21,7 @@ export function NotesCard({
   dueCount: number;
   today: CalendarDate;
 }) {
-  const { shown, error, toggleDone } = useNotes(notes);
+  const { shown, error, toggleDone, snooze } = useNotes(notes);
 
   return (
     <section aria-labelledby="today-notes" className="rounded-2xl border p-5 shadow-card">
@@ -51,7 +51,13 @@ export function NotesCard({
         <ul className="mt-5 grid grid-cols-2 gap-4">
           {shown.map((note) => (
             <li key={note.id}>
-              <StickyNote note={note} today={today} onToggle={() => toggleDone(note)} small />
+              <StickyNote
+                note={note}
+                today={today}
+                onToggle={() => toggleDone(note)}
+                onSnooze={(until) => snooze(note, until, today)}
+                small
+              />
             </li>
           ))}
         </ul>

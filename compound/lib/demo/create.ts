@@ -6,6 +6,7 @@ import { isValidTimezone } from "@/lib/dates/timezone";
 import { db } from "@/lib/db";
 import type { CalendarDate, Database } from "@/lib/db/types";
 import { DEFAULT_CATEGORIES } from "@/lib/money/categories";
+import { repeatDayFor } from "@/lib/notes/repeat";
 import { DEMO_HOURLY_CAP, DEMO_LIFETIME_HOURS, demoData, type DemoData, type DemoLessonTrack } from "./data";
 
 // "Try the demo": creates a throwaway account filled with sample data. Called
@@ -225,6 +226,7 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
           color: n.color,
           due_on: n.dueOn,
           repeat: n.repeat ?? null,
+          repeat_day: repeatDayFor(n.repeat ?? null, n.dueOn),
           done_at: n.doneOn ? middayOf(n.doneOn) : null,
         })),
       )

@@ -1,13 +1,16 @@
 "use client";
 
 import { startTransition, useOptimistic, useState } from "react";
+import { addDays } from "@/lib/dates/calendar";
+import type { CalendarDate } from "@/lib/db/types";
 import type { Note } from "@/lib/notes/queries";
-import { setNoteDone, setNotePinned } from "./actions";
+import { SNOOZE_DAYS, type SnoozeUntil } from "@/lib/notes/repeat";
+import { setNoteDone, setNotePinned, snoozeNote } from "./actions";
 
-type Change = { id: string } & Partial<Pick<Note, "done" | "pinned">>;
+type Change = { id: string } & Partial<Pick<Note, "done" | "pinned" | "dueOn">>;
 
 /**
- * Notes with instant ticks and pins: the change shows at once (optimistic),
+ * Notes with instant ticks, pins and snoozes: the change shows at once (optimistic),
  * then the server saves it and re-renders. If saving fails, it goes back.
  */
 export function useNotes(notes: Note[]) {
@@ -31,5 +34,8 @@ export function useNotes(notes: Note[]) {
     toggleDone: (note: Note) => run({ id: note.id, done: !note.done }, () => setNoteDone({ id: note.id, done: !note.done })),
     togglePinned: (note: Note) =>
       run({ id: note.id, pinned: !note.pinned }, () => setNotePinned({ id: note.id, pinned: !note.pinned })),
+    /** `today` is the user's (the page's), so the new date shows at once, as the server will save it. */
+    snooze: (note: Note, until: SnoozeUntil, today: CalendarDate) =>
+      run({ id: note.id, dueOn: addDays(today, SNOOZE_DAYS[until]) }, () => snoozeNote({ id: note.id, until })),
   };
 }

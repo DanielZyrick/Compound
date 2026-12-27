@@ -162,7 +162,8 @@ test("a repeating to-do comes back with its next due date when ticked off, and u
   await expect(plants).toContainText("Due today");
   await expect(plants).toContainText("Every week");
   const [first] = await rows();
-  expect(first).toMatchObject({ due_on: today, repeat: "weekly", repeat_day: null });
+  // A weekly one keeps its weekday, Monday 1 to Sunday 7, so a snooze moves only that one.
+  expect(first).toMatchObject({ due_on: today, repeat: "weekly", repeat_day: new Date(`${today}T00:00:00Z`).getUTCDay() || 7 });
 
   // Ticked off: done, and a fresh copy is due a week later, carrying the repeat on.
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/notes"));
@@ -238,4 +239,51 @@ test("only open notes count toward the limit, so done ones (a repeating to-do's 
   await add.press("Enter");
   await expect(card.getByRole("checkbox", { name: "One too many" })).toBeVisible();
   await expect(add).toHaveValue("");
+});
+
+test("snooze a due to-do to tomorrow or next week; a repeating one still comes back on its weekday", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  const yesterday = addDays(today, -1);
+  const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+  await db
+    .insertInto("notes")
+    .values([
+      // A weekly chore, overdue since yesterday (its weekday).
+      { user_id: user.id, title: "Water the plants", due_on: yesterday, repeat: "weekly", repeat_day: weekday(yesterday) },
+      { user_id: user.id, title: "Pay rent", due_on: today },
+      { user_id: user.id, title: "Plan the trip", due_on: addDays(today, 30) },
+    ])
+    .execute();
+  const dueOf = async (title: string) =>
+    (await db.selectFrom("notes").select(["due_on", "repeat_day"]).where("user_id", "=", user.id).where("title", "=", title).where("done_at", "is", null).executeTakeFirstOrThrow());
+
+  // Today: both due ones can be snoozed.
+  await open(page, "/today");
+  const card = page.getByRole("region", { name: "Notes" });
+  await expect(card.getByRole("heading", { level: 2 })).toContainText("2 due");
+  await expect(card.getByRole("button", { name: "Snooze Pay rent" })).toBeVisible();
+
+  // Snooze the chore to tomorrow: no longer due, and it keeps its weekday.
+  await card.getByRole("button", { name: "Snooze Water the plants" }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await expect(card.getByRole("heading", { level: 2 })).toContainText("1 due");
+  await expect(card.getByRole("article").filter({ hasText: "Water the plants" })).toContainText("Due tomorrow");
+  await expect(card.getByRole("button", { name: "Snooze Water the plants" })).toHaveCount(0); // not due any more
+  expect(await dueOf("Water the plants")).toEqual({ due_on: addDays(today, 1), repeat_day: weekday(yesterday) });
+
+  // On Notes: a to-do that isn't due has no Snooze; snooze rent a week.
+  await open(page, "/notes");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Snooze Plan the trip" })).toHaveCount(0);
+  await main.getByRole("button", { name: "Snooze Pay rent" }).click();
+  await page.getByRole("menuitem", { name: "Next week" }).click();
+  await expect(main.getByRole("button", { name: "Snooze Pay rent" })).toHaveCount(0);
+  await expect.poll(async () => (await dueOf("Pay rent")).due_on).toBe(addDays(today, 7));
+
+  // Ticking the snoozed chore off: the next one falls on its weekday again (a week after yesterday), not a week after tomorrow.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/notes"));
+  await main.getByRole("checkbox", { name: "Water the plants" }).click();
+  await saved;
+  await expect.poll(async () => (await dueOf("Water the plants")).due_on).toBe(addDays(today, 6));
 });

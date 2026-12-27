@@ -280,7 +280,7 @@ export interface NotesTable {
   due_on: CalendarDate | null; // optional: the day a to-do should be done by
   // Repeating to-dos (lib/notes/repeat.ts): ticking one off adds a copy with the next due date.
   repeat: ColumnType<NoteRepeat | null, NoteRepeat | null | undefined, NoteRepeat | null>;
-  repeat_day: ColumnType<number | null, number | null | undefined, number | null>; // monthly only: the day of the month
+  repeat_day: ColumnType<number | null, number | null | undefined, number | null>; // weekly: 1-7 (Monday first); monthly: 1-31
   repeated_from: ColumnType<string | null, string | null | undefined, string | null>; // the done note a copy came from
   created_at: CreatedAt;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;

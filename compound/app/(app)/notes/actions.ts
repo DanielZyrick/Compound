@@ -2,10 +2,16 @@
 
 import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
-import { todayIn } from "@/lib/dates/calendar";
+import { addDays, todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
-import { nextDue, repeatDayFor } from "@/lib/notes/repeat";
-import { deleteNoteSchema, saveNoteSchema, setNoteDoneSchema, setNotePinnedSchema } from "@/lib/validation/notes";
+import { nextDue, repeatDayFor, SNOOZE_DAYS } from "@/lib/notes/repeat";
+import {
+  deleteNoteSchema,
+  saveNoteSchema,
+  setNoteDoneSchema,
+  setNotePinnedSchema,
+  snoozeNoteSchema,
+} from "@/lib/validation/notes";
 
 export type NoteActionResult = { errors: string[] };
 
@@ -146,6 +152,30 @@ export async function setNoteDone(input: unknown): Promise<NoteActionResult> {
     return true;
   });
   if (!found) return { errors: [GONE] };
+
+  refresh();
+  return { errors: [] };
+}
+
+/**
+ * "Snooze": moves an open to-do's due date to tomorrow or a week from today
+ * (the user's dates). Only the date: a repeating one keeps its day
+ * (repeat_day), so its next copy still falls on it.
+ */
+export async function snoozeNote(input: unknown): Promise<NoteActionResult> {
+  const user = await requireOnboardedUser();
+  const parsed = snoozeNoteSchema.safeParse(input);
+  if (!parsed.success) return { errors: [SOMETHING_WRONG] };
+
+  const updated = await db
+    .updateTable("notes")
+    .set({ due_on: addDays(todayIn(user.timezone), SNOOZE_DAYS[parsed.data.until]), updated_at: new Date() })
+    .where("id", "=", parsed.data.id)
+    .where("user_id", "=", user.id)
+    .where("done_at", "is", null)
+    .where("due_on", "is not", null)
+    .executeTakeFirst();
+  if (updated.numUpdatedRows === BigInt(0)) return { errors: ["That to-do is done or no longer has a due date."] };
 
   refresh();
   return { errors: [] };

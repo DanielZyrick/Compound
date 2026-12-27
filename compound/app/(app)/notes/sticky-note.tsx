@@ -3,10 +3,11 @@
 import { CalendarClock, Check, Pin, Repeat } from "lucide-react";
 import type { CalendarDate } from "@/lib/db/types";
 import { NOTE_PAPER, tiltFor } from "@/lib/notes/colors";
-import { describeDue } from "@/lib/notes/due";
+import { describeDue, isDue } from "@/lib/notes/due";
 import type { Note } from "@/lib/notes/queries";
-import { REPEAT_LABELS } from "@/lib/notes/repeat";
+import { REPEAT_LABELS, type SnoozeUntil } from "@/lib/notes/repeat";
 import { cn } from "@/lib/utils";
+import { SnoozeMenu } from "./snooze-menu";
 
 /** The paper itself: colour, slight tilt, shadow and a folded corner. */
 export function Paper({
@@ -51,18 +52,22 @@ export function Paper({
 export function StickyNote({
   note,
   onToggle,
+  onSnooze,
   actions,
   small = false,
   today,
 }: {
   note: Note;
   onToggle: () => void;
+  /** Offered while it's open and due today or overdue. */
+  onSnooze?: (until: SnoozeUntil) => void;
   actions?: React.ReactNode;
   small?: boolean;
   /** Today in the user's timezone, to word the due date ("Due tomorrow"). */
   today: CalendarDate;
 }) {
   const due = note.dueOn ? describeDue(note.dueOn, today, note.done) : null;
+  const snooze = onSnooze && !note.done && isDue(note.dueOn, today) ? <SnoozeMenu title={note.title} onSnooze={onSnooze} /> : null;
   return (
     <Paper note={note} small={small} className={cn(note.done && "opacity-60")}>
       <h3
@@ -120,7 +125,12 @@ export function StickyNote({
         >
           {note.done && <Check className="size-3.5" strokeWidth={3} />}
         </button>
-        {actions && <div className="flex items-center gap-0.5">{actions}</div>}
+        {(snooze || actions) && (
+          <div className="flex items-center gap-0.5">
+            {snooze}
+            {actions}
+          </div>
+        )}
       </div>
     </Paper>
   );
