@@ -21,7 +21,8 @@ test("create a goal, then tick, add, rename and delete steps", async ({ page, co
   await expect(page).toHaveURL(/\/goals\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Launch my portfolio website");
-  await expect(page.getByText("Three case studies and my own domain.")).toBeVisible();
+  // The whole line: Next.js keeps the form just left in the page, hidden (React Activity), and its box holds the same text.
+  await expect(page.getByText(/^Details: Three case studies and my own domain\.$/)).toBeVisible();
   await expect(page.getByText("On track", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Execution guide" })).toBeVisible();
 
