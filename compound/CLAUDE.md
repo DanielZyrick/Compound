@@ -528,6 +528,12 @@ Rules:
 - E2E tests run in parallel (`fullyParallel`; 4 workers with a local database or on CI, 2 against Neon, where latency and the pool of 5 limit it). Each worker has its own user, `TEST_EMAIL` =
   e2e-test-<TEST_PARALLEL_INDEX>@compound.local (e2e/support.ts). A test must only touch its own user's data;
   to find an account it didn't create itself (e.g. a demo), read the session with `signedInUserId`.
+- After an in-app navigation (a link, or a form that redirects), Next.js keeps the page just left in the DOM, hidden
+  (React Activity: node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md). `getByRole` skips hidden elements,
+  and so does anything scoped inside one (`main.getByText`), but `page.getByText`, `getByLabel` and `locator` don't: text typed
+  into the form just left matches too, and two matches fail in strict mode, only now and then (it hit "create a goal" on CI).
+  Match a line only the new page has (`/^Details: …$/`), scope to `page.getByRole("main")`, or add `.filter({ visible: true })`.
+  `open()` is a full load, which clears them.
 
 ## How to work with me
 - Work in small steps. Before writing code for a new feature, briefly explain your
