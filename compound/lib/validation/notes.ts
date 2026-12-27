@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { NOTE_COLORS } from "@/lib/notes/colors";
+import { NOTE_REPEATS } from "@/lib/notes/repeat";
 
 import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "./limits";
 
@@ -8,7 +9,8 @@ export { MAX_NOTE_BODY, MAX_NOTE_TITLE };
 const MAX_DUE_YEARS_AHEAD = 5;
 
 /** A note from the quick-add box (title only) or the full form (title and text). */
-export const saveNoteSchema = z.object({
+export const saveNoteSchema = z
+  .object({
   id: z.uuid().optional(), // present when editing
   title: z
     .string()
@@ -30,7 +32,14 @@ export const saveNoteSchema = z.object({
     })
     .nullable()
     .optional(),
-});
+  // A repeat sets it, null makes it a one-off, and leaving it out keeps what's there.
+  repeat: z.enum(NOTE_REPEATS, { error: "Choose how often it repeats." }).nullable().optional(),
+  })
+  // The next copy's date is worked out from the due date (lib/notes/repeat.ts).
+  .refine((note) => !note.repeat || typeof note.dueOn === "string", {
+    error: "A repeating to-do needs a due date.",
+    path: ["dueOn"],
+  });
 
 export const setNoteDoneSchema = z.object({ id: z.uuid(), done: z.boolean() });
 export const setNotePinnedSchema = z.object({ id: z.uuid(), pinned: z.boolean() });

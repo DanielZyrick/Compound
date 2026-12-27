@@ -136,3 +136,70 @@ test("to-dos with a due date: what's due comes first on Today, and dates can be 
   await expect(invoice).toBeVisible();
   await expect(invoice).not.toContainText("Due");
 });
+
+test("a repeating to-do comes back with its next due date when ticked off, and unticking takes the copy back", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  const rows = () =>
+    db
+      .selectFrom("notes")
+      .select(["id", "due_on", "repeat", "repeat_day", "repeated_from", "done_at"])
+      .where("user_id", "=", user.id)
+      .orderBy("created_at")
+      .execute();
+
+  // Add a weekly to-do: choosing a repeat with no date fills in a due date.
+  await open(page, "/notes");
+  const main = page.getByRole("main");
+  await main.getByLabel("New note").fill("Water the plants");
+  await main.getByRole("button", { name: "Set a due date" }).click();
+  await main.getByLabel("Repeat").selectOption({ label: "Every week" });
+  const due = main.getByLabel("Due", { exact: true });
+  await expect(due).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await due.fill(today); // the same day, whatever this machine's timezone
+  await main.getByLabel("New note").press("Enter");
+  const plants = main.getByRole("article").filter({ hasText: "Water the plants" });
+  await expect(plants).toContainText("Due today");
+  await expect(plants).toContainText("Every week");
+  const [first] = await rows();
+  expect(first).toMatchObject({ due_on: today, repeat: "weekly", repeat_day: null });
+
+  // Ticked off: done, and a fresh copy is due a week later, carrying the repeat on.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/notes"));
+  await main.getByRole("checkbox", { name: "Water the plants" }).click();
+  await saved;
+  await expect(plants).toHaveCount(1);
+  await expect(main.getByRole("checkbox", { name: "Water the plants", checked: false })).toBeVisible();
+  await expect(plants).not.toContainText("Due today");
+  const [done, copy] = await rows();
+  expect(done).toMatchObject({ id: first.id, repeat: null, done_at: expect.any(Date) });
+  expect(copy).toMatchObject({ due_on: addDays(today, 7), repeat: "weekly", repeated_from: first.id, done_at: null });
+
+  // The done one only says when it was due, without the repeat (the copy has it).
+  await open(page, "/notes?filter=done");
+  const doneNote = main.getByRole("article").filter({ hasText: "Water the plants" });
+  await expect(doneNote).toContainText("Was due");
+  await expect(doneNote).not.toContainText("Every week");
+
+  // Unticked by mistake: the copy goes again, and the repeat comes back.
+  const reopened = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/notes"));
+  await main.getByRole("checkbox", { name: "Water the plants" }).click();
+  await reopened;
+  await expect.poll(async () => (await rows()).length).toBe(1);
+  expect((await rows())[0]).toMatchObject({ id: first.id, due_on: today, repeat: "weekly", done_at: null });
+  await open(page, "/notes");
+  await expect(main.getByRole("article").filter({ hasText: "Water the plants" })).toContainText("Due today");
+
+  // A monthly one keeps its day of the month; clearing the due date while editing ends the repeat.
+  await main.getByRole("button", { name: "Edit Water the plants" }).click();
+  await main.getByLabel("Repeat").selectOption({ label: "Every month" });
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("article").filter({ hasText: "Water the plants" })).toContainText("Every month");
+  expect((await rows())[0]).toMatchObject({ repeat: "monthly", repeat_day: Number(today.slice(8)) });
+  await main.getByRole("button", { name: "Edit Water the plants" }).click();
+  await main.getByRole("button", { name: "Clear" }).click();
+  await expect(main.getByLabel("Repeat")).toHaveValue("");
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("article").filter({ hasText: "Water the plants" })).not.toContainText("Every");
+  expect((await rows())[0]).toMatchObject({ due_on: null, repeat: null, repeat_day: null });
+});

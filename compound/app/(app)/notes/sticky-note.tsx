@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarClock, Check, Pin } from "lucide-react";
+import { CalendarClock, Check, Pin, Repeat } from "lucide-react";
 import type { CalendarDate } from "@/lib/db/types";
 import { NOTE_PAPER, tiltFor } from "@/lib/notes/colors";
 import { describeDue } from "@/lib/notes/due";
 import type { Note } from "@/lib/notes/queries";
+import { REPEAT_LABELS } from "@/lib/notes/repeat";
 import { cn } from "@/lib/utils";
 
 /** The paper itself: colour, slight tilt, shadow and a folded corner. */
@@ -96,6 +97,13 @@ export function StickyNote({
         >
           <CalendarClock aria-hidden className="size-3.5 shrink-0" />
           {due.label}
+          {note.repeat && (
+            <>
+              <span aria-hidden>·</span>
+              <Repeat aria-hidden className="size-3.5 shrink-0" />
+              {REPEAT_LABELS[note.repeat]}
+            </>
+          )}
         </p>
       )}
       <div className={cn("flex items-center justify-between gap-2", due ? "pt-2" : "mt-auto pt-3")}>

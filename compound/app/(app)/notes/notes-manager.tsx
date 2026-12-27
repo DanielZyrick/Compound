@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import type { CalendarDate } from "@/lib/db/types";
 import { NOTE_COLORS, NOTE_PAPER, type NoteColor } from "@/lib/notes/colors";
 import type { Note } from "@/lib/notes/queries";
+import type { NoteRepeat } from "@/lib/notes/repeat";
 import { cn } from "@/lib/utils";
 import { MAX_NOTE_BODY, MAX_NOTE_TITLE } from "@/lib/validation/limits";
 import { deleteNote, saveNote } from "./actions";
 import { Paper, StickyNote } from "./sticky-note";
+import { RepeatSelect } from "./quick-add";
 import { useNotes } from "./use-notes";
 import { useInlineConfirm } from "@/components/use-inline-confirm";
 
@@ -39,7 +41,7 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
         {shown.map((note) => (
           <li key={note.id}>
             {editing === note.id ? (
-              <NoteEditor note={note} onDone={() => setEditing(null)} />
+              <NoteEditor note={note} today={today} onDone={() => setEditing(null)} />
             ) : confirming === note.id ? (
               <Paper note={note}>
                 <p className="font-hand text-2xl leading-tight font-semibold break-words">Delete this note?</p>
@@ -105,11 +107,12 @@ export function NotesManager({ notes, today }: { notes: Note[]; today: CalendarD
 }
 
 /** Editing happens on the note itself, in its colour. */
-function NoteEditor({ note, onDone }: { note: Note; onDone: () => void }) {
+function NoteEditor({ note, today, onDone }: { note: Note; today: CalendarDate; onDone: () => void }) {
   const [title, setTitle] = useState(note.title);
   const [body, setBody] = useState(note.body ?? "");
   const [color, setColor] = useState<NoteColor>(note.color);
   const [dueOn, setDueOn] = useState(note.dueOn ?? "");
+  const [repeat, setRepeat] = useState<NoteRepeat | "">(note.repeat ?? "");
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
 
@@ -120,7 +123,7 @@ function NoteEditor({ note, onDone }: { note: Note; onDone: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           startTransition(async () => {
-            const result = await saveNote({ id: note.id, title, body, color, dueOn: dueOn || null });
+            const result = await saveNote({ id: note.id, title, body, color, dueOn: dueOn || null, repeat: repeat || null });
             setErrors(result.errors);
             if (result.errors.length === 0) onDone();
           });
@@ -154,11 +157,27 @@ function NoteEditor({ note, onDone }: { note: Note; onDone: () => void }) {
             />
           </label>
           {dueOn && (
-            <button type="button" onClick={() => setDueOn("")} className="font-medium underline hover:text-foreground">
+            <button
+              type="button"
+              onClick={() => {
+                setDueOn("");
+                setRepeat(""); // a repeat needs a due date
+              }}
+              className="font-medium underline hover:text-foreground"
+            >
               Clear
             </button>
           )}
         </div>
+        <RepeatSelect
+          value={repeat}
+          onChange={(next) => {
+            setRepeat(next);
+            if (next && !dueOn) setDueOn(today); // a repeat needs a due date: today
+          }}
+          labelClassName="text-xs text-foreground/70"
+          className="rounded border border-foreground/20 bg-white/50 px-1.5 py-1 text-sm text-foreground outline-none focus:border-foreground/50"
+        />
         <div role="radiogroup" aria-label="Colour" className="flex gap-1.5">
           {NOTE_COLORS.map((c) => (
             <button

@@ -152,6 +152,7 @@ function rows(): ExportRows {
         color: "yellow",
         done_at: null,
         due_on: "2026-11-21",
+        repeat: "monthly",
         created_at: at,
         updated_at: at,
       },
@@ -245,6 +246,12 @@ describe("buildExport", () => {
     for (const id of ["h1", "t1", "d1", "l1", "g1", "m1", "c1", "k1"]) expect(json).not.toContain(`"${id}"`);
     expect(json).not.toMatch(/refresh_?token|access_?token/i);
     expect(data.googleCalendar).toEqual({ connectedAs: "dan@gmail.com", connectedAt: at });
+  });
+
+  it("includes notes with their due date and how often they repeat", () => {
+    expect(data.notes).toEqual([
+      expect.objectContaining({ title: "Call the bank", dueOn: "2026-11-21", repeat: "monthly", doneAt: null }),
+    ]);
   });
 
   it("includes reminders: the time, the last one's date, a pause and each device's push service, never its address", () => {

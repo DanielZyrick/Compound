@@ -224,6 +224,7 @@ export async function createDemoUser(timezone: unknown): Promise<{ id: string; e
           pinned: n.pinned,
           color: n.color,
           due_on: n.dueOn,
+          repeat: n.repeat ?? null,
           done_at: n.doneOn ? middayOf(n.doneOn) : null,
         })),
       )

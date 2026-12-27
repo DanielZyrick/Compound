@@ -2,7 +2,9 @@
 
 import { refresh } from "next/cache";
 import { requireOnboardedUser } from "@/lib/auth/dal";
+import { todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
+import { nextDue, repeatDayFor } from "@/lib/notes/repeat";
 import { deleteNoteSchema, saveNoteSchema, setNoteDoneSchema, setNotePinnedSchema } from "@/lib/validation/notes";
 
 export type NoteActionResult = { errors: string[] };
@@ -18,12 +20,26 @@ export async function saveNote(input: unknown): Promise<NoteActionResult> {
   const user = await requireOnboardedUser();
   const parsed = saveNoteSchema.safeParse(input);
   if (!parsed.success) return { errors: [...new Set(parsed.error.issues.map((i) => i.message))] };
-  const { id, title, body, color, dueOn } = parsed.data;
+  const { id, title, body, color, dueOn, repeat } = parsed.data;
 
   if (id) {
+    // Clearing the due date ends a repeat (it needs one); a new due date moves a monthly one's day.
+    const repeatChange =
+      repeat !== undefined
+        ? { repeat, repeat_day: repeatDayFor(repeat, dueOn ?? null) }
+        : dueOn === null
+          ? { repeat: null, repeat_day: null }
+          : {};
     const updated = await db
       .updateTable("notes")
-      .set({ title, body, ...(color && { color }), ...(dueOn !== undefined && { due_on: dueOn }), updated_at: new Date() })
+      .set({
+        title,
+        body,
+        ...(color && { color }),
+        ...(dueOn !== undefined && { due_on: dueOn }),
+        ...repeatChange,
+        updated_at: new Date(),
+      })
       .where("id", "=", id)
       .where("user_id", "=", user.id)
       .executeTakeFirst();
@@ -37,26 +53,90 @@ export async function saveNote(input: unknown): Promise<NoteActionResult> {
     if (Number(count) >= MAX_NOTES) {
       return { errors: [`You can keep up to ${MAX_NOTES} notes. Delete some you no longer need.`] };
     }
-    await db.insertInto("notes").values({ user_id: user.id, title, body, color, due_on: dueOn ?? null }).execute();
+    await db
+      .insertInto("notes")
+      .values({
+        user_id: user.id,
+        title,
+        body,
+        color,
+        due_on: dueOn ?? null,
+        repeat: repeat ?? null,
+        repeat_day: repeatDayFor(repeat ?? null, dueOn ?? null),
+      })
+      .execute();
   }
 
   refresh();
   return { errors: [] };
 }
 
-/** Ticks a note off, or opens it again. */
+/**
+ * Ticks a note off, or opens it again. Ticking a repeating to-do off also adds
+ * a fresh copy with the next due date (`nextDue`), which takes the repeat on;
+ * opening the done one again removes that copy if it's still open, and takes
+ * the repeat back, so a mis-tap doesn't leave two. The note's row is locked,
+ * so a double tap can't add two copies.
+ */
 export async function setNoteDone(input: unknown): Promise<NoteActionResult> {
   const user = await requireOnboardedUser();
   const parsed = setNoteDoneSchema.safeParse(input);
   if (!parsed.success) return { errors: [SOMETHING_WRONG] };
+  const { id, done } = parsed.data;
 
-  const updated = await db
-    .updateTable("notes")
-    .set({ done_at: parsed.data.done ? new Date() : null })
-    .where("id", "=", parsed.data.id)
-    .where("user_id", "=", user.id)
-    .executeTakeFirst();
-  if (updated.numUpdatedRows === BigInt(0)) return { errors: [GONE] };
+  const found = await db.transaction().execute(async (trx) => {
+    const note = await trx
+      .selectFrom("notes")
+      .select(["id", "title", "body", "pinned", "color", "done_at", "due_on", "repeat", "repeat_day"])
+      .where("id", "=", id)
+      .where("user_id", "=", user.id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!note) return false;
+    if (done === (note.done_at !== null)) return true; // already so (a second tap)
+
+    if (done) {
+      const repeats = note.repeat !== null && note.due_on !== null;
+      await trx
+        .updateTable("notes")
+        .set({ done_at: new Date(), ...(repeats && { repeat: null, repeat_day: null }) })
+        .where("id", "=", id)
+        .execute();
+      if (repeats) {
+        await trx
+          .insertInto("notes")
+          .values({
+            user_id: user.id,
+            title: note.title,
+            body: note.body,
+            pinned: note.pinned,
+            color: note.color,
+            due_on: nextDue({ repeat: note.repeat!, repeatDay: note.repeat_day, dueOn: note.due_on! }, todayIn(user.timezone)),
+            repeat: note.repeat,
+            repeat_day: note.repeat_day,
+            repeated_from: id,
+          })
+          .execute();
+      }
+      return true;
+    }
+
+    // Opened again: the copy it made, if that's still open, goes, and hands the repeat back.
+    const copy = await trx
+      .deleteFrom("notes")
+      .where("repeated_from", "=", id)
+      .where("user_id", "=", user.id)
+      .where("done_at", "is", null)
+      .returning(["repeat", "repeat_day"])
+      .executeTakeFirst();
+    await trx
+      .updateTable("notes")
+      .set({ done_at: null, ...(copy?.repeat && { repeat: copy.repeat, repeat_day: copy.repeat_day }) })
+      .where("id", "=", id)
+      .execute();
+    return true;
+  });
+  if (!found) return { errors: [GONE] };
 
   refresh();
   return { errors: [] };

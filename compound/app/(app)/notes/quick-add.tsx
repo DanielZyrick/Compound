@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NOTE_REPEATS, REPEAT_LABELS, type NoteRepeat } from "@/lib/notes/repeat";
 import { cn } from "@/lib/utils";
 import { MAX_NOTE_TITLE } from "@/lib/validation/limits";
 import { saveNote } from "./actions";
@@ -28,6 +29,7 @@ export function QuickAddNote({
 }) {
   const [title, setTitle] = useState("");
   const [dueOn, setDueOn] = useState("");
+  const [repeat, setRepeat] = useState<NoteRepeat | "">("");
   const [showDue, setShowDue] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -44,12 +46,13 @@ export function QuickAddNote({
         e.preventDefault();
         setError(null);
         startTransition(async () => {
-          const result = await saveNote({ title, ...(dueOn && { dueOn }) });
+          const result = await saveNote({ title, ...(dueOn && { dueOn }), ...(repeat && { repeat }) });
           if (result.errors.length > 0) {
             setError(result.errors[0]);
           } else {
             setTitle("");
             setDueOn("");
+            setRepeat("");
             setShowDue(false);
             input.current?.focus();
           }
@@ -72,7 +75,7 @@ export function QuickAddNote({
           aria-label="Set a due date"
           aria-expanded={showDue}
           onClick={() => setShowDue((shown) => !shown)}
-          className={cn(dueOn && "border-primary text-primary")}
+          className={cn((dueOn || repeat) && "border-primary text-primary")}
         >
           <CalendarClock />
         </Button>
@@ -98,10 +101,26 @@ export function QuickAddNote({
             Tomorrow
           </Button>
           {dueOn && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDueOn("")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDueOn("");
+                setRepeat(""); // a repeat needs a due date
+              }}
+            >
               Clear
             </Button>
           )}
+          <RepeatSelect
+            value={repeat}
+            onChange={(next) => {
+              setRepeat(next);
+              if (next && !dueOn) setDueOn(localDate(0)); // a repeat needs a due date: today
+            }}
+            className="rounded-lg border border-input bg-card px-2 py-1 text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
         </div>
       )}
       {error && (
@@ -110,5 +129,32 @@ export function QuickAddNote({
         </p>
       )}
     </form>
+  );
+}
+
+/** "Doesn't repeat", "Every day", "Every week", "Every month": the quick-add box and the note editor. */
+export function RepeatSelect({
+  value,
+  onChange,
+  className,
+  labelClassName = "text-muted-foreground",
+}: {
+  value: NoteRepeat | "";
+  onChange: (repeat: NoteRepeat | "") => void;
+  className?: string;
+  labelClassName?: string;
+}) {
+  return (
+    <label className={cn("flex items-center gap-2", labelClassName)}>
+      Repeat
+      <select value={value} onChange={(e) => onChange(e.target.value as NoteRepeat | "")} className={className}>
+        <option value="">Doesn&apos;t repeat</option>
+        {NOTE_REPEATS.map((r) => (
+          <option key={r} value={r}>
+            {REPEAT_LABELS[r]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -73,8 +73,10 @@ Types live in `lib/db/types.ts`; migrations in `db/migrations/` (listed in `inde
 - recurring_transactions (id, user_id, kind, amount_cents, category_id cascade, note, day_of_month 1-31, starts_on, stopped_at,
   created_at) — rent, bills, salary. Never added on their own: Money lists them for the user to add (lib/money/recurring.ts:
   day 29-31 falls on a shorter month's last day). Stopping keeps what they added. At most 50 going (`MAX_RECURRING`)
-- notes (id, user_id, title, body, pinned, color, done_at, due_on, created_at, updated_at) — quick notes
-  and to-dos shown as sticky notes; color is the paper (lib/notes/colors.ts); done_at set when ticked off; due_on is an optional due date (labels and "is it due" in lib/notes/due.ts)
+- notes (id, user_id, title, body, pinned, color, done_at, due_on, repeat, repeat_day, repeated_from, created_at, updated_at) — quick notes
+  and to-dos shown as sticky notes; color is the paper (lib/notes/colors.ts); done_at set when ticked off; due_on is an optional due date (labels and "is it due" in lib/notes/due.ts);
+  repeat: daily | weekly | monthly or null (needs due_on, a check), repeat_day: a monthly one's day of the month (set exactly
+  when monthly, a check), repeated_from: the done note a copy came from (set null on delete). See Rules: repeating to-dos
 - profiles (user_id PK, role, improve, skills, interests, daily_minutes 10|20|30|60, recommendations jsonb, recommended_at, updated_at) — "About you"; every field optional
 - contacts (id, user_id, name, company, role, where_met, email, phone, linkedin https only, notes, follow_up_on, goal_id set null on goal delete, created_at, updated_at) — never sent to the AI
 - contact_touchpoints (id, contact_id, happened_on, note <= 280, created_at) — "last contacted" is the newest happened_on, never stored
@@ -124,6 +126,13 @@ Rules:
 - All dates use the user's timezone (`lib/dates/calendar.ts`).
 - What the AI knows about the user comes from `getLearnerContext` (`lib/profile`): focus areas plus "About you". Principles, track plans and goal plans pass it inside tags and treat it only as a description.
 - "Fill in from your resume" (`lib/profile/resume.ts`): a PDF under 4 MB is checked by its bytes, sent to Claude once as a document, and never stored. It only drafts the About you answers (no contact details); the user saves them. Server actions allow 5 MB bodies for this (next.config.ts).
+- Repeating to-dos (lib/notes/repeat.ts, pure and tested): `setNoteDone` (app/(app)/notes/actions.ts) locks the note, marks it
+  done, hands its repeat to a fresh copy (title, body, colour, pin) due on `nextDue`: one step on from the due date (not the day
+  ticked), then on until after today, so a to-do weeks behind comes back once; weekly keeps the weekday, monthly the day
+  (`dueDateIn` from lib/money/recurring.ts: 29-31 is a shorter month's last day). Unticking the done one deletes its copy if still
+  open and takes the repeat back. A done copy shows no repeat. The Repeat choice (`RepeatSelect`, notes/quick-add.tsx) is in quick
+  add and the editor; choosing one with no date fills in today, clearing the date clears it. The demo's "Water the plants" is
+  weekly; the data export has `repeat`. `e2e/notes.spec.ts`.
 - Money is stored in integer cents (`lib/money/amount.ts`), never floats. One currency per
   user, PHP by default.
 - Archived categories stay on old transactions but aren't offered for new ones. Only income

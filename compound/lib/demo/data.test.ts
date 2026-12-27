@@ -271,6 +271,10 @@ describe.each(TODAYS)("demoData on %s", (today) => {
     }
   });
 
+  it("has an open repeating to-do with a due date, so Notes shows one", () => {
+    expect(data.notes.some((n) => n.repeat === "weekly" && n.dueOn !== null && !n.doneOn)).toBe(true);
+  });
+
   it("has a note due today and a contact to follow up with, so Today's cards show", () => {
     expect(data.notes.some((n) => n.dueOn === today && !n.doneOn)).toBe(true);
     expect(data.contacts.some((c) => c.followUpOn <= today)).toBe(true);

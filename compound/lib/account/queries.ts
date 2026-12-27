@@ -210,7 +210,7 @@ export async function loadExportRows(userId: string) {
       .execute(),
     db
       .selectFrom("notes")
-      .select(["title", "body", "pinned", "color", "done_at", "due_on", "created_at", "updated_at"])
+      .select(["title", "body", "pinned", "color", "done_at", "due_on", "repeat", "created_at", "updated_at"])
       .where("user_id", "=", userId)
       .orderBy("created_at")
       .execute(),

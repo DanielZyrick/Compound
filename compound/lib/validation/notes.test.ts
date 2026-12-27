@@ -31,6 +31,20 @@ describe("saveNoteSchema", () => {
   it("only accepts a real id when editing", () => {
     expect(saveNoteSchema.safeParse({ id: "not-a-uuid", title: "x" }).success).toBe(false);
   });
+
+  it("accepts a repeat with a due date, and null to make it a one-off", () => {
+    expect(saveNoteSchema.parse({ title: "Pay rent", dueOn: "2027-01-01", repeat: "monthly" }).repeat).toBe("monthly");
+    expect(saveNoteSchema.parse({ title: "Pay rent", dueOn: null, repeat: null }).repeat).toBeNull();
+    expect(saveNoteSchema.safeParse({ title: "x", dueOn: "2027-01-01", repeat: "yearly" }).success).toBe(false);
+  });
+
+  it("refuses a repeat without a due date", () => {
+    for (const dueOn of [undefined, null]) {
+      const result = saveNoteSchema.safeParse({ title: "Water the plants", dueOn, repeat: "weekly" });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0].message).toBe("A repeating to-do needs a due date.");
+    }
+  });
 });
 
 describe("setNoteDoneSchema", () => {

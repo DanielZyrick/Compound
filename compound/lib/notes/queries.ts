@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { db } from "@/lib/db";
 import type { CalendarDate } from "@/lib/db/types";
 import type { NoteColor } from "./colors";
+import type { NoteRepeat } from "./repeat";
 
 export type Note = {
   id: string;
@@ -13,6 +14,8 @@ export type Note = {
   done: boolean;
   color: NoteColor;
   dueOn: CalendarDate | null;
+  /** How often it comes back once ticked off; null for a one-off (and for a done copy, which handed it on). */
+  repeat: NoteRepeat | null;
 };
 
 export type NoteFilter = "open" | "done" | "all";
@@ -20,7 +23,7 @@ export type NoteFilter = "open" | "done" | "all";
 function notes(userId: string) {
   return db
     .selectFrom("notes")
-    .select(["id", "title", "body", "pinned", "color", "done_at", "due_on"])
+    .select(["id", "title", "body", "pinned", "color", "done_at", "due_on", "repeat"])
     .where("user_id", "=", userId);
 }
 
@@ -32,6 +35,7 @@ function toNote(row: {
   color: NoteColor;
   done_at: Date | null;
   due_on: CalendarDate | null;
+  repeat: NoteRepeat | null;
 }): Note {
   return {
     id: row.id,
@@ -41,6 +45,7 @@ function toNote(row: {
     color: row.color,
     done: row.done_at !== null,
     dueOn: row.due_on,
+    repeat: row.repeat,
   };
 }
 

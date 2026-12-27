@@ -179,6 +179,7 @@ export function buildExport(rows: ExportRows, exportedAt: Date) {
       pinned: n.pinned,
       color: n.color,
       dueOn: n.due_on,
+      repeat: n.repeat, // daily, weekly or monthly; null for a one-off
       doneAt: n.done_at,
       createdAt: n.created_at,
       updatedAt: n.updated_at,

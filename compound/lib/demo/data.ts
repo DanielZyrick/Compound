@@ -367,6 +367,8 @@ export function demoData(today: CalendarDate) {
     color: NoteColor;
     dueOn: CalendarDate | null;
     doneOn: CalendarDate | null;
+    /** A repeating to-do (weekly here, so no day of the month to keep). */
+    repeat?: "weekly";
   }[] = [
     {
       title: "Portfolio ideas",
@@ -378,6 +380,7 @@ export function demoData(today: CalendarDate) {
     },
     { title: "Renew gym membership", body: null, pinned: false, color: "orange", dueOn: today, doneOn: null },
     { title: "Call Mom on Sunday", body: null, pinned: false, color: "blue", dueOn: addDays(today, 3), doneOn: null },
+    { title: "Water the plants", body: null, pinned: false, color: "green", dueOn: addDays(today, 2), doneOn: null, repeat: "weekly" },
     { title: "Fix the contact form bug", body: "Emails weren't sending on mobile.", pinned: false, color: "green", dueOn: null, doneOn: ago(1) },
     { title: "Pay the electricity bill", body: null, pinned: false, color: "pink", dueOn: ago(34), doneOn: ago(33) },
     { title: "Book a dentist appointment", body: null, pinned: false, color: "blue", dueOn: null, doneOn: ago(46) },

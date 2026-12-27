@@ -1,5 +1,6 @@
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 import type { NoteColor } from "@/lib/notes/colors";
+import type { NoteRepeat } from "@/lib/notes/repeat";
 
 // timestamptz columns: read as Date, written as Date or ISO string.
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -277,6 +278,10 @@ export interface NotesTable {
   color: ColumnType<NoteColor, NoteColor | undefined, NoteColor>; // sticky-note paper
   done_at: Timestamp | null; // when it was ticked off; null while open
   due_on: CalendarDate | null; // optional: the day a to-do should be done by
+  // Repeating to-dos (lib/notes/repeat.ts): ticking one off adds a copy with the next due date.
+  repeat: ColumnType<NoteRepeat | null, NoteRepeat | null | undefined, NoteRepeat | null>;
+  repeat_day: ColumnType<number | null, number | null | undefined, number | null>; // monthly only: the day of the month
+  repeated_from: ColumnType<string | null, string | null | undefined, string | null>; // the done note a copy came from
   created_at: CreatedAt;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
