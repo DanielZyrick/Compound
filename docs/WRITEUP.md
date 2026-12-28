@@ -24,9 +24,9 @@ Self-improvement usually lives in four apps: a habit tracker, a course platform,
 
 ![The Money page](screenshots/money.png)
 
-**Notes.** Quick notes and to-dos live on a board of sticky notes. You add one from Today in a second, tick it off, pin what matters, give it a paper colour, and give a to-do a due date so it comes first on Today when it's due. Titles are in a handwriting font, and each note sits at a slight angle, fixed per note so the board never jumps around.
+**Notes.** Quick notes and to-dos live on a board of sticky notes. You add one from Today in a second, tick it off, pin what matters, give it a paper colour, and give a to-do a due date so it comes first on Today when it's due. A to-do can repeat every day, week or month: ticking it off hands the repeat to a fresh copy due on its next day, so the done one stays in your history. One you can't get to today snoozes to tomorrow or next week, and a Due view lists only what's due or overdue, one tap from Today's count. Titles are in a handwriting font, and each note sits at a slight angle, fixed per note so the board never jumps around.
 
-![The Notes page](screenshots/notes.png)
+![The Notes page: a board of coloured sticky notes, one pinned, a to-do due today with its Snooze button, and one that repeats every week](screenshots/notes.png)
 
 **About you and recommended tracks.** A short, optional profile asks what you do, what you want to get better at, what you already know and how much time you have a day. Claude can fill it in from a resume PDF for you to check; the file is never stored and contact details are left out. Everything the AI writes for you (principles, track plans, goal plans) uses it, and the Learn page suggests three tracks with a reason each, such as *"Because you already know JavaScript and want to get better at backend development."* One tap opens the new-track form already filled in.
 

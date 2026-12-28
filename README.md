@@ -35,7 +35,7 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
 | **A contact, with touchpoints** | **The week from Google Calendar** |
 | ![A contact page: follow-up date, last contacted, where you met, notes and touchpoints](docs/screenshots/contact.png) | ![The Schedule page: a week grid of calendar events, with each day's load under its date](docs/screenshots/schedule.png) |
 | **Sticky notes** | **Habits, with the last week to fill in** |
-| ![The Notes page: a board of coloured sticky notes, one pinned](docs/screenshots/notes.png) | ![The Habits page: each habit with streaks and a row of the last seven days](docs/screenshots/habits.png) |
+| ![The Notes page: a board of coloured sticky notes, one pinned, a to-do due today with its Snooze button, and one that repeats every week](docs/screenshots/notes.png) | ![The Habits page: each habit with streaks and a row of the last seven days](docs/screenshots/habits.png) |
 | **Week in review** | **Answering in the code box** |
 | ![Week in review: a sentence about the week, a dot for each day showed up, four numbers compared with last week, and each habit's week](docs/screenshots/review.png) | ![An exercise answered in the dark code box, with indented JavaScript](docs/screenshots/lesson-answer.png) |
 | **Month in review** | **Each habit's month, with its notes** |

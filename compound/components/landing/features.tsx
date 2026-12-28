@@ -63,9 +63,12 @@ const FEATURES: Feature[] = [
   {
     name: "Notes",
     title: "A place for everything else.",
-    points: ["Sticky notes and to-dos. Pin what matters, tick off what's done."],
+    points: [
+      "Sticky notes and to-dos. Pin what matters, tick off what's done.",
+      "Give a to-do a due date, let it repeat, or snooze it to tomorrow.",
+    ],
     image: notes,
-    alt: "The Notes page: a board of coloured sticky notes, one pinned.",
+    alt: "The Notes page: a board of coloured sticky notes, one pinned, a to-do due today with its Snooze button, and one that repeats every week.",
   },
 ];
 
