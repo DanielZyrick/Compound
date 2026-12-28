@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
-import { NOTE_FILTERS, noteFilterFrom, notesHref, type NoteFilter } from "@/lib/notes/filter";
-import { getNotes } from "@/lib/notes/queries";
+import { dueBadge, NOTE_FILTERS, noteFilterFrom, notesHref, type NoteFilter } from "@/lib/notes/filter";
+import { countDueNotes, getNotes } from "@/lib/notes/queries";
 import { cn } from "@/lib/utils";
 import { NotesManager } from "./notes-manager";
 import { QuickAddNote } from "./quick-add";
@@ -38,7 +38,9 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
 async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchParams">) {
   const user = await requireOnboardedUser();
   const filter = noteFilterFrom((await searchParams).filter);
-  const notes = await getNotes(user, filter);
+  const today = todayIn(user.timezone);
+  const [notes, dueCount] = await Promise.all([getNotes(user, filter), countDueNotes(user.id, today)]);
+  const badge = dueBadge(dueCount);
 
   return (
     <>
@@ -49,11 +51,22 @@ async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchPara
             href={notesHref(f.value)}
             aria-current={f.value === filter ? "page" : undefined}
             className={cn(
-              "rounded-full px-3 py-1 text-sm",
+              "flex items-center gap-1.5 rounded-full px-3 py-1 text-sm",
               f.value === filter ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
             )}
           >
             {f.label}
+            {f.value === "due" && badge && " "}
+            {f.value === "due" && badge && (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-xs font-medium",
+                  f.value === filter ? "bg-primary-foreground/20" : "bg-chart-3/20 text-foreground",
+                )}
+              >
+                {badge}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
@@ -64,7 +77,7 @@ async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchPara
             {EMPTY[filter]}
           </p>
         ) : (
-          <NotesManager key={filter} notes={notes} today={todayIn(user.timezone)} />
+          <NotesManager key={filter} notes={notes} today={today} />
         )}
       </div>
     </>

@@ -306,7 +306,10 @@ test("Today's due count opens the Due view: only open to-dos due today or overdu
   await expect(page).toHaveURL(/\/notes\?filter=due$/);
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Due" })).toHaveAttribute("aria-current", "page");
+  // The Due pill counts them; done ones and ones due later don't count.
+  const duePill = main.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /^Due/ });
+  await expect(duePill).toHaveAttribute("aria-current", "page");
+  await expect(duePill).toHaveText("Due 1");
   await expect(main.getByRole("article")).toHaveCount(1);
   await expect(main.getByRole("article")).toContainText("Renew passport");
   await expect(main.getByRole("article")).toContainText("Overdue · 2 days");
@@ -316,4 +319,5 @@ test("Today's due count opens the Due view: only open to-dos due today or overdu
   await page.getByRole("menuitem", { name: "Tomorrow" }).click();
   await expect(main.getByText("Nothing due. You're all caught up.")).toBeVisible();
   await expect(main.getByRole("article")).toHaveCount(0);
+  await expect(duePill).toHaveText("Due"); // no number once nothing is due
 });

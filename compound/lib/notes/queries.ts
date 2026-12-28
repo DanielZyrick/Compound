@@ -124,6 +124,18 @@ export async function getDueNotes(userId: string, today: CalendarDate, limit = 3
   return { names: rows.map((r) => r.title), total: Number(count) };
 }
 
+/** How many open notes are overdue or due today: the number on the Notes page's Due pill. */
+export async function countDueNotes(userId: string, today: CalendarDate): Promise<number> {
+  const { count } = await db
+    .selectFrom("notes")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("user_id", "=", userId)
+    .where("done_at", "is", null)
+    .where("due_on", "<=", today)
+    .executeTakeFirstOrThrow();
+  return Number(count);
+}
+
 /** Whether any open note is overdue or due today: the sidebar's attention dot on Notes. */
 export async function notesNeedAttention(userId: string, today: CalendarDate): Promise<boolean> {
   const row = await db
