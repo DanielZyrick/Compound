@@ -172,6 +172,27 @@ function listNames(names: string[], total: number): string {
   return total > shown.length ? `${shown.join(", ")} and ${total - shown.length} more` : joinAnd(shown);
 }
 
+/**
+ * Settings' "Last reminder" line, from reminded_on (the day the hourly check last
+ * sent one; Send a test never sets it): "today", "yesterday", or the day,
+ * "Tue, Dec 22" (with the year when it isn't this year's). A way to see the
+ * scheduler still calls without opening its dashboard.
+ */
+export function lastReminderLine(remindedOn: CalendarDate | null, today: CalendarDate): string {
+  if (remindedOn === null) return "No reminder sent yet.";
+  const days = daysBetween(remindedOn, today);
+  if (days === 0) return "Last reminder: today.";
+  if (days === 1) return "Last reminder: yesterday.";
+  const day = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(remindedOn.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }),
+    timeZone: "UTC",
+  }).format(new Date(`${remindedOn}T00:00:00Z`));
+  return `Last reminder: ${day}.`;
+}
+
 /** The hours offered in Settings: 5 AM to 11 PM. */
 export const REMINDER_HOURS = Array.from({ length: 19 }, (_, i) => i + 5);
 

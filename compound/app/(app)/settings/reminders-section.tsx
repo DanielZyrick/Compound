@@ -23,6 +23,7 @@ export function RemindersSection({
   publicKey,
   reminderHour,
   pausedUntil,
+  lastReminder,
   today,
   endpoints,
   preview,
@@ -32,6 +33,8 @@ export function RemindersSection({
   reminderHour: number | null;
   /** The day reminders start again, while paused (see PauseReminders); null when they aren't. */
   pausedUntil: CalendarDate | null;
+  /** "Last reminder: yesterday." (`lastReminderLine`), shown while reminders are on. */
+  lastReminder: string;
   /** Today in the user's timezone. */
   today: CalendarDate;
   /** The push addresses of the devices this account turned on. */
@@ -124,6 +127,7 @@ export function RemindersSection({
       </div>
 
       <HourForm initial={reminderHour} />
+      {reminderHour !== null && <p className="-mt-2 text-xs text-muted-foreground">{lastReminder}</p>}
 
       {/* Pausing only means something while reminders are on; a pause already set can always be ended. */}
       {(reminderHour !== null || pausedUntil !== null) && <PauseReminders pausedUntil={pausedUntil} today={today} />}

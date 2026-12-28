@@ -3,6 +3,7 @@ import {
   hourLabel,
   isPaused,
   isWeekDay,
+  lastReminderLine,
   localHour,
   markDoneFor,
   monthMessage,
@@ -183,6 +184,21 @@ describe("hourLabel", () => {
   it("offers 5 AM to 11 PM", () => {
     expect(REMINDER_HOURS[0]).toBe(5);
     expect(REMINDER_HOURS.at(-1)).toBe(23);
+  });
+});
+
+describe("lastReminderLine", () => {
+  const today = "2026-12-28";
+
+  it("says today, yesterday, or the day it was sent", () => {
+    expect(lastReminderLine("2026-12-28", today)).toBe("Last reminder: today.");
+    expect(lastReminderLine("2026-12-27", today)).toBe("Last reminder: yesterday.");
+    expect(lastReminderLine("2026-12-22", today)).toBe("Last reminder: Tue, Dec 22.");
+  });
+
+  it("adds the year for one sent last year, and says when none has been sent", () => {
+    expect(lastReminderLine("2025-12-30", "2026-01-02")).toBe("Last reminder: Tue, Dec 30, 2025.");
+    expect(lastReminderLine(null, today)).toBe("No reminder sent yet.");
   });
 });
 

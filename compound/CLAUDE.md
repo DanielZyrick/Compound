@@ -309,6 +309,9 @@ Rules:
   (`sendTestReminder`): today's reminder, the preview's, or `TEST_REMINDER` when nothing would be sent (`testReminder`,
   lib/reminders/due.ts, whose `notice` names what went out). It never sets reminded_on, so the real one still comes.
   iPhone/iPad need the app on the Home Screen first; the section says so.
+- "Last reminder: yesterday." under Remind me at, while an hour is set (`lastReminderLine`, lib/reminders/due.ts, pure and
+  tested: today, yesterday, "Tue, Dec 22", or "No reminder sent yet."), from reminded_on, which only the hourly check sets: a
+  quick sign the scheduler still calls.
 - Pausing (app/(app)/settings/pause-reminders.tsx, `pauseReminders` / `resumeReminders` in settings/actions.ts): "Pause
   reminders" opens "Start again on" (a week ahead suggested, `DEFAULT_PAUSE_DAYS`; tomorrow to 90 days, `MAX_PAUSE_DAYS`,
   lib/validation/limits.ts; `pauseRefusal` checks it on the server). Stored as the day they start again, never the last day

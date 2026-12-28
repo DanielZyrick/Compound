@@ -8,7 +8,7 @@ import { requireOnboardedUser } from "@/lib/auth/dal";
 import { signOutAction } from "@/lib/auth/actions";
 import { getConnection } from "@/lib/calendar/google";
 import { todayIn } from "@/lib/dates/calendar";
-import { isPaused } from "@/lib/reminders/due";
+import { isPaused, lastReminderLine } from "@/lib/reminders/due";
 import { isPushDemo, pushKeys } from "@/lib/reminders/push";
 import { listDeviceEndpoints } from "@/lib/reminders/queries";
 import { todaysReminder } from "@/lib/reminders/send";
@@ -102,6 +102,7 @@ async function SettingsContent({ searchParams }: Pick<PageProps<"/settings">, "s
             publicKey={pushPublicKey}
             reminderHour={user.reminder_hour}
             pausedUntil={pausedUntil}
+            lastReminder={lastReminderLine(user.reminded_on, today)}
             today={today}
             endpoints={endpoints}
             preview={<ReminderPreview message={reminder} hour={user.reminder_hour} paused={pausedUntil !== null} />}

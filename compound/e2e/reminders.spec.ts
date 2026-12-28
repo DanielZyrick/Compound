@@ -99,6 +99,8 @@ test("Settings previews today's reminder, as the hourly check would send it", as
   await expect(preview).toContainText(lookBack ? "Still today: 1 habit left." : "Read 10 pages");
   // One habit left that can be ticked by hand: the notification's Mark done button, shown as a label.
   await expect(preview).toContainText("Mark Read 10 pages done");
+  // Reminders are on, but the hourly check hasn't sent one yet.
+  await expect(page.getByRole("region", { name: "Reminders" })).toContainText("No reminder sent yet.");
 
   // All done: on an ordinary day there's nothing to send; a look back is sent anyway, with nothing still to do.
   const read = await db.selectFrom("habits").select("id").where("user_id", "=", user.id).where("name", "=", "Read 10 pages").executeTakeFirstOrThrow();
@@ -260,6 +262,10 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
   expect(second).toMatchObject({ due: 0, sent: 0, messages: [] });
   const after = await db.selectFrom("users").select("reminded_on").where("id", "=", user.id).executeTakeFirstOrThrow();
   expect(after.reminded_on).toBe(today);
+
+  // Settings says when the last one went out.
+  await open(page, "/settings");
+  await expect(page.getByRole("region", { name: "Reminders" })).toContainText("Last reminder: today.");
 });
 
 test("the hourly check is noted, and the health check says it's coming, only with the secret", async ({ page, context }) => {
