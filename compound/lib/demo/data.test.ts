@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays } from "@/lib/dates/calendar";
+import { addDays, weekdayOf } from "@/lib/dates/calendar";
 import { habitStreaks } from "@/lib/habits/streaks";
 import { goalPlanSchema } from "@/lib/goals/plan";
 import { goalRecap } from "@/lib/goals/recap";
@@ -273,6 +273,16 @@ describe.each(TODAYS)("demoData on %s", (today) => {
 
   it("has an open repeating to-do with a due date, so Notes shows one", () => {
     expect(data.notes.some((n) => n.repeat === "weekly" && n.dueOn !== null && !n.doneOn)).toBe(true);
+  });
+
+  it("has Call Mom on Sunday due on the next Sunday after today, whatever day it is", () => {
+    // 2026-12-27 is a Sunday: every day of that week and the Sunday itself.
+    for (let offset = 0; offset < 8; offset++) {
+      const day = addDays("2026-12-27", offset);
+      const call = demoData(day).notes.find((n) => n.title === "Call Mom on Sunday")!;
+      expect(weekdayOf(call.dueOn!)).toBe(0);
+      expect(call.dueOn! > day && call.dueOn! <= addDays(day, 7)).toBe(true);
+    }
   });
 
   it("has a note due today and a contact to follow up with, so Today's cards show", () => {

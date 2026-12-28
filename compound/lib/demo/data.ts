@@ -379,7 +379,8 @@ export function demoData(today: CalendarDate) {
       doneOn: null,
     },
     { title: "Renew gym membership", body: null, pinned: false, color: "orange", dueOn: today, doneOn: null },
-    { title: "Call Mom on Sunday", body: null, pinned: false, color: "blue", dueOn: addDays(today, 3), doneOn: null },
+    // The next Sunday after today (a week on Sundays), so its date always matches its name and it's never due yet.
+    { title: "Call Mom on Sunday", body: null, pinned: false, color: "blue", dueOn: addDays(today, 7 - weekdayOf(today)), doneOn: null },
     { title: "Water the plants", body: null, pinned: false, color: "green", dueOn: addDays(today, 2), doneOn: null, repeat: "weekly" },
     { title: "Fix the contact form bug", body: "Emails weren't sending on mobile.", pinned: false, color: "green", dueOn: null, doneOn: ago(1) },
     { title: "Pay the electricity bill", body: null, pinned: false, color: "pink", dueOn: ago(34), doneOn: ago(33) },
