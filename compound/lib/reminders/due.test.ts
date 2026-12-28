@@ -10,6 +10,7 @@ import {
   REMINDER_HOURS,
   reminderDue,
   reminderMessage,
+  reminderUrl,
   TEST_REMINDER,
   testReminder,
   weekMessage,
@@ -185,6 +186,25 @@ describe("hourLabel", () => {
   });
 });
 
+describe("reminderUrl", () => {
+  const none = { names: [], total: 0 };
+  const rent = { names: ["Pay rent"], total: 1 };
+  const read = (done: boolean, due = true) => ({ name: "Read", dueToday: due, doneToday: done });
+
+  it("opens the Due view when to-dos are all that's left", () => {
+    expect(reminderUrl({ habits: [], followUps: none, dueNotes: rent })).toBe("/notes?filter=due");
+    // A habit done, or not due today, isn't left.
+    expect(reminderUrl({ habits: [read(true), read(false, false)], followUps: none, dueNotes: rent })).toBe("/notes?filter=due");
+  });
+
+  it("opens Today when a habit or a follow-up is left too, or nothing is", () => {
+    expect(reminderUrl({ habits: [read(false)], followUps: none, dueNotes: rent })).toBe("/today");
+    expect(reminderUrl({ habits: [], followUps: { names: ["Ana"], total: 1 }, dueNotes: rent })).toBe("/today");
+    expect(reminderUrl({ habits: [read(false)], followUps: none, dueNotes: none })).toBe("/today");
+    expect(reminderUrl({ habits: [], followUps: none, dueNotes: none })).toBe("/today");
+  });
+});
+
 describe("markDoneFor", () => {
   const habit = (id: string, name: string, { done = false, due = true, trackId = null as string | null } = {}) => ({
     id,
@@ -210,7 +230,16 @@ describe("markDoneFor", () => {
       { habits: [habit("h1", "Gym")], followUps: { names: ["Ana"], total: 1 }, dueNotes: { names: ["Pay rent"], total: 1 } },
       day,
     );
-    expect(markDone?.then).toEqual({ title: "1 follow-up and 1 to-do due today", body: "Follow up with Ana · To-do: Pay rent" });
+    expect(markDone?.then).toEqual({
+      title: "1 follow-up and 1 to-do due today",
+      body: "Follow up with Ana · To-do: Pay rent",
+      url: "/today",
+    });
+  });
+
+  it("opens the Due view once it's ticked when to-dos are all that's left", () => {
+    const markDone = markDoneFor({ habits: [habit("h1", "Gym")], followUps: none, dueNotes: { names: ["Pay rent"], total: 1 } }, day);
+    expect(markDone?.then).toEqual({ title: "1 to-do due today", body: "To-do: Pay rent", url: "/notes?filter=due" });
   });
 
   it("doesn't offer it with two habits left, none left, or for a track's habit", () => {

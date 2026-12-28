@@ -1,6 +1,7 @@
 import { daysBetween, todayIn, weekdayOf } from "@/lib/dates/calendar";
 import type { CalendarDate } from "@/lib/db/types";
 import type { Month } from "@/lib/money/summary";
+import { notesHref } from "@/lib/notes/filter";
 import { MAX_PAUSE_DAYS } from "@/lib/validation/limits";
 
 // Reminders: once a day, at the hour the user picked (in their timezone), a
@@ -91,6 +92,16 @@ export function reminderMessage({ habits, followUps, dueNotes }: ReminderInput):
   return { title: `${joinAnd(counts)} today`, body: details.join(" · ") };
 }
 
+/**
+ * Where tapping an ordinary day's reminder goes: when to-dos are all that's
+ * left, the Notes page's Due view, which lists exactly those; otherwise Today,
+ * which has habits and follow-ups too.
+ */
+export function reminderUrl({ habits, followUps, dueNotes }: ReminderInput): string {
+  const habitsLeft = habits.some((h) => h.dueToday && !h.doneToday);
+  return !habitsLeft && followUps.total === 0 && dueNotes.total > 0 ? notesHref("due") : "/today";
+}
+
 /** Sundays get a look at the week instead of the usual reminder (still one notification that day). */
 export function isWeekDay(today: CalendarDate): boolean {
   return weekdayOf(today) === 0;
@@ -128,10 +139,10 @@ function stillToday(left: ReminderMessage | null): string {
 
 /**
  * The notification's "Mark done" button (public/sw.js → /api/reminders/done).
- * `then` is what the notification says once it's ticked, or null if nothing
- * else is left.
+ * `then` is what the notification says once it's ticked, and where tapping it
+ * goes (`reminderUrl`), or null if nothing else is left.
  */
-export type MarkDone = { habitId: string; name: string; date: CalendarDate; then: ReminderMessage | null };
+export type MarkDone = { habitId: string; name: string; date: CalendarDate; then: (ReminderMessage & { url: string }) | null };
 
 /**
  * "Mark done" is offered only when exactly one habit is left and it can be
@@ -145,8 +156,9 @@ export function markDoneFor(
   const left = input.habits.filter((h) => h.dueToday && !h.doneToday);
   if (left.length !== 1 || left[0].trackId !== null) return null;
   const habit = left[0];
-  const then = reminderMessage({ ...input, habits: input.habits.map((h) => (h === habit ? { ...h, doneToday: true } : h)) });
-  return { habitId: habit.id, name: habit.name, date, then };
+  const after = { ...input, habits: input.habits.map((h) => (h === habit ? { ...h, doneToday: true } : h)) };
+  const then = reminderMessage(after);
+  return { habitId: habit.id, name: habit.name, date, then: then && { ...then, url: reminderUrl(after) } };
 }
 
 /** "a", "a and b", "a, b and c". */

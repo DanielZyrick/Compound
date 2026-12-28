@@ -143,6 +143,29 @@ test("a demo account sees what today's reminder would say, but can't turn notifi
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test("when to-dos are all that's left, the reminder opens the Due view", async ({ page, context }) => {
+  // No habits and no follow-ups; joined today, so there's no last month or year to look back on.
+  const user = await signInFreshUser(context);
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TEST_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  await db.updateTable("users").set({ reminder_hour: hour, reminded_on: null }).where("id", "=", user.id).execute();
+  await db
+    .insertInto("push_subscriptions")
+    .values({ user_id: user.id, endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${user.id}`, p256dh: "B".repeat(87), auth: "A".repeat(22) })
+    .execute();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
+  await db.insertInto("notes").values({ user_id: user.id, title: "Pay rent", due_on: today }).execute();
+
+  const response = await page.request.post(`/api/reminders/send?user=${user.id}`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+  expect(response.status()).toBe(200);
+  // Sundays look back on the week instead (still naming the to-do).
+  const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
+  expect((await response.json()).messages).toEqual([
+    sunday
+      ? { userId: user.id, title: "Your week so far", body: expect.stringMatching(/ Still today: 1 to-do due\.$/), url: "/review" }
+      : { userId: user.id, title: "1 to-do due today", body: "To-do: Pay rent", url: "/notes?filter=due" },
+  ]);
+});
+
 test("the hourly check reminds you when your hour comes, once a day, and only when asked with the secret", async ({ page, context }) => {
   const user = await signInFreshUser(context, { habits: [{ name: "Read 10 pages" }, { name: "Walk" }] });
   // Remind at the hour it is now where the test user lives, with a device turned on.
@@ -167,7 +190,7 @@ test("the hourly check reminds you when your hour comes, once a day, and only wh
     habitId: read.id,
     name: "Read 10 pages",
     date: today,
-    then: { title: "1 follow-up and 1 to-do due today", body: "Follow up with Ana Cruz · To-do: Pay rent" },
+    then: { title: "1 follow-up and 1 to-do due today", body: "Follow up with Ana Cruz · To-do: Pay rent", url: "/today" },
   };
   // A follow-up due today and a to-do due today; a to-do for tomorrow isn't mentioned.
   await db.insertInto("contacts").values({ user_id: user.id, name: "Ana Cruz", follow_up_on: today }).execute();

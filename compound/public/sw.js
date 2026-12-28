@@ -151,7 +151,7 @@ async function markHabitDone(markDone, reminder) {
     icon: "/icon-192.png",
     tag: REMINDER_TAG,
     silent: true,
-    data: { url: "/today", undo: markDone, reminder },
+    data: { url: then?.url ?? "/today", undo: markDone, reminder },
     actions: [{ action: "undo", title: "Undo" }],
   });
 }

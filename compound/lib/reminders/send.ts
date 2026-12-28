@@ -8,7 +8,7 @@ import { getMonthReview, getWeekReview, getYearReview } from "@/lib/review/queri
 import type { CalendarDate } from "@/lib/db/types";
 import { monthCardFor } from "@/lib/review/month";
 import { yearCardFor } from "@/lib/review/year";
-import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, weekMessage, yearMessage, type ReminderMessage } from "./due";
+import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, reminderUrl, weekMessage, yearMessage, type ReminderMessage } from "./due";
 import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
 
@@ -96,7 +96,7 @@ export async function todaysReminder(user: ReminderUser, today: CalendarDate): P
 
   // January 1: last year. The 1st: last month. Sundays: the week so far. All always sent. Other days: only if something's left.
   let message: PushMessage | null = await lookBack(user, today, left);
-  if (!message && left) message = { ...left, url: "/today" };
+  if (!message && left) message = { ...left, url: reminderUrl(input) };
   if (!message) return null;
 
   // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
