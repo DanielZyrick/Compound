@@ -203,6 +203,9 @@ test("set a monthly budget and watch it fill up, then go over", async ({ page, c
   await open(page, "/money/categories");
   await main.getByRole("button", { name: "Budget for Food" }).click();
   await main.getByRole("button", { name: "Remove" }).click();
+  // The box closes only once the save is done. (The budget line is hidden while it's open, so checking that alone
+  // passed at once, and Money could load before the save landed: flaky on CI.)
+  await expect(main.getByLabel("Food budget a month")).toBeHidden();
   await expect(main.getByText(/Budget ₱/)).toBeHidden();
   await open(page, "/money");
   await expect(page.getByRole("region", { name: "Budget" })).toBeHidden();
