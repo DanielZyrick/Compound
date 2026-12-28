@@ -62,3 +62,16 @@ export const markDoneSchema = z.object({
   date: z.iso.date(),
   done: z.boolean().default(true),
 });
+
+/**
+ * The notification's "Snooze to tomorrow" button (public/sw.js): the day the reminder
+ * was for. `undo` is the Undo button on the notification that follows: each to-do the
+ * snooze moved and the date it had, at most 500 (the open-notes limit).
+ */
+export const snoozeRemindersSchema = z.object({
+  date: z.iso.date(),
+  undo: z
+    .array(z.object({ id: z.uuid(), dueOn: z.iso.date() }))
+    .max(500)
+    .optional(),
+});

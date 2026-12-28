@@ -3,6 +3,7 @@ import type { CalendarDate } from "@/lib/db/types";
 import type { Month } from "@/lib/money/summary";
 import { notesHref } from "@/lib/notes/filter";
 import { MAX_PAUSE_DAYS } from "@/lib/validation/limits";
+import { onlyToDosLeft } from "./snooze";
 
 // Reminders: once a day, at the hour the user picked (in their timezone), a
 // notification if habits are left. Pure, so the hourly check (app/api/reminders)
@@ -97,9 +98,8 @@ export function reminderMessage({ habits, followUps, dueNotes }: ReminderInput):
  * left, the Notes page's Due view, which lists exactly those; otherwise Today,
  * which has habits and follow-ups too.
  */
-export function reminderUrl({ habits, followUps, dueNotes }: ReminderInput): string {
-  const habitsLeft = habits.some((h) => h.dueToday && !h.doneToday);
-  return !habitsLeft && followUps.total === 0 && dueNotes.total > 0 ? notesHref("due") : "/today";
+export function reminderUrl(input: ReminderInput): string {
+  return onlyToDosLeft(input) ? notesHref("due") : "/today";
 }
 
 /** Sundays get a look at the week instead of the usual reminder (still one notification that day). */

@@ -43,6 +43,12 @@ export function ReminderPreview({
                 Mark {message.markDone.name} done
               </p>
             )}
+            {message.snooze && (
+              <p className="mt-2 inline-block rounded-md border px-2 py-1 text-xs font-medium">
+                <span className="sr-only">With a button: </span>
+                Snooze to tomorrow
+              </p>
+            )}
           </div>
         </div>
       ) : (

@@ -11,6 +11,7 @@ import { yearCardFor } from "@/lib/review/year";
 import { isWeekDay, markDoneFor, monthMessage, reminderDue, reminderMessage, reminderUrl, weekMessage, yearMessage, type ReminderMessage } from "./due";
 import { isPushDemo, type PushMessage } from "./push";
 import { sendToUser } from "./queries";
+import { snoozeFor } from "./snooze";
 
 // The hourly check (app/api/reminders/send): everyone whose reminder hour has
 // come, who hasn't had today's reminder, gets one if habits, follow-ups or
@@ -100,8 +101,10 @@ export async function todaysReminder(user: ReminderUser, today: CalendarDate): P
   if (!message) return null;
 
   // One habit left that can be ticked by hand: the notification gets a "Mark done" button.
+  // Only to-dos left: a "Snooze to tomorrow" one. Never both (one needs a habit left, the other none).
   const markDone = markDoneFor(input, today);
-  return markDone ? { ...message, markDone } : message;
+  const snooze = snoozeFor(input, today);
+  return { ...message, ...(markDone && { markDone }), ...(snooze && { snooze }) };
 }
 
 /**

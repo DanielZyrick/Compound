@@ -1,6 +1,7 @@
 import "server-only";
 import { sendNotification, WebPushError } from "web-push";
 import type { MarkDone, ReminderMessage } from "./due";
+import type { SnoozeAction } from "./snooze";
 
 // Sending a notification to one device, through its browser's push service.
 // web-push signs each request with the app's VAPID key (so the push service
@@ -21,8 +22,8 @@ export function isPushDemo(): boolean {
 
 export type Device = { endpoint: string; p256dh: string; auth: string };
 
-/** What the service worker (public/sw.js) shows, the page a tap opens, and an optional "Mark done" button. */
-export type PushMessage = ReminderMessage & { url: string; markDone?: MarkDone };
+/** What the service worker (public/sw.js) shows, the page a tap opens, and an optional "Mark done" or "Snooze to tomorrow" button. */
+export type PushMessage = ReminderMessage & { url: string; markDone?: MarkDone; snooze?: SnoozeAction };
 
 /**
  * sent: the push service took it. gone: the device turned notifications off or

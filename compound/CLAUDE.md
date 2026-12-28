@@ -335,6 +335,16 @@ Rules:
   today"), body names up to 3 of each ("Read and Gym · Follow up with Ana · To-do: Pay rent"). Tapping it opens Today, or
   the Notes page's Due view (/notes?filter=due) when to-dos are all that's left (`reminderUrl`, pure and tested).
 - "Mark done" (`markDoneFor`, lib/reminders/due.ts): only when exactly one habit is left and it isn't a track's habit, the message carries `markDone` { habitId, name, date, then } and sw.js adds a "Mark Gym done" action. Tapping it POSTs { habitId, date } as JSON to `/api/reminders/done` with the session cookie (Origin must be this site, JSON only, onboarded user, date must be the user's today: 409 otherwise), which ticks it through `setHabitDoneToday` (lib/habits/checkin.ts, shared with Today's `setCheckin`). Then sw.js shows a quiet notification (same tag) with `then` (what's still left, with its own `url` from `reminderUrl`) or "Gym done for today", and an Undo action: it POSTs { habitId, date, done: false } to the same route (same checks; `markDoneSchema`'s `done` defaults to true), which unticks it, and re-shows the original reminder (kept in the notification's data as `reminder`) with its Mark done button. On any failure it opens Today. In sw.js, `openPage` is the page loader (offline); the notification's helper is `showPage`.
+- "Snooze to tomorrow" (`snoozeFor`, lib/reminders/snooze.ts, pure and tested): when to-dos are all that's left
+  (`onlyToDosLeft`, which `reminderUrl` uses too; never with Mark done, which needs a habit left), the message carries
+  `snooze` { date } and sw.js adds the button; Settings' preview shows it as a label. Tapping it POSTs { date } to
+  `/api/reminders/snooze` (the same checks as Mark done: `refuseButtonRequest` in lib/reminders/same-site.ts, shared by both
+  routes; onboarded; the user's today or 409), which moves every open to-do due today or overdue to tomorrow
+  (`snoozeDueNotes`, lib/notes/snooze-due.ts, locked; repeat_day stays, like the Snooze menu) and answers with the dates they
+  had and `snoozedMessage` ("2 to-dos snoozed to tomorrow"). sw.js shows that quietly with Undo, which keeps those dates and
+  POSTs { date, undo } (at most 500): `unsnoozeNotes` puts each back, only the user's own, still open, still due tomorrow
+  and never to a date after today, then sw.js re-shows the reminder. On any failure it opens the reminder's page.
+  `e2e/reminders.spec.ts` tests the route; the button itself can't be clicked in Playwright.
 - Sundays (`isWeekDay`): the day's one notification is "Your week so far" instead (`weekMessage`): Week in review's sentence
   (`getWeekReview`) plus "Still today: …" if anything's left, opening /review. Sent even when nothing is left.
 - January 1 (`yearCardFor` and the date, so once, though Today's card shows all week): "2026, looking back" instead

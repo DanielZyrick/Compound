@@ -159,13 +159,20 @@ test("when to-dos are all that's left, the reminder opens the Due view", async (
 
   const response = await page.request.post(`/api/reminders/send?user=${user.id}`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
   expect(response.status()).toBe(200);
-  // Sundays look back on the week instead (still naming the to-do).
+  // Sundays look back on the week instead (still naming the to-do). Either way it has a Snooze to tomorrow button.
   const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
+  const snooze = { date: today };
   expect((await response.json()).messages).toEqual([
     sunday
-      ? { userId: user.id, title: "Your week so far", body: expect.stringMatching(/ Still today: 1 to-do due\.$/), url: "/review" }
-      : { userId: user.id, title: "1 to-do due today", body: "To-do: Pay rent", url: "/notes?filter=due" },
+      ? { userId: user.id, title: "Your week so far", body: expect.stringMatching(/ Still today: 1 to-do due\.$/), url: "/review", snooze }
+      : { userId: user.id, title: "1 to-do due today", body: "To-do: Pay rent", url: "/notes?filter=due", snooze },
   ]);
+
+  // Settings shows the button as a label in its preview.
+  await open(page, "/settings");
+  await expect(page.getByRole("region", { name: "Reminders" }).getByRole("group", { name: "Today's reminder" })).toContainText(
+    "Snooze to tomorrow",
+  );
 });
 
 test("the hourly check reminds you when your hour comes, once a day, and only when asked with the secret", async ({ page, context }) => {
@@ -286,6 +293,62 @@ test("the hourly check is noted, and the health check says it's coming, only wit
   const fresh = await page.request.get(health, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
   expect(fresh.status()).toBe(200);
   expect(await fresh.json()).toEqual({ ok: true });
+});
+
+test("a reminder's Snooze to tomorrow button moves the due to-dos, and Undo puts each back on its own date", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TEST_TIMEZONE }).format(new Date()); // YYYY-MM-DD
+  const tomorrow = addDays(today, 1);
+  await db
+    .insertInto("notes")
+    .values([
+      { user_id: user.id, title: "Renew passport", due_on: addDays(today, -3) },
+      { user_id: user.id, title: "Pay rent", due_on: today },
+      // Not due yet, already done, or no date: never moved.
+      { user_id: user.id, title: "Plan the trip", due_on: addDays(today, 7) },
+      { user_id: user.id, title: "Paid the bill", due_on: today, done_at: new Date() },
+      { user_id: user.id, title: "Gift ideas" },
+    ])
+    .execute();
+  const dueOf = async () =>
+    Object.fromEntries(
+      (await db.selectFrom("notes").select(["title", "due_on"]).where("user_id", "=", user.id).execute()).map((n) => [n.title, n.due_on]),
+    );
+  const before = await dueOf();
+
+  // What the service worker sends (public/sw.js): JSON, with the session cookie.
+  const snooze = (body: unknown, headers: Record<string, string> = {}) =>
+    page.request.post("/api/reminders/snooze", { data: body, headers: { "content-type": "application/json", ...headers } });
+
+  const first = await snooze({ date: today });
+  expect(first.status()).toBe(200);
+  const answer = await first.json();
+  expect(answer.message).toEqual({ title: "2 to-dos snoozed to tomorrow", body: "Nothing else left today." });
+  expect(answer.snoozed).toHaveLength(2);
+  expect(await dueOf()).toEqual({ ...before, "Renew passport": tomorrow, "Pay rent": tomorrow });
+
+  // A second tap has nothing left to move.
+  const again = await snooze({ date: today });
+  expect((await again.json()).message.title).toBe("Nothing left to snooze");
+
+  // Undo puts each back on the date it had; one moved again since is left alone.
+  const rent = answer.snoozed.find((n: { dueOn: string }) => n.dueOn === today);
+  await db.updateTable("notes").set({ due_on: addDays(today, 5) }).where("id", "=", rent.id).execute();
+  const undo = await snooze({ date: today, undo: answer.snoozed });
+  expect(await undo.json()).toMatchObject({ ok: true, restored: 1 });
+  expect(await dueOf()).toEqual({ ...before, "Pay rent": addDays(today, 5) });
+
+  // Refused: another day, nonsense, an Undo to a later date (a snooze never moved one), another site, a form post,
+  // and no session.
+  expect((await snooze({ date: "2020-01-01" })).status()).toBe(409);
+  expect((await snooze({ date: today, undo: [{ id: "not-a-note", dueOn: today }] })).status()).toBe(400);
+  await db.updateTable("notes").set({ due_on: tomorrow }).where("id", "=", rent.id).execute();
+  expect(await (await snooze({ date: today, undo: [{ id: rent.id, dueOn: addDays(today, 30) }] })).json()).toMatchObject({ restored: 0 });
+  expect((await snooze({ date: today }, { origin: "https://evil.example" })).status()).toBe(403);
+  expect((await page.request.post("/api/reminders/snooze", { form: { date: today } })).status()).toBe(415);
+  await context.clearCookies();
+  expect((await snooze({ date: today })).status()).toBe(401);
+  expect(await dueOf()).toEqual({ ...before, "Pay rent": tomorrow });
 });
 
 test("a reminder's Mark done button ticks the habit for that day, Undo unticks it, and nothing else", async ({ page, context }) => {

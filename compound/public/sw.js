@@ -100,7 +100,7 @@ async function saveToday(response) {
 const REMINDER_TAG = "compound-reminder";
 
 self.addEventListener("push", (event) => {
-  // The server (lib/reminders/push.ts) sends { title, body, url, markDone? }, encrypted
+  // The server (lib/reminders/push.ts) sends { title, body, url, markDone?, snooze? }, encrypted
   // for this device. A push must always show a notification, so there's a fallback.
   let message = { title: "Compound", body: "Open Compound to see today.", url: "/today" };
   try {
@@ -108,13 +108,19 @@ self.addEventListener("push", (event) => {
   } catch {
     // An empty or unreadable message: show the fallback.
   }
-  const reminder = { title: message.title, body: message.body, url: message.url };
-  event.waitUntil(showReminder(reminder, message.markDone ?? null, false));
+  const reminder = {
+    title: message.title,
+    body: message.body,
+    url: message.url,
+    markDone: message.markDone ?? null,
+    snooze: message.snooze ?? null,
+  };
+  event.waitUntil(showReminder(reminder, false));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { url, markDone, undo, reminder } = event.notification.data ?? {};
+  const { url, markDone, undo, snooze, unsnooze, reminder } = event.notification.data ?? {};
   if (event.action === "done" && markDone) {
     event.waitUntil(markHabitDone(markDone, reminder));
     return;
@@ -123,22 +129,35 @@ self.addEventListener("notificationclick", (event) => {
     event.waitUntil(undoHabitDone(undo, reminder));
     return;
   }
+  if (event.action === "snooze" && snooze) {
+    event.waitUntil(snoozeToDos(snooze, reminder));
+    return;
+  }
+  if (event.action === "unsnooze" && unsnooze) {
+    event.waitUntil(undoSnooze(unsnooze, reminder));
+    return;
+  }
   event.waitUntil(showPage(url));
 });
 
 /**
  * The reminder: a newer one replaces an older one (same tag) instead of stacking
- * up. With one habit left it has a "Mark Gym done" button. It keeps its own title
- * and body in data, so Undo can bring it back exactly as it was.
+ * up. With one habit left it has a "Mark Gym done" button; with only to-dos left, a
+ * "Snooze to tomorrow" one. It keeps itself in data, buttons included, so Undo can
+ * bring it back exactly as it was.
  */
-function showReminder(reminder, markDone, silent) {
+function showReminder(reminder, silent) {
+  const { markDone, snooze } = reminder;
+  const actions = [];
+  if (markDone) actions.push({ action: "done", title: `Mark ${markDone.name} done` });
+  if (snooze) actions.push({ action: "snooze", title: "Snooze to tomorrow" });
   return self.registration.showNotification(reminder.title, {
     body: reminder.body,
     icon: "/icon-192.png",
     tag: REMINDER_TAG,
     silent,
-    data: { url: reminder.url, markDone, reminder },
-    actions: markDone ? [{ action: "done", title: `Mark ${markDone.name} done` }] : [],
+    data: { url: reminder.url, markDone, snooze, reminder },
+    actions,
   });
 }
 
@@ -159,7 +178,48 @@ async function markHabitDone(markDone, reminder) {
 /** Unticks it again and brings the reminder back, quietly, with its Mark done button. */
 async function undoHabitDone(markDone, reminder) {
   if (!(await setHabitDone(markDone, false))) return showPage("/today");
-  if (reminder) await showReminder(reminder, markDone, true);
+  // A reminder shown before buttons were kept in it has no markDone of its own.
+  if (reminder) await showReminder({ ...reminder, markDone }, true);
+}
+
+/**
+ * Moves every to-do due today or overdue to tomorrow (/api/reminders/snooze), then
+ * says so quietly, with Undo, which keeps the dates they had. On any failure (another
+ * day, offline, signed out) it opens the page the reminder opens: the Due view.
+ */
+async function snoozeToDos(snooze, reminder) {
+  const result = await postSnooze({ date: snooze.date });
+  if (!result) return showPage(reminder?.url);
+  const moved = result.snoozed.length > 0;
+  await self.registration.showNotification(result.message.title, {
+    body: result.message.body,
+    icon: "/icon-192.png",
+    tag: REMINDER_TAG,
+    silent: true,
+    data: { url: "/today", unsnooze: moved ? { date: snooze.date, notes: result.snoozed } : null, reminder },
+    actions: moved ? [{ action: "unsnooze", title: "Undo" }] : [],
+  });
+}
+
+/** Puts each to-do back on its own date and brings the reminder back, quietly, with its Snooze button. */
+async function undoSnooze(unsnooze, reminder) {
+  const result = await postSnooze({ date: unsnooze.date, undo: unsnooze.notes });
+  if (!result) return showPage(reminder?.url);
+  if (reminder) await showReminder(reminder, true);
+}
+
+/** Posts a snooze ({ date }) or its undo ({ date, undo }). The server's answer, or null if it refused or didn't answer. */
+async function postSnooze(body) {
+  try {
+    const response = await fetch("/api/reminders/snooze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null; // offline, or the server didn't answer
+  }
 }
 
 /** Posts the tick (done: true) or the undo (done: false) for the reminder's day. True if the server took it. */
