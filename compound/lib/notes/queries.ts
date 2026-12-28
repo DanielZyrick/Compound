@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { db } from "@/lib/db";
 import type { CalendarDate } from "@/lib/db/types";
 import type { NoteColor } from "./colors";
+import type { NoteFilter } from "./filter";
 import type { NoteRepeat } from "./repeat";
 
 export type Note = {
@@ -17,8 +18,6 @@ export type Note = {
   /** How often it comes back once ticked off; null for a one-off (and for a done copy, which handed it on). */
   repeat: NoteRepeat | null;
 };
-
-export type NoteFilter = "open" | "done" | "all";
 
 function notes(userId: string) {
   return db
@@ -49,9 +48,22 @@ function toNote(row: {
   };
 }
 
-/** The Notes page: open notes first; pinned at the top, then by due date (soonest first), then newest. */
-export async function getNotes(userId: string, filter: NoteFilter): Promise<Note[]> {
-  let query = notes(userId);
+/**
+ * The Notes page: open notes first; pinned at the top, then by due date (soonest first), then newest.
+ * Due is the open ones due today or overdue, the longest overdue first (as the reminder lists them).
+ */
+export async function getNotes(user: { id: string; timezone: string }, filter: NoteFilter): Promise<Note[]> {
+  if (filter === "due") {
+    const rows = await notes(user.id)
+      .where("done_at", "is", null)
+      .where("due_on", "<=", todayIn(user.timezone))
+      .orderBy("due_on")
+      .orderBy("pinned", "desc")
+      .orderBy("updated_at", "desc")
+      .execute();
+    return rows.map(toNote);
+  }
+  let query = notes(user.id);
   if (filter === "open") query = query.where("done_at", "is", null);
   if (filter === "done") query = query.where("done_at", "is not", null);
   const rows = await query

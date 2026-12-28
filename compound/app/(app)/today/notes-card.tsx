@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { StickyNote as StickyNoteIcon } from "lucide-react";
 import type { CalendarDate } from "@/lib/db/types";
+import { notesHref } from "@/lib/notes/filter";
 import type { Note } from "@/lib/notes/queries";
 import { StickyNote } from "../notes/sticky-note";
 import { QuickAddNote } from "../notes/quick-add";
@@ -30,9 +31,12 @@ export function NotesCard({
           <StickyNoteIcon className="size-4 text-primary" aria-hidden />
           Notes
           {dueCount > 0 && (
-            <span className="rounded-full bg-chart-3/20 px-2 py-0.5 font-sans text-xs font-medium text-foreground">
+            <Link
+              href={notesHref("due")}
+              className="rounded-full bg-chart-3/20 px-2 py-0.5 font-sans text-xs font-medium text-foreground hover:bg-chart-3/35"
+            >
               {dueCount} due
-            </span>
+            </Link>
           )}
         </h2>
         <Link

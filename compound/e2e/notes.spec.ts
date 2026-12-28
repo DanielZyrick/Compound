@@ -287,3 +287,33 @@ test("snooze a due to-do to tomorrow or next week; a repeating one still comes b
   await saved;
   await expect.poll(async () => (await dueOf("Water the plants")).due_on).toBe(addDays(today, 6));
 });
+
+test("Today's due count opens the Due view: only open to-dos due today or overdue, until they're dealt with", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  await db
+    .insertInto("notes")
+    .values([
+      { user_id: user.id, title: "Renew passport", due_on: addDays(today, -2) },
+      { user_id: user.id, title: "Plan the trip", due_on: addDays(today, 7) },
+      { user_id: user.id, title: "Gift ideas" },
+      { user_id: user.id, title: "Paid the bill", due_on: addDays(today, -1), done_at: new Date() },
+    ])
+    .execute();
+
+  await open(page, "/today");
+  await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: "1 due" }).click();
+  await expect(page).toHaveURL(/\/notes\?filter=due$/);
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Due" })).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("article")).toHaveCount(1);
+  await expect(main.getByRole("article")).toContainText("Renew passport");
+  await expect(main.getByRole("article")).toContainText("Overdue · 2 days");
+
+  // Snoozed, it isn't due any more, so it leaves the view.
+  await main.getByRole("button", { name: "Snooze Renew passport" }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await expect(main.getByText("Nothing due. You're all caught up.")).toBeVisible();
+  await expect(main.getByRole("article")).toHaveCount(0);
+});

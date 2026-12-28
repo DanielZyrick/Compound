@@ -3,18 +3,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/dates/calendar";
-import { getNotes, type NoteFilter } from "@/lib/notes/queries";
+import { NOTE_FILTERS, noteFilterFrom, notesHref, type NoteFilter } from "@/lib/notes/filter";
+import { getNotes } from "@/lib/notes/queries";
 import { cn } from "@/lib/utils";
 import { NotesManager } from "./notes-manager";
 import { QuickAddNote } from "./quick-add";
 
 export const metadata: Metadata = { title: "Notes" };
 
-const FILTERS: { value: NoteFilter; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "done", label: "Done" },
-  { value: "all", label: "All" },
-];
+const EMPTY: Record<NoteFilter, string> = {
+  open: "No notes yet. Write one above.",
+  due: "Nothing due. You're all caught up.",
+  done: "Nothing ticked off yet.",
+  all: "No notes yet. Write one above.",
+};
 
 export default function NotesPage({ searchParams }: PageProps<"/notes">) {
   return (
@@ -35,17 +37,16 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
 
 async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchParams">) {
   const user = await requireOnboardedUser();
-  const raw = (await searchParams).filter;
-  const filter = FILTERS.find((f) => f.value === raw)?.value ?? "open";
-  const notes = await getNotes(user.id, filter);
+  const filter = noteFilterFrom((await searchParams).filter);
+  const notes = await getNotes(user, filter);
 
   return (
     <>
       <nav aria-label="Show" className="mt-6 flex gap-1">
-        {FILTERS.map((f) => (
+        {NOTE_FILTERS.map((f) => (
           <Link
             key={f.value}
-            href={f.value === "open" ? "/notes" : `/notes?filter=${f.value}`}
+            href={notesHref(f.value)}
             aria-current={f.value === filter ? "page" : undefined}
             className={cn(
               "rounded-full px-3 py-1 text-sm",
@@ -60,7 +61,7 @@ async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchPara
       <div className="mt-4">
         {notes.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
-            {filter === "done" ? "Nothing ticked off yet." : "No notes yet. Write one above."}
+            {EMPTY[filter]}
           </p>
         ) : (
           <NotesManager key={filter} notes={notes} today={todayIn(user.timezone)} />
