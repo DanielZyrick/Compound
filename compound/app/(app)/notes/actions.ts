@@ -6,12 +6,15 @@ import { addDays, todayIn } from "@/lib/dates/calendar";
 import { db } from "@/lib/db";
 import { SNOOZE_DAYS } from "@/lib/dates/snooze";
 import { nextDue, repeatDayFor } from "@/lib/notes/repeat";
+import { snoozeDueNotes, unsnoozeNotes, type SnoozedNote } from "@/lib/notes/snooze-due";
+import { snoozedMessage } from "@/lib/reminders/snooze";
 import {
   deleteNoteSchema,
   saveNoteSchema,
   setNoteDoneSchema,
   setNotePinnedSchema,
   snoozeNoteSchema,
+  undoSnoozeAllSchema,
 } from "@/lib/validation/notes";
 
 export type NoteActionResult = { errors: string[] };
@@ -179,6 +182,32 @@ export async function snoozeNote(input: unknown): Promise<NoteActionResult> {
   if (updated.numUpdatedRows === BigInt(0)) return { errors: ["That to-do is done or no longer has a due date."] };
 
   refresh();
+  return { errors: [] };
+}
+
+export type SnoozeAllResult = { snoozed: SnoozedNote[]; message: string };
+
+/**
+ * The Due view's "Snooze all to tomorrow": every open to-do due today or overdue
+ * moves to tomorrow, as the reminder's button does (the same function). Returns
+ * them with the dates they had, for Undo.
+ */
+export async function snoozeAllDue(): Promise<SnoozeAllResult> {
+  const user = await requireOnboardedUser();
+  const snoozed = await snoozeDueNotes(user.id, todayIn(user.timezone));
+  refresh();
+  return { snoozed, message: `${snoozedMessage(snoozed.length).title}.` };
+}
+
+/** Undo: each to-do back on its own date (only the user's own, still open and still due tomorrow). */
+export async function undoSnoozeAll(input: unknown): Promise<NoteActionResult> {
+  const user = await requireOnboardedUser();
+  const parsed = undoSnoozeAllSchema.safeParse(input);
+  if (!parsed.success) return { errors: [SOMETHING_WRONG] };
+
+  const restored = await unsnoozeNotes(user.id, todayIn(user.timezone), parsed.data.undo);
+  refresh();
+  if (restored === 0) return { errors: ["Those to-dos were done or moved again, so there was nothing to put back."] };
   return { errors: [] };
 }
 

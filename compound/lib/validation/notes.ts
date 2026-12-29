@@ -48,6 +48,15 @@ export const snoozeNoteSchema = z.object({
   until: z.enum(SNOOZE_CHOICES),
 });
 
+/**
+ * To-dos a "Snooze all" moved, each with the date it had, for Undo: at most 500
+ * (the open-notes limit). Shared by the Notes page and the reminder's button.
+ */
+export const snoozedNotesSchema = z.array(z.object({ id: z.uuid(), dueOn: z.iso.date() })).max(500);
+
+/** The Due view's Undo after "Snooze all to tomorrow". */
+export const undoSnoozeAllSchema = z.object({ undo: snoozedNotesSchema.min(1) });
+
 export const setNoteDoneSchema = z.object({ id: z.uuid(), done: z.boolean() });
 export const setNotePinnedSchema = z.object({ id: z.uuid(), pinned: z.boolean() });
 export const deleteNoteSchema = z.object({ id: z.uuid() });

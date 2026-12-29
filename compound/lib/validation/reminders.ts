@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { snoozedNotesSchema } from "./notes";
 
 // What the browser sends when a device turns on notifications (PushSubscription.toJSON()),
 // and the reminder hour from Settings.
@@ -70,8 +71,5 @@ export const markDoneSchema = z.object({
  */
 export const snoozeRemindersSchema = z.object({
   date: z.iso.date(),
-  undo: z
-    .array(z.object({ id: z.uuid(), dueOn: z.iso.date() }))
-    .max(500)
-    .optional(),
+  undo: snoozedNotesSchema.optional(),
 });

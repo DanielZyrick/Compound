@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saveNoteSchema, setNoteDoneSchema } from "./notes";
+import { saveNoteSchema, setNoteDoneSchema, undoSnoozeAllSchema } from "./notes";
 
 describe("saveNoteSchema", () => {
   it("trims the title and turns an empty body into null", () => {
@@ -51,5 +51,23 @@ describe("setNoteDoneSchema", () => {
   it("needs an id and a boolean", () => {
     expect(setNoteDoneSchema.safeParse({ id: "00000000-0000-4000-8000-000000000000", done: true }).success).toBe(true);
     expect(setNoteDoneSchema.safeParse({ id: "00000000-0000-4000-8000-000000000000", done: "yes" }).success).toBe(false);
+  });
+});
+
+describe("undoSnoozeAllSchema", () => {
+  const ID = "00000000-0000-4000-8000-000000000000";
+
+  it("takes each to-do with the date it had", () => {
+    expect(undoSnoozeAllSchema.parse({ undo: [{ id: ID, dueOn: "2026-12-26" }] })).toEqual({
+      undo: [{ id: ID, dueOn: "2026-12-26" }],
+    });
+  });
+
+  it("refuses an empty list, a bad id or date, and more than 500", () => {
+    expect(undoSnoozeAllSchema.safeParse({ undo: [] }).success).toBe(false);
+    expect(undoSnoozeAllSchema.safeParse({ undo: [{ id: "x", dueOn: "2026-12-26" }] }).success).toBe(false);
+    expect(undoSnoozeAllSchema.safeParse({ undo: [{ id: ID, dueOn: "Dec 26" }] }).success).toBe(false);
+    const many = Array.from({ length: 501 }, () => ({ id: ID, dueOn: "2026-12-26" }));
+    expect(undoSnoozeAllSchema.safeParse({ undo: many }).success).toBe(false);
   });
 });

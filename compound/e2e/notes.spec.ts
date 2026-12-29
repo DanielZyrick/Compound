@@ -313,6 +313,8 @@ test("Today's due count opens the Due view: only open to-dos due today or overdu
   await expect(main.getByRole("article")).toHaveCount(1);
   await expect(main.getByRole("article")).toContainText("Renew passport");
   await expect(main.getByRole("article")).toContainText("Overdue · 2 days");
+  // One due: its own Snooze menu is enough, so no Snooze all.
+  await expect(main.getByRole("button", { name: "Snooze all to tomorrow" })).toHaveCount(0);
 
   // Snoozed, it isn't due any more, so it leaves the view.
   await main.getByRole("button", { name: "Snooze Renew passport" }).click();
@@ -320,4 +322,50 @@ test("Today's due count opens the Due view: only open to-dos due today or overdu
   await expect(main.getByText("Nothing due. You're all caught up.")).toBeVisible();
   await expect(main.getByRole("article")).toHaveCount(0);
   await expect(duePill).toHaveText("Due"); // no number once nothing is due
+});
+
+test("Snooze all to tomorrow empties the Due view, and Undo puts each to-do back on its own date", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  await db
+    .insertInto("notes")
+    .values([
+      { user_id: user.id, title: "Renew passport", due_on: addDays(today, -3) },
+      { user_id: user.id, title: "Pay rent", due_on: today },
+      { user_id: user.id, title: "Plan the trip", due_on: addDays(today, 7) },
+    ])
+    .execute();
+  const dueDates = async () =>
+    Object.fromEntries(
+      (await db.selectFrom("notes").select(["title", "due_on"]).where("user_id", "=", user.id).execute()).map((n) => [n.title, n.due_on]),
+    );
+
+  await open(page, "/notes?filter=due");
+  const main = page.getByRole("main");
+  const duePill = main.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /^Due/ });
+  await expect(duePill).toHaveText("Due 2");
+
+  await main.getByRole("button", { name: "Snooze all to tomorrow" }).click();
+  await expect(main.getByRole("status")).toHaveText("2 to-dos snoozed to tomorrow.");
+  await expect(main.getByText("Nothing due. You're all caught up.")).toBeVisible();
+  await expect(duePill).toHaveText("Due");
+  await expect(main.getByRole("button", { name: "Undo" })).toBeFocused(); // the button clicked has gone
+  expect(await dueDates()).toEqual({
+    "Renew passport": addDays(today, 1),
+    "Pay rent": addDays(today, 1),
+    "Plan the trip": addDays(today, 7), // not due, so not moved
+  });
+
+  // Undo: each back on its own date, and both back in the view.
+  await main.getByRole("button", { name: "Undo" }).click();
+  await expect(main.getByRole("status")).toHaveText("Put back on their own dates.");
+  await expect(main.getByRole("article")).toHaveCount(2);
+  await expect(main.getByRole("article").filter({ hasText: "Renew passport" })).toContainText("Overdue · 3 days");
+  await expect(duePill).toHaveText("Due 2");
+  await expect(main.getByRole("button", { name: "Snooze all to tomorrow" })).toBeFocused();
+  expect(await dueDates()).toEqual({
+    "Renew passport": addDays(today, -3),
+    "Pay rent": today,
+    "Plan the trip": addDays(today, 7),
+  });
 });

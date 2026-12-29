@@ -8,6 +8,7 @@ import { countDueNotes, getNotes } from "@/lib/notes/queries";
 import { cn } from "@/lib/utils";
 import { NotesManager } from "./notes-manager";
 import { QuickAddNote } from "./quick-add";
+import { SnoozeAllDue } from "./snooze-all-due";
 
 export const metadata: Metadata = { title: "Notes" };
 
@@ -70,6 +71,9 @@ async function NotesList({ searchParams }: Pick<PageProps<"/notes">, "searchPara
           </Link>
         ))}
       </nav>
+
+      {/* Outside the board, so its Undo stays once the list is empty. */}
+      {filter === "due" && <SnoozeAllDue dueCount={dueCount} />}
 
       <div className="mt-4">
         {notes.length === 0 ? (
