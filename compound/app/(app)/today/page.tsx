@@ -160,9 +160,8 @@ async function TodayContent() {
                 </Suspense>
               }
             />
-            {followUps.total > 0 && (
-              <FollowUpsCard contacts={followUps.contacts} total={followUps.total} today={today} />
-            )}
+            {/* Always rendered: it hides itself while nothing is due, but keeps Snooze all's Undo. */}
+            <FollowUpsCard contacts={followUps.contacts} total={followUps.total} today={today} />
             {/* Repeating bills and income that are due: streamed in on its own. */}
             <Suspense fallback={null}>
               <MoneyDueCard user={user} today={today} />

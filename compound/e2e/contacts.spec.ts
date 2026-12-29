@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { describeFollowUp } from "../lib/contacts/follow-up";
-import { addDays } from "../lib/dates/calendar";
-import { alerts, db, open, seedGoal, signInFreshUser } from "./support";
+import { addDays, todayIn } from "../lib/dates/calendar";
+import { alerts, db, open, seedGoal, signInFreshUser, TEST_TIMEZONE } from "./support";
 
 test("add, edit, search, filter and delete contacts", async ({ page, context }) => {
   const user = await signInFreshUser(context);
@@ -97,6 +97,7 @@ test("follow-ups on Today, touchpoints, and contacts on a goal", async ({ page, 
   await card.getByRole("button", { name: "Snooze Ben Reyes" }).click();
   await page.getByRole("menuitem", { name: "Tomorrow" }).click();
   await expect(card.getByRole("link", { name: /Ben Reyes/ })).toBeHidden();
+  await expect(card.getByRole("button", { name: "Snooze all to tomorrow" })).toHaveCount(0); // one due: its own menu is enough
   await card.getByRole("button", { name: "Done: followed up with Ana Cruz" }).click();
   await expect(page.getByRole("region", { name: "Follow up" })).toBeHidden();
 
@@ -127,4 +128,54 @@ test("follow-ups on Today, touchpoints, and contacts on a goal", async ({ page, 
   await open(page, `/goals/${goalId}`);
   const helpers = page.getByRole("region", { name: "People who can help" });
   await expect(helpers.getByRole("link", { name: /Ana Cruz/ })).toBeVisible();
+});
+
+test("Today's Follow up card can snooze all due follow-ups to tomorrow, and Undo puts each back", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  await db
+    .insertInto("contacts")
+    .values([
+      { user_id: user.id, name: "Ana Cruz", follow_up_on: addDays(today, -3) },
+      { user_id: user.id, name: "Ben Reyes", follow_up_on: today },
+      { user_id: user.id, name: "Carla Santos", follow_up_on: addDays(today, 5) },
+    ])
+    .execute();
+  const followUps = async () =>
+    Object.fromEntries(
+      (await db.selectFrom("contacts").select(["name", "follow_up_on"]).where("user_id", "=", user.id).execute()).map((c) => [
+        c.name,
+        c.follow_up_on,
+      ]),
+    );
+
+  await open(page, "/today");
+  const card = page.getByRole("region", { name: "Follow up" });
+  await card.getByRole("button", { name: "Snooze all to tomorrow" }).click();
+
+  // Nothing is due now, but the card stays for its Undo.
+  await expect(card.getByRole("status")).toHaveText("2 follow-ups snoozed to tomorrow.");
+  await expect(card.getByRole("listitem")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Undo" })).toBeFocused();
+  expect(await followUps()).toEqual({
+    "Ana Cruz": addDays(today, 1),
+    "Ben Reyes": addDays(today, 1),
+    "Carla Santos": addDays(today, 5), // not due, so not moved
+  });
+
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(card.getByRole("status")).toHaveText("Put back on their own dates.");
+  await expect(card.getByRole("link", { name: /Ana Cruz/ })).toContainText("Overdue");
+  await expect(card.getByRole("link", { name: /Ben Reyes/ })).toBeVisible();
+  expect(await followUps()).toEqual({
+    "Ana Cruz": addDays(today, -3),
+    "Ben Reyes": today,
+    "Carla Santos": addDays(today, 5),
+  });
+
+  // Snoozed again and the page reloaded: nothing due, so no card.
+  await card.getByRole("button", { name: "Snooze all to tomorrow" }).click();
+  await expect(card.getByRole("status")).toHaveText("2 follow-ups snoozed to tomorrow.");
+  await open(page, "/today");
+  await expect(page.getByRole("region", { name: "Follow up" })).toHaveCount(0);
 });

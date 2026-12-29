@@ -79,3 +79,13 @@ export const logTouchpointSchema = z.object({
 export const deleteTouchpointSchema = z.object({ id: z.uuid() });
 /** Snooze on Today's follow-ups card: tomorrow or a week from today. */
 export const snoozeFollowUpSchema = z.object({ contactId: z.uuid(), until: z.enum(SNOOZE_CHOICES) });
+/**
+ * Undo after Today's "Snooze all to tomorrow": each contact it moved and the
+ * follow-up date it had, at most 1,000 (the contacts limit).
+ */
+export const undoSnoozeFollowUpsSchema = z.object({
+  undo: z
+    .array(z.object({ id: z.uuid(), followUpOn: z.iso.date() }))
+    .min(1)
+    .max(1000),
+});

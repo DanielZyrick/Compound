@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { SNOOZE_DAYS } from "@/lib/dates/snooze";
 import { db } from "@/lib/db";
-import { nextFollowUpDate } from "@/lib/contacts/follow-up";
+import { nextFollowUpDate, snoozedFollowUpsMessage } from "@/lib/contacts/follow-up";
+import { snoozeDueFollowUps, unsnoozeFollowUps, type SnoozedFollowUp } from "@/lib/contacts/snooze-due";
 import { addDays, todayIn } from "@/lib/dates/calendar";
 import {
   deleteContactSchema,
@@ -14,6 +15,7 @@ import {
   quickAddContactSchema,
   saveContactSchema,
   snoozeFollowUpSchema,
+  undoSnoozeFollowUpsSchema,
 } from "@/lib/validation/contacts";
 
 export type ContactActionResult = { errors: string[] };
@@ -152,5 +154,28 @@ export async function snoozeFollowUp(input: unknown): Promise<ContactActionResul
   if (updated.numUpdatedRows === BigInt(0)) return { errors: [GONE] };
 
   refresh();
+  return { errors: [] };
+}
+
+/**
+ * Today's "Snooze all to tomorrow" on the Follow up card: every follow-up due today
+ * or earlier moves to tomorrow. Returns them with the dates they had, for Undo.
+ */
+export async function snoozeAllFollowUps(): Promise<{ snoozed: SnoozedFollowUp[]; message: string }> {
+  const user = await requireOnboardedUser();
+  const snoozed = await snoozeDueFollowUps(user.id, todayIn(user.timezone));
+  refresh();
+  return { snoozed, message: snoozedFollowUpsMessage(snoozed.length) };
+}
+
+/** Undo: each follow-up back on its own date (only the user's own, still due tomorrow). */
+export async function undoSnoozeAllFollowUps(input: unknown): Promise<ContactActionResult> {
+  const user = await requireOnboardedUser();
+  const parsed = undoSnoozeFollowUpsSchema.safeParse(input);
+  if (!parsed.success) return { errors: [SOMETHING_WRONG] };
+
+  const restored = await unsnoozeFollowUps(user.id, todayIn(user.timezone), parsed.data.undo);
+  refresh();
+  if (restored === 0) return { errors: ["Those follow-ups were done or moved again, so there was nothing to put back."] };
   return { errors: [] };
 }

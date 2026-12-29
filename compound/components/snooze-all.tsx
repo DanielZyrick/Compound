@@ -3,23 +3,37 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AlarmClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { SnoozedNote } from "@/lib/notes/snooze-due";
 import { cn } from "@/lib/utils";
-import { snoozeAllDue, undoSnoozeAll } from "./actions";
 
-/** Below this, each note's own Snooze menu is enough. */
+/** Below this, each item's own Snooze menu is enough. */
 const MIN_FOR_SNOOZE_ALL = 2;
 
-type State =
+type State<T> =
   | { kind: "idle"; notice: string | null; error: string | null }
-  | { kind: "snoozed"; snoozed: SnoozedNote[]; message: string; error: string | null };
+  | { kind: "snoozed"; snoozed: T[]; message: string; error: string | null };
 
 /**
- * The Due view's "Snooze all to tomorrow", then "2 to-dos snoozed to tomorrow." with
- * Undo. It sits on the page, not the board, so Undo stays once the list is empty.
+ * "Snooze all to tomorrow", then "2 to-dos snoozed to tomorrow." with Undo: for due
+ * to-dos (Notes' Due view, Today's Notes card) and follow-ups (Today). `snoozeAll`
+ * returns what it moved with the dates they had; `undo` gets that list back. Put it
+ * where it stays mounted once the list it snoozed is empty, or Undo goes with it.
  */
-export function SnoozeAllDue({ dueCount }: { dueCount: number }) {
-  const [state, setState] = useState<State>({ kind: "idle", notice: null, error: null });
+export function SnoozeAll<T>({
+  dueCount,
+  snoozeAll,
+  undo,
+  onHoldingUndo,
+  className = "mt-4",
+}: {
+  dueCount: number;
+  snoozeAll: () => Promise<{ snoozed: T[]; message: string }>;
+  undo: (input: { undo: T[] }) => Promise<{ errors: string[] }>;
+  /** Told when Undo starts and stops showing, for a parent that hides once nothing is due. */
+  onHoldingUndo?: (holding: boolean) => void;
+  /** Spacing, only when something shows. */
+  className?: string;
+}) {
+  const [state, setState] = useState<State<T>>({ kind: "idle", notice: null, error: null });
   const [pending, startTransition] = useTransition();
   // The button that was clicked goes away, so focus moves to the one that replaces it.
   const moveFocus = useRef(false);
@@ -33,26 +47,28 @@ export function SnoozeAllDue({ dueCount }: { dueCount: number }) {
     (state.kind === "snoozed" ? undoRef : snoozeRef).current?.focus();
   }, [state.kind, pending]);
 
-  function snoozeAll() {
+  function runSnoozeAll() {
     startTransition(async () => {
-      const result = await snoozeAllDue();
+      const result = await snoozeAll();
       if (result.snoozed.length === 0) {
         setState({ kind: "idle", notice: result.message, error: null });
         return;
       }
       setState({ kind: "snoozed", snoozed: result.snoozed, message: result.message, error: null });
+      onHoldingUndo?.(true);
       moveFocus.current = true;
     });
   }
 
-  function undo(snoozed: SnoozedNote[], message: string) {
+  function runUndo(snoozed: T[], message: string) {
     startTransition(async () => {
-      const result = await undoSnoozeAll({ undo: snoozed });
+      const result = await undo({ undo: snoozed });
       if (result.errors.length > 0) {
         setState({ kind: "snoozed", snoozed, message, error: result.errors[0] });
         return;
       }
       setState({ kind: "idle", notice: "Put back on their own dates.", error: null });
+      onHoldingUndo?.(false);
       moveFocus.current = true;
     });
   }
@@ -63,9 +79,9 @@ export function SnoozeAllDue({ dueCount }: { dueCount: number }) {
   const empty = !showButton && !notice && !state.error;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-3 text-sm", !empty && "mt-4")}>
+    <div className={cn("flex flex-wrap items-center gap-3 text-sm", !empty && className)}>
       {showButton && (
-        <Button ref={snoozeRef} variant="outline" size="sm" disabled={pending} onClick={snoozeAll}>
+        <Button ref={snoozeRef} variant="outline" size="sm" disabled={pending} onClick={runSnoozeAll}>
           <AlarmClock aria-hidden />
           Snooze all to tomorrow
         </Button>
@@ -79,7 +95,7 @@ export function SnoozeAllDue({ dueCount }: { dueCount: number }) {
           variant="outline"
           size="sm"
           disabled={pending}
-          onClick={() => undo(state.snoozed, state.message)}
+          onClick={() => runUndo(state.snoozed, state.message)}
         >
           Undo
         </Button>

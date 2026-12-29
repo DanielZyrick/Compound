@@ -31,6 +31,12 @@ export function nextFollowUpDate(choice: NextFollowUp, today: CalendarDate): Cal
   }
 }
 
+/** After Today's "Snooze all to tomorrow" on the Follow up card. */
+export function snoozedFollowUpsMessage(count: number): string {
+  if (count === 0) return "Nothing left to snooze.";
+  return `${count === 1 ? "1 follow-up" : `${count} follow-ups`} snoozed to tomorrow.`;
+}
+
 /** "Today", "Yesterday", "5 days ago", or a date for anything older than a month. */
 export function describeLastContact(date: CalendarDate, today: CalendarDate): string {
   const days = daysBetween(date, today);

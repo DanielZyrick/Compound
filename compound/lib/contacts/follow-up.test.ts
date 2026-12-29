@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { saveContactSchema } from "@/lib/validation/contacts";
-import { containsPattern, describeFollowUp, describeLastContact, nextFollowUpDate } from "./follow-up";
+import { saveContactSchema, undoSnoozeFollowUpsSchema } from "@/lib/validation/contacts";
+import {
+  containsPattern,
+  describeFollowUp,
+  describeLastContact,
+  nextFollowUpDate,
+  snoozedFollowUpsMessage,
+} from "./follow-up";
 
 describe("describeFollowUp", () => {
   const today = "2026-10-31";
@@ -85,5 +91,34 @@ describe("describeLastContact", () => {
     expect(describeLastContact("2026-10-30", today)).toBe("Yesterday");
     expect(describeLastContact("2026-10-21", today)).toBe("10 days ago");
     expect(describeLastContact("2026-08-02", today)).toBe("Aug 2");
+  });
+});
+
+describe("snoozedFollowUpsMessage", () => {
+  it("counts what Snooze all moved", () => {
+    expect(snoozedFollowUpsMessage(1)).toBe("1 follow-up snoozed to tomorrow.");
+    expect(snoozedFollowUpsMessage(3)).toBe("3 follow-ups snoozed to tomorrow.");
+  });
+
+  it("says so when nothing was left to move", () => {
+    expect(snoozedFollowUpsMessage(0)).toBe("Nothing left to snooze.");
+  });
+});
+
+describe("undoSnoozeFollowUpsSchema", () => {
+  const ID = "00000000-0000-4000-8000-000000000000";
+
+  it("takes each contact with the follow-up date it had", () => {
+    expect(undoSnoozeFollowUpsSchema.parse({ undo: [{ id: ID, followUpOn: "2026-12-28" }] })).toEqual({
+      undo: [{ id: ID, followUpOn: "2026-12-28" }],
+    });
+  });
+
+  it("refuses an empty list, a bad id or date, and more than the contacts limit", () => {
+    expect(undoSnoozeFollowUpsSchema.safeParse({ undo: [] }).success).toBe(false);
+    expect(undoSnoozeFollowUpsSchema.safeParse({ undo: [{ id: "x", followUpOn: "2026-12-28" }] }).success).toBe(false);
+    expect(undoSnoozeFollowUpsSchema.safeParse({ undo: [{ id: ID, followUpOn: "Dec 28" }] }).success).toBe(false);
+    const many = Array.from({ length: 1001 }, () => ({ id: ID, followUpOn: "2026-12-28" }));
+    expect(undoSnoozeFollowUpsSchema.safeParse({ undo: many }).success).toBe(false);
   });
 });
