@@ -95,20 +95,23 @@ export function StickyNote({
       {due && (
         <p
           className={cn(
-            "mt-auto flex items-center gap-1 pt-2 text-xs",
+            // Wraps between the date and the repeat (kept whole), so a narrow note never splits "Every week".
+            "mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-2 text-xs",
             due.tone === "overdue" && "font-semibold text-red-700",
             due.tone === "today" && "font-semibold text-foreground",
             (due.tone === "upcoming" || due.tone === "done") && "text-foreground/75",
           )}
         >
-          <CalendarClock aria-hidden className="size-3.5 shrink-0" />
-          {due.label}
+          <span className="flex min-w-0 items-center gap-1">
+            <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+            {due.label}
+          </span>
           {note.repeat && (
-            <>
-              <span aria-hidden>·</span>
+            <span className="flex items-center gap-1 whitespace-nowrap">
+              <span className="sr-only">, </span>
               <Repeat aria-hidden className="size-3.5 shrink-0" />
               {REPEAT_LABELS[note.repeat]}
-            </>
+            </span>
           )}
         </p>
       )}
