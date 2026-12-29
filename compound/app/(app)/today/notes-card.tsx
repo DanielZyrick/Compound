@@ -7,6 +7,7 @@ import { notesHref } from "@/lib/notes/filter";
 import type { Note } from "@/lib/notes/queries";
 import { StickyNote } from "../notes/sticky-note";
 import { QuickAddNote } from "../notes/quick-add";
+import { SnoozeAllDue } from "../notes/snooze-all-due";
 import { useNotes } from "../notes/use-notes";
 
 /** Pinned and recent notes as small sticky notes, with quick add. Editing lives on the Notes page. */
@@ -50,6 +51,8 @@ export function NotesCard({
       <div className="mt-3">
         <QuickAddNote />
       </div>
+      {/* Snoozed ones stay on the card, now due tomorrow. */}
+      <SnoozeAllDue dueCount={dueCount} />
 
       {shown.length > 0 && (
         <ul className="mt-5 grid grid-cols-2 gap-4">

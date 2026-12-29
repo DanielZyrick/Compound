@@ -270,6 +270,7 @@ test("snooze a due to-do to tomorrow or next week; a repeating one still comes b
   await expect(card.getByRole("heading", { level: 2 })).toContainText("1 due");
   await expect(card.getByRole("article").filter({ hasText: "Water the plants" })).toContainText("Due tomorrow");
   await expect(card.getByRole("button", { name: "Snooze Water the plants" })).toHaveCount(0); // not due any more
+  await expect(card.getByRole("button", { name: "Snooze all to tomorrow" })).toHaveCount(0); // one due: its own menu is enough
   expect(await dueOf("Water the plants")).toEqual({ due_on: addDays(today, 1), repeat_day: weekday(yesterday) });
 
   // On Notes: a to-do that isn't due has no Snooze; snooze rent a week.
@@ -368,4 +369,38 @@ test("Snooze all to tomorrow empties the Due view, and Undo puts each to-do back
     "Pay rent": today,
     "Plan the trip": addDays(today, 7),
   });
+});
+
+test("Today's Notes card can snooze all due to-dos to tomorrow, and Undo puts each back", async ({ page, context }) => {
+  const user = await signInFreshUser(context);
+  const today = todayIn(TEST_TIMEZONE);
+  await db
+    .insertInto("notes")
+    .values([
+      { user_id: user.id, title: "Renew passport", due_on: addDays(today, -2) },
+      { user_id: user.id, title: "Pay rent", due_on: today },
+    ])
+    .execute();
+  const dueDates = async () =>
+    Object.fromEntries(
+      (await db.selectFrom("notes").select(["title", "due_on"]).where("user_id", "=", user.id).execute()).map((n) => [n.title, n.due_on]),
+    );
+
+  await open(page, "/today");
+  const card = page.getByRole("region", { name: "Notes" });
+  await expect(card.getByRole("heading", { level: 2 })).toContainText("2 due");
+
+  await card.getByRole("button", { name: "Snooze all to tomorrow" }).click();
+  await expect(card.getByRole("status")).toHaveText("2 to-dos snoozed to tomorrow.");
+  await expect(card.getByRole("heading", { level: 2 })).not.toContainText("due");
+  // They stay on the card, due tomorrow.
+  await expect(card.getByRole("article").filter({ hasText: "Renew passport" })).toContainText("Due tomorrow");
+  await expect(card.getByRole("article").filter({ hasText: "Pay rent" })).toContainText("Due tomorrow");
+  expect(await dueDates()).toEqual({ "Renew passport": addDays(today, 1), "Pay rent": addDays(today, 1) });
+
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(card.getByRole("status")).toHaveText("Put back on their own dates.");
+  await expect(card.getByRole("heading", { level: 2 })).toContainText("2 due");
+  await expect(card.getByRole("article").filter({ hasText: "Renew passport" })).toContainText("Overdue · 2 days");
+  expect(await dueDates()).toEqual({ "Renew passport": addDays(today, -2), "Pay rent": today });
 });
