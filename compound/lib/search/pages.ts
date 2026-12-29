@@ -28,6 +28,7 @@ export const PAGES: PageEntry[] = [
   { title: "Categories and budgets", href: "/money/categories", keywords: "money budget" },
   { title: "Repeating items", href: "/money/recurring", keywords: "money bills rent salary recurring monthly" },
   { title: "Notes", href: "/notes", keywords: "to-dos todo" },
+  { title: "Due to-dos", href: "/notes?filter=due", keywords: "notes todo overdue late snooze" },
   { title: "Contacts", href: "/contacts", keywords: "people networking follow up" },
   { title: "Progress", href: "/progress", keywords: "stats history" },
   { title: "Week in review", href: "/review", keywords: "weekly summary", suggested: true },

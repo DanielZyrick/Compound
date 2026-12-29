@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { notesHref } from "@/lib/notes/filter";
 import { matchPages } from "./pages";
 import { MAX_QUERY, noteDay, normalizeQuery, orderGroups, toResults, type SearchRows, type SearchResult } from "./results";
 
@@ -125,5 +126,13 @@ describe("matchPages", () => {
   it("puts names that start with the search first", () => {
     expect(matchPages("money")[0].title).toBe("Money");
     expect(matchPages("note")[0].title).toBe("Notes");
+  });
+
+  it("opens the Notes page's Due view for due, overdue and to-do", () => {
+    const due = matchPages("due");
+    expect(due.map((p) => p.title)).toEqual(["Due to-dos"]);
+    expect(due[0].href).toBe(notesHref("due"));
+    expect(matchPages("overdue").map((p) => p.title)).toEqual(["Due to-dos"]);
+    expect(matchPages("to-do").map((p) => p.title)).toEqual(["New note", "Notes", "Due to-dos"]);
   });
 });
