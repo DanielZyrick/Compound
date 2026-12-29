@@ -61,6 +61,10 @@ Compound is a web app for getting 1% better every day. You track daily habits, f
   <img src="docs/screenshots/settings-reminder-phone.png" alt="Settings on a phone in the demo: Reminders explains that notifications can't be turned on in the demo, then shows today's reminder drawn like a notification: 3 habits left, 1 follow-up and 1 to-do due today, naming Go to the gym, Read 10 pages, the Python track, a follow-up with Ana Reyes and the to-do Renew gym membership" width="260">
 </p>
 
+<p>
+  <img src="docs/screenshots/notes-phone.png" alt="Notes on a phone: the Open, Due, Done and All filters with 1 due, and four sticky notes: a pinned note, a to-do due today with its Snooze button, a to-do that repeats every week and one due on Sunday" width="260">
+</p>
+
 **Share your year**, **Share your month** and **Share your week**: the pictures the reviews make, with counts only (no money or names).
 
 <p>
